@@ -3,12 +3,15 @@ import { adminContext } from "@/lib/admin/guard";
 import { setSubmissionStatus } from "../actions";
 import { FORMS } from "@/lib/forms";
 
-export default async function Inbox({ searchParams }: { searchParams: Promise<{ type?: string; status?: string }> }) {
+const PARTNER_TYPES = ["Brands", "Local hubs", "Delivery partners", "Makers and suppliers"];
+
+export default async function Inbox({ searchParams }: { searchParams: Promise<{ type?: string; status?: string; partner_type?: string }> }) {
   const sp = await searchParams;
   const { db } = await adminContext(["super_admin", "admin"]);
   let q = db.from("submissions").select("*").order("created_at", { ascending: false }).limit(200);
   if (sp.type) q = q.eq("type", sp.type);
   if (sp.status) q = q.eq("status", sp.status);
+  if (sp.partner_type) q = q.eq("data->>partner_type", sp.partner_type);
   const { data: rows } = await q;
   const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
   return (
@@ -20,6 +23,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
       <form className="flex flex-wrap gap-2">
         <select name="type" defaultValue={sp.type ?? ""} className="input w-auto" aria-label="Form type"><option value="">All forms</option><option value="business-report">Business listing reports</option>{Object.values(FORMS).map((f) => <option key={f.type} value={f.type}>{f.title}</option>)}</select>
         <select name="status" defaultValue={sp.status ?? ""} className="input w-auto" aria-label="Status"><option value="">Any status</option><option>new</option><option>contacted</option><option>done</option></select>
+        <select name="partner_type" defaultValue={sp.partner_type ?? ""} className="input w-auto" aria-label="Primary partner type"><option value="">Any partner type</option>{PARTNER_TYPES.map((type) => <option key={type}>{type}</option>)}</select>
         <button className="btn btn-primary">Filter</button>
         <Link href="/admin/submissions" className="btn btn-ghost">Clear</Link>
       </form>

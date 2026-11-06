@@ -150,6 +150,7 @@ export const FORMS: Record<string, FormDef> = {
   fulfillment: {
     type: "fulfillment", title: "Apply as a fulfillment partner",
     fields: [name, email, mobile, { name: "business", label: "Business name", required: true }, city, province,
+      { name: "partner_type", label: "Primary partner type", type: "select", required: true, options: ["Brands", "Local hubs", "Delivery partners", "Makers and suppliers"], help: "Choose one primary type. You can request additional roles later during review." },
       { name: "capability", label: "What can you produce, pack or deliver?", type: "textarea", required: true },
       { name: "registration", label: "Business registration (DTI/SEC/BMBE), if any" }],
     success: "Salamat! We'll contact you when the program opens.",
