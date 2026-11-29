@@ -31,9 +31,41 @@ const Chevron = ({ open }: { open: boolean }) => (
 
 type Click = (href: string) => (e: React.MouseEvent<HTMLAnchorElement>) => void;
 
+/** The address a row opens, without ?query or #part (what the current-page highlight compares). */
+const pathOf = (link: MenuLink, signedIn: boolean) => {
+  const target = hrefFor(link, signedIn);
+  return (link.external ? viaGo(target, link.label) : target).split(/[?#]/)[0];
+};
+
+/**
+ * Arrow keys move between the rows of the menu (Up, Down, Home, End), as in a list. Tab still works as usual.
+ * Only rows that can be seen count, so closed sections are skipped.
+ */
+function onArrowKeys(e: React.KeyboardEvent<HTMLElement>) {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  const target = e.target as HTMLElement;
+  if (target.matches("input, textarea")) return;
+  const rows = [...e.currentTarget.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter((el) => el.offsetParent !== null);
+  const i = rows.indexOf(target);
+  if (i < 0) return;
+  e.preventDefault();
+  const next = e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : e.key === "ArrowDown" ? Math.min(i + 1, rows.length - 1) : Math.max(i - 1, 0);
+  rows[next].focus();
+  rows[next].scrollIntoView({ block: "nearest" });
+}
+
 export default function MenuBody({ lang, signedIn, member, labels, linkClick, go }: { lang: Lang; signedIn: boolean; member: MenuMember | null; labels: MenuLabels; linkClick: Click; go: (href: string) => void }) {
   const pathname = usePathname();
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  /** The section that holds the page you are on: it starts open, and its title is marked (Phase 2, 29 Nov 2026). */
+  const currentKey = useMemo(() => {
+    const has = (links: MenuLink[]) => links.some((l) => !(l.newTab || /^https?:/.test(pathOf(l, signedIn))) && isActive(pathname, pathOf(l, signedIn)));
+    if (pathname === hrefFor(HOME_LINK, signedIn)) return null;
+    for (const s of SECTIONS) if (s.key !== "ecosystem" && has(s.links.filter((l) => visibleTo(l, signedIn)))) return s.key;
+    if (member && has(WORKSPACE_LINKS)) return "workspace";
+    if (member && has(member.roleLinks)) return "dashboards";
+    return null;
+  }, [pathname, signedIn, member]);
+  const [openKey, setOpenKey] = useState<string | null>(currentKey);
   const [query, setQuery] = useState("");
   const staff = !!member?.staff;
   const results = useMemo(() => searchSite(query, 12, { signedIn, staff }), [query, signedIn, staff]);
@@ -45,14 +77,16 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
     const href = link.external ? viaGo(target, link.label) : target;
     const newTab = link.newTab || /^https?:/.test(href);
     const on = !newTab && isActive(pathname, href.split(/[?#]/)[0]);
-    const cls = `flex min-h-12 items-center justify-between gap-3 rounded-lg px-3 py-2 text-[15px] leading-snug hover:bg-bg-soft focus-visible:outline-2 ${on ? "bg-primary-soft font-semibold text-primary" : "text-fg"}`;
+    const cls = `flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-[15px] leading-snug hover:bg-bg-soft focus-visible:outline-2 ${on ? "bg-primary-soft font-semibold text-primary shadow-[inset_4px_0_0_var(--color-primary)]" : "text-fg"}`;
     const body = (
       <>
         <span className="min-w-0">
           <span className="block">{link.label}</span>
           {sub && <span className="block text-xs text-muted">{sub}</span>}
+          {on && <span className="sr-only"> (you are here)</span>}
         </span>
         <span className="flex shrink-0 items-center gap-2">
+          {on && <span aria-hidden className="hidden rounded-full bg-bg px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide min-[360px]:inline">You are here</span>}
           {link.status && <span className="rounded-full bg-bg-soft px-2 py-0.5 text-[11px] font-bold text-muted">{link.status}</span>}
           {newTab && <><span aria-hidden className="text-muted">↗</span><span className="sr-only">(opens a new tab)</span></>}
         </span>
@@ -66,19 +100,22 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
   /** A level-1 row that opens its level-2 links. */
   const group = (k: string, label: string, children: React.ReactNode, sub?: string, icon?: IconKey) => {
     const isOpen = openKey === k;
+    const here = currentKey === k;
     const Icon = icon ? ICONS[icon] : null;
     return (
       <li key={k} className="border-b border-line">
-        <button type="button" onClick={() => toggle(k)} aria-expanded={isOpen} aria-controls={`menu-${k}`} id={`menu-${k}-btn`}
-          className="flex min-h-12 w-full items-center gap-3 py-2 text-left text-base font-bold">
+        <button type="button" onClick={() => toggle(k)} aria-expanded={isOpen} aria-controls={`menu-${k}`} id={`menu-${k}-btn`} data-menu-section={k}
+          className={`-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left text-base font-bold hover:bg-bg-soft focus-visible:outline-2 ${isOpen ? "text-primary" : ""}`}>
           {Icon && <span aria-hidden className="text-primary"><Icon /></span>}
           <span className="min-w-0 flex-1">
-            <span className="block">{label}</span>
+            <span className="block">{label}{here && <span className="sr-only"> (the page you are on is in this section)</span>}</span>
             {sub && <span className="block text-xs font-normal text-muted">{sub}</span>}
           </span>
+          {here && !isOpen && <span aria-hidden title="You are in this section" className="size-2.5 shrink-0 rounded-full bg-flame" />}
           <Chevron open={isOpen} />
         </button>
-        <ul id={`menu-${k}`} role="list" aria-labelledby={`menu-${k}-btn`} hidden={!isOpen} className="pb-3">{children}</ul>
+        {/* Sub-links sit indented under their section, with a line on the left, so it is clear where they belong. */}
+        <ul id={`menu-${k}`} role="list" aria-labelledby={`menu-${k}-btn`} hidden={!isOpen} data-menu-sub className="mb-3 ml-3 border-l-2 border-primary/25 pl-2">{children}</ul>
       </li>
     );
   };
@@ -112,7 +149,8 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
   const cards = (titles: string[]) => titles.map((t) => ACTIONS.find((a) => a.title === t)).filter((a): a is (typeof ACTIONS)[number] => !!a);
 
   return (
-    <nav aria-label="Menu" className="flex-1 overflow-y-auto overscroll-contain px-4" style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}>
+    <nav aria-label="Menu" onKeyDown={onArrowKeys} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
+      style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))", paddingLeft: "max(1rem, env(safe-area-inset-left))", paddingRight: "max(1rem, env(safe-area-inset-right))" }}>
       {/* Account: Join and Log in for visitors; the member's name, photo and tier for members. */}
       {member ? (
         <div className="mt-3 rounded-2xl border border-line p-3">

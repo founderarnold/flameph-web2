@@ -101,7 +101,8 @@ test("goal shortcuts reuse the 28 homepage goal cards (no second discovery syste
 });
 
 test("one section open at a time, with aria-expanded and aria-controls", () => {
-  assert.match(menuFile, /const \[openKey, setOpenKey\] = useState<string \| null>\(null\)/);
+  // Mobile menu Phase 2 (29 Nov 2026): the section holding the current page starts open; still one at a time.
+  assert.match(menuFile, /const \[openKey, setOpenKey\] = useState<string \| null>\(currentKey\)/);
   assert.match(menuFile, /setOpenKey\(\(cur\) => \(cur === k \? null : k\)\)/);
   assert.match(menuFile, /aria-expanded=\{isOpen\} aria-controls=\{`menu-\$\{k\}`\}/);
 });
@@ -114,8 +115,10 @@ test("dialog: labelled, closes with Escape and Back, keeps focus inside, returns
   assert.match(dialog, /window\.addEventListener\("popstate", onPop\)/);
   assert.match(dialog, /window\.history\.pushState\(\{ \.\.\.state, \[key\]: true \}/);
   assert.match(dialog, /opener\.current\?\.focus\?\.\(/);
-  assert.match(dialog, /body\.style\.overflow = "hidden"/);
-  assert.match(dialog, /body\.style\.overflow = before/);
+  // Mobile menu Phase 2 (29 Nov 2026): the page is pinned (works on iPhone Safari too) and put back at its place.
+  assert.match(dialog, /position: "fixed", top: `-\$\{y\}px`/);
+  assert.match(dialog, /html\.style\.overflow = "hidden"/);
+  assert.match(dialog, /window\.scrollTo\(\{ top: y/);
   assert.match(menuFile, /env\(safe-area-inset-top\)/);
   assert.match(menuFile, /overscroll-contain/);
   assert.match(menuFile, /min-\[480px\]:w-\[90vw\]/, "90% wide on larger phones, full width on narrow ones");

@@ -6,7 +6,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 
 /**
  * Shared behaviour for the phone menu and the Create sheet:
- * - the page behind does not scroll while it is open, and keeps its place when it closes;
+ * - the page behind does not scroll while it is open (also on iPhone Safari, which ignores overflow: hidden on its own),
+ *   and keeps its place when it closes;
+ * - the page behind is hidden from screen readers and can't be reached with the keyboard while it is open (inert);
  * - Escape and the phone's back button close it (back does not leave the page);
  * - keyboard focus stays inside while open and goes back to the button that opened it;
  * - tapping a link closes it first, then opens the page (so Back from that page does not land on a closed menu).
@@ -35,9 +37,16 @@ export function useDialog({ open, setOpen, panel, key }: { open: boolean; setOpe
   useEffect(() => {
     if (!open) return;
     opener.current = document.activeElement as HTMLElement | null;
-    const body = document.body;
-    const before = body.style.overflow;
-    body.style.overflow = "hidden";
+    // Scroll lock: pin the page where it is. Restored (with its scroll place) on close.
+    const body = document.body, html = document.documentElement;
+    const y = window.scrollY;
+    const saved = { body: body.getAttribute("style"), html: html.style.overflow };
+    Object.assign(body.style, { position: "fixed", top: `-${y}px`, left: "0", right: "0", width: "100%", overflow: "hidden" });
+    html.style.overflow = "hidden";
+    // Everything else on the page is set aside while the dialog is open.
+    const root = panel.current?.closest<HTMLElement>("[role='dialog']") ?? panel.current;
+    const asleep = root ? [...body.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.contains(root) && !c.inert && c.tagName !== "SCRIPT") : [];
+    asleep.forEach((c) => { c.inert = true; });
     const state = window.history.state ?? {};
     if (!state[key]) window.history.pushState({ ...state, [key]: true }, "", window.location.href);
     const onPop = () => {
@@ -62,7 +71,10 @@ export function useDialog({ open, setOpen, panel, key }: { open: boolean; setOpe
       window.clearTimeout(t);
       window.removeEventListener("popstate", onPop);
       document.removeEventListener("keydown", onKey);
-      body.style.overflow = before;
+      asleep.forEach((c) => { c.inert = false; });
+      if (saved.body === null) body.removeAttribute("style"); else body.setAttribute("style", saved.body);
+      html.style.overflow = saved.html;
+      window.scrollTo({ top: y, left: 0, behavior: "instant" });
       opener.current?.focus?.({ preventScroll: true });
     };
   }, [open, key, close, panel, router, setOpen]);
