@@ -173,7 +173,8 @@ test("menu header: official logo and tagline; guests get Join and Log in, member
   assert.match(menuFile, /\{TAGLINES\.main\}/);
   assert.match(menuFile, />Join for Free</);
   assert.match(menuFile, /\{member\.tier\} member/);
-  assert.match(menuFile, />My FLAME Workspace</);
+  assert.match(menuFile, />My Profile</);
+  assert.match(menuFile, /"My FLAME Workspace"/);
   assert.match(menuFile, /<form action="\/auth\/logout" method="post"/);
 });
 
@@ -192,7 +193,8 @@ test("site menu: Jobs and Sell open the right MarketplacePH pages", () => {
   assert.notEqual(E.viaGo("https://www.marketplaceph.com/jobs"), "https://www.marketplaceph.com/jobs");
 });
 
-test("desktop menus are unchanged: same 6 groups and labels", () => {
+test("desktop menus keep the same 6 groups and labels", () => {
   assert.deepEqual(nav.map((g) => g.label), ["Explore", "Benefits", "Opportunities", "Get Involved", "Partner With Us", "About"]);
-  assert.equal(nav.reduce((n, g) => n + g.items.length, 0), 52);
+  // Phase 2: built from the shared menu list (57 links: duplicates removed, missing pages added). See navigation-phase-2.
+  assert.equal(nav.reduce((n, g) => n + g.items.length, 0), 57);
 });

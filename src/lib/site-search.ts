@@ -8,6 +8,8 @@ export type SiteSearchItem = {
   section: string;
   keywords: string;
   external?: boolean;
+  /** Signed-in members go here instead (same feature, member version), e.g. Group Order. */
+  memberHref?: string;
   /** "member": only signed-in members see it in results; "staff": only staff. Default: everyone. */
   who?: "all" | "member" | "staff";
 };
@@ -36,7 +38,7 @@ const navItems: SiteSearchItem[] = NAV.flatMap((group) =>
 
 // The phone menu's links (with their Filipino keywords) and the members' More pages.
 const menuItems: SiteSearchItem[] = allMenuLinks().map(({ link, section }) => ({
-  title: link.label, href: link.href, section, keywords: `${link.label} ${section} ${link.keywords ?? ""}`,
+  title: link.label, href: link.href, memberHref: link.memberHref, section, keywords: `${link.label} ${section} ${link.keywords ?? ""}`,
   external: link.external, who: link.who === "member" ? "member" : "all",
 }));
 
@@ -59,6 +61,7 @@ function merge(items: SiteSearchItem[]) {
     had.keywords = `${had.keywords} ${it.title} ${it.keywords}`;
     if (rank[it.who ?? "all"] < rank[had.who ?? "all"]) had.who = it.who ?? "all";
     had.external = had.external || it.external;
+    had.memberHref = had.memberHref ?? it.memberHref;
   }
   return [...by.values()];
 }
@@ -91,6 +94,8 @@ export function searchSite(query: string, limit = 12, audience: SearchAudience =
     })
     .filter((result) => result.matches)
     .sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title))
-    .slice(0, limit)
-    .map((result) => result.item);
+    .map((result) => (audience.signedIn && result.item.memberHref ? { ...result.item, href: result.item.memberHref } : result.item))
+    // The member address can already be its own result (e.g. /group-order from More): keep the first.
+    .filter((item, i, all) => all.findIndex((x) => x.href === item.href) === i)
+    .slice(0, limit);
 }
