@@ -7,7 +7,7 @@
 import type { Role } from "@/lib/auth";
 
 /** Icons from src/components/icons.tsx (the site's own icon set). */
-export type IconKey = "briefcase" | "spark" | "award" | "book" | "users" | "hands" | "store" | "id" | "home" | "chart" | "globe" | "chat" | "map";
+export type IconKey = "briefcase" | "spark" | "award" | "book" | "users" | "hands" | "store" | "id" | "home" | "chart" | "globe" | "chat" | "map" | "calc";
 
 /**
  * What the page itself asks for (checked by its own guard, not by the menu):
@@ -62,26 +62,45 @@ export type DeskKey = "explore" | "benefits" | "opportunities" | "getInvolved" |
 
 export type MenuSection = { key: string; label: string; fil: string; icon: IconKey; description: string; keywords?: string; desk: DeskKey | false; links: MenuLink[] };
 
-/** The goal shortcuts reuse the 28 homepage goal cards (src/components/EcosystemFrontDoor.tsx), by their titles. */
-export type GoalGroup = { key: string; label: string; text: string; cards: string[] };
+/**
+ * The goal shortcuts: four tiles near the top of the phone menu (Phase 3, owner 29 Nov 2026), under the heading MENU_TITLE.
+ * They reuse the 28 homepage goal cards (src/components/EcosystemFrontDoor.tsx), by their titles, plus a few existing
+ * pages in GOAL_EXTRAS. No landing page of their own: a tile opens its list of existing pages right in the menu.
+ */
+export type GoalGroup = { key: string; label: string; text: string; icon: IconKey; cards: string[] };
 
 export const MENU_TITLE = "Ano ang gusto mong gawin?";
 
 export const GOAL_GROUPS: GoalGroup[] = [
-  { key: "goal-sales", label: "Increase Sales", text: "Sell products, find customers and expand distribution.",
-    cards: ["Sell My Products", "Find Customers", "Grow My Business", "Find Digital Marketing Experts", "Sell a Business", "Hire People"] },
-  { key: "goal-expenses", label: "Reduce Expenses", text: "Group ordering, shared services, discounts and free tools.",
-    cards: ["Find Suppliers", "Find Cargo Movers", "Find Vehicle Dealers", "Find Tax Compliance Assistance", "Find Legal Assistance", "Find Import Assistance"] },
-  { key: "goal-start", label: "Start a Business", text: "Business packages, training and mentorship.",
-    cards: ["Start a Business", "Franchise a Business", "Buy a Business", "Pasalo a Business", "Easy Startup for Aspiring Managers", "Find Training", "Get Business Advice", "Find Financing Assistance", "Find Investment Opportunities", "Find Partners or Joint Venture", "Find Business Property"] },
-  { key: "goal-income", label: "Earn Extra Income", text: "Jobs, referrals, affiliate opportunities and professional services.",
+  { key: "goal-sales", label: "Increase Sales", icon: "chart", text: "Sell products, find customers and expand distribution.",
+    cards: ["Sell My Products", "Find Customers", "Find Digital Marketing Experts", "Grow My Business", "Find Cargo Movers", "Hire People", "Sell a Business"] },
+  { key: "goal-expenses", label: "Reduce Expenses", icon: "calc", text: "Group ordering, shared services, free tools and member benefits.",
+    cards: ["Find Suppliers", "Find Tax Compliance Assistance", "Find Legal Assistance", "Find Import Assistance", "Find Vehicle Dealers"] },
+  { key: "goal-start", label: "Start a Business", icon: "store", text: "Business packages, training and mentorship.",
+    cards: ["Start a Business", "Franchise a Business", "Easy Startup for Aspiring Managers", "Find Training", "Get Business Advice", "Find Financing Assistance", "Buy a Business", "Pasalo a Business", "Find Partners or Joint Venture", "Find Business Property", "Find Investment Opportunities"] },
+  { key: "goal-income", label: "Earn Extra Income", icon: "briefcase", text: "Jobs, referrals, affiliate opportunities and professional services.",
     cards: ["Find a Job", "Work From Home Jobs", "Earn Extra Income", "Build Portfolio", "Find Business Opportunities"] },
 ];
 
-/** Extra links inside some goal groups, besides the goal cards (existing pages only). */
+/** Existing pages shown first in a goal's list, before its goal cards (no new pages). */
 export const GOAL_EXTRAS: Record<string, MenuLink[]> = {
+  "goal-sales": [
+    { label: "Micro-Fulfillment by MSMEs", href: "/fulfillment", status: "Coming soon", keywords: "distribution padala delivery hub" },
+    { label: "Free Mini-Website", href: "/account/business", access: "member", keywords: "website landing page customers" },
+    { label: "Free Business Directory", href: "https://pages.flameph.org/directory", external: true, newTab: true, keywords: "directory listing customers" },
+  ],
   "goal-expenses": [
+    { label: "Group Ordering", href: "/deals", memberHref: "/group-order", keywords: "tipid bulk buy together shared cost" },
     { label: "Free Benefits and Tools", href: "/benefits", keywords: "libre free tipid" },
+    { label: "Free Basic POS", href: "/pos", keywords: "pos libre resibo" },
+    { label: "Business Calculators", href: "/business-calculators", keywords: "calculator pricing margin" },
+    { label: "Member Benefits by Tier", href: "/membership/more-benefits", keywords: "member discounts benefits tiers" },
+  ],
+  "goal-start": [
+    { label: "Find a Mentor", href: "/about/mentors", keywords: "mentor coach mentorship" },
+  ],
+  "goal-income": [
+    { label: "My Rewards & Referrals", href: "/account/rewards", who: "member", access: "member", keywords: "referral points kita" },
   ],
 };
 

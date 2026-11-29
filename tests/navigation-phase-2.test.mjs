@@ -51,8 +51,10 @@ test("no page is listed twice inside one phone section or one computer menu", ()
   }
 });
 
-test("Group Order is in the phone menu twice at most (shortcut + Flagship Programs)", () => {
-  assert.equal(M.allMenuLinks().filter(({ link }) => link.href === "/deals").length, 2);
+// Phase 3 (owner, 29 Nov 2026) asked for group ordering under the Reduce Expenses goal tile, which opens only on a tap.
+test("Group Order: shortcut + Flagship Programs, plus the Reduce Expenses goal list (closed until tapped)", () => {
+  const rows = M.allMenuLinks().filter(({ link }) => link.href === "/deals");
+  assert.deepEqual(rows.map((r) => r.section).sort(), ["Flagship Programs", "Reduce Expenses", "Shortcuts"]);
 });
 
 test("members-only rows and the legal pages stay off the computer menus", () => {
@@ -62,12 +64,13 @@ test("members-only rows and the legal pages stay off the computer menus", () => 
 });
 
 // The 29 Nov 2026 hierarchy (owner) brings back one Home row at the top and puts My FLAME Workspace before the goals;
-// see tests/navigation-hierarchy.test.mjs. The rest of the Phase 2 clean-up stays.
-test("shorter phone menu: one Home row, goals in one section, dashboards and Workspace first, My Profile and Settings buttons", () => {
+// see tests/navigation-hierarchy.test.mjs. Phase 3 (owner, 29 Nov 2026) moved the goals out of the list into four tiles
+// above it (tests/mobile-menu-phase-3.test.mjs). The rest of the Phase 2 clean-up stays.
+test("shorter phone menu: one Home row, goals in one place, dashboards before Workspace, My Profile and Settings buttons", () => {
   assert.equal(body.match(/HOME_LINK\.label/g)?.length, 1);
-  assert.match(body, /group\("goals", MENU_TITLE/);
-  assert.ok(body.indexOf('group("workspace"') < body.indexOf('group("goals"'));
-  assert.ok(body.indexOf('group("dashboards"') < body.indexOf('group("goals"'));
+  assert.equal(body.match(/\{MENU_TITLE\}/g)?.length, 1, "the goals show once");
+  assert.doesNotMatch(body, /group\("goals"/);
+  assert.ok(body.indexOf('group("dashboards"') < body.indexOf('group("workspace"'));
   assert.match(body, /href="\/account\/profile"[^>]*>My Profile</);
   assert.match(body, /href="\/account\/settings"[^>]*>Settings</);
   assert.doesNotMatch(body, /Profile &amp; settings/);
