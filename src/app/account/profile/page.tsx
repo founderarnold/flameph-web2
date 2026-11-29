@@ -5,13 +5,14 @@ import { StagePicker } from "@/components/StagePicker";
 import { ProvinceCityPicker } from "@/components/ProvinceCityPicker";
 import { validPlace } from "@/lib/ph-towns";
 import { saveMemberType, saveRegistration, removeRegistration } from "../investor-actions";
-import { InvestorWarning } from "@/components/feed/InvestorWarning";
+import { ProfileTypePicker } from "@/components/profile/ProfileTypePicker";
+import { MemberTypeGuide } from "@/components/profile/MemberTypeGuide";
 import { Notice } from "@/components/ui";
 import { AvatarPicker } from "@/components/shell/AvatarPicker";
-import { INVESTOR_ERRORS, MEMBER_TYPES, REGISTRATION_LABEL_MEANING, REGISTRATION_LABEL_MEANING_TL, REGULATORS, registrationLabel, type MemberType, type Regulator } from "@/lib/investor";
+import { INVESTOR_ERRORS, isMemberType, REGISTRATION_LABEL_MEANING, REGISTRATION_LABEL_MEANING_TL, REGULATORS, registrationLabel, type MemberType, type Regulator } from "@/lib/investor";
 
 const INVESTOR_DONE: Record<string, string> = {
-  type: "Profile type saved. It applies to posts you make from now on.",
+  type: "Profile type saved. See where to start below. It applies to posts you make from now on.",
   registration: "Registration sent. A FLAME PH admin will look for it on the regulator's public list.",
   removed: "Registration removed. The label is no longer shown.",
 };
@@ -22,7 +23,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const { data: p } = await supabase.from("profiles").select("*").eq("id", user.id).single();
   // Before the 0026 update the column is missing and everyone is a business owner.
   const typeAvailable = Boolean(p && "member_type" in p);
-  const memberType = (p?.member_type ?? "business") as MemberType;
+  const memberType: MemberType = isMemberType(p?.member_type) ? p.member_type : "business";
   const investor = memberType === "investor_funder";
   const { data: reg } = investor ? await supabase.from("investor_registrations").select("regulator, registered_name, reg_number, status, checked_at").eq("user_id", user.id).maybeSingle() : { data: null };
   const { data: biz } = await supabase.from("businesses").select("logo_url").eq("owner_id", user.id).not("logo_url", "is", null).order("created_at").limit(1).maybeSingle();
@@ -76,22 +77,13 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         {sp.investor_error && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{INVESTOR_ERRORS[sp.investor_error] ?? INVESTOR_ERRORS.failed}</p>}
         {!typeAvailable ? <p className="text-sm text-muted">{INVESTOR_ERRORS.unavailable}</p> : (
           <form action={saveMemberType} className="space-y-3">
-            <fieldset className="grid gap-2">
-              <legend className="sr-only">Profile type</legend>
-              {(Object.keys(MEMBER_TYPES) as MemberType[]).map((t) => (
-                <label key={t} className="flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border border-line px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-                  <input type="radio" name="member_type" value={t} defaultChecked={memberType === t} className="mt-1 size-4" />
-                  <span><span className="block font-semibold">{MEMBER_TYPES[t].label}</span><span className="block text-xs text-muted">{MEMBER_TYPES[t].help}</span></span>
-                </label>
-              ))}
-            </fieldset>
-            <p className="text-sm text-muted">Investors and funders get the label &quot;Investor or funder&quot; on their name. Every post they make, and every reply under it, shows this warning. It can&apos;t be removed or hidden:</p>
-            <InvestorWarning compact />
-            <p className="text-sm text-muted">FLAME PH has no way to pledge, invest, pay, subscribe or commit money to anyone. Any deal happens outside FLAME PH.</p>
+            <ProfileTypePicker value={memberType} />
             <button className="btn btn-primary min-h-11">Save profile type</button>
           </form>
         )}
       </section>
+
+      {typeAvailable && <MemberTypeGuide type={memberType} />}
 
       {investor && (
         <section id="registration" aria-labelledby="registration-h" className="card mt-6 scroll-mt-24 space-y-4 p-5">

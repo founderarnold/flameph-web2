@@ -8,6 +8,8 @@ import { SuggestedMemberCard } from "@/components/shell/MemberCard";
 import { followingIds, suggestedPeople } from "@/lib/suggestions";
 import { blockedIds, friendLists, mutedIds } from "@/lib/people";
 import { memberCompletion } from "@/lib/profile-completion";
+import { isMemberType, MEMBER_TYPES, type MemberType } from "@/lib/investor";
+import { MEMBER_TYPE_GUIDES } from "@/lib/member-type-guides";
 import { FeedFocus } from "@/components/shell/FeedFocus";
 import { decodeCursor, feedFilters } from "@/lib/feed-rules";
 import { activityCards, feedPosts, groupTags, investorLabels, mergeFeed, pageWindow, postExtras, statsOf } from "@/lib/feed-data";
@@ -76,6 +78,7 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
 
   const first = (p?.full_name ?? "").trim().split(/\s+/)[0];
 
+  const guideType: MemberType | null = p && isMemberType(p.member_type) ? p.member_type : null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <FeedFocus focus={sp.focus} latest={latest} />
@@ -115,6 +118,13 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
           </ul>
           {meter.next.length > 3 && <p className="mt-1 text-sm text-muted">{meter.next.length - 3} more after these.</p>}
         </section>
+      )}
+
+      {firstPage && guideType && guideType !== "business" && (
+        <Link href="/account/profile#guide" data-feed="type-guide" className="card flex min-h-14 items-center justify-between gap-3 p-4">
+          <span><span className="block font-bold">{MEMBER_TYPE_GUIDES[guideType].title}</span><span className="block text-sm text-muted">Your next steps as: {MEMBER_TYPES[guideType].label}</span></span>
+          <span aria-hidden className="text-primary">→</span>
+        </Link>
       )}
 
       {firstPage && recentNotices > 0 && (
