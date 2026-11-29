@@ -12,9 +12,11 @@ test("chapters are consolidated under Explore", () => {
   assert.equal(nav.some((group) => group.key === "chapters"), false);
   const explore = nav.find((group) => group.key === "explore");
   assert.ok(explore);
-  for (const label of ["Find a Chapter", "Featured Chapters", "Become a Chapter Leader", "Chapter Activities & Events"]) {
+  for (const label of ["Find a Chapter", "Featured Chapters", "Become a Chapter Leader", "Negosyo News"]) {
     assert.ok(explore.items.some((item) => item.label === label), `${label} should be under Explore`);
   }
+  // Phase 2 (owner GO 29 Nov 2026): "Chapter Activities & Events" opened the same page as Negosyo News, so it is listed once.
+  assert.equal(explore.items.filter((item) => item.href === "/news").length, 1);
 });
 
 test("benefit labels use the consolidated names", () => {

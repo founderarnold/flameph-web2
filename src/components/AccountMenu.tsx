@@ -5,11 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { MEMBER_LINKS, isActive } from "@/lib/member-nav";
 import { FEED } from "@/lib/member-shell";
 
-/** On tablets and computers the header shows the site menus, so the member app (Home feed and the five tabs) lives here. */
+/**
+ * On tablets and computers the header shows the site menus, so the member app lives here: the same places as the phone's
+ * bottom bar (Home, Workspace, Inbox) and its Create sheet (Phase 2, owner GO 29 Nov 2026).
+ */
 const APP_LINKS = [
   { href: FEED, label: "Home feed" }, { href: "/workspace", label: "Workspace" }, { href: "/workspace/inbox", label: "Inbox" },
-  { href: "/group-order", label: "Group Order" }, { href: "/fulfillment", label: "Fulfillment" }, { href: "/new-post", label: "New Post" },
-  { href: "/pos", label: "Flame POS" }, { href: "/more", label: "More: all pages" },
+  { href: "/new-post", label: "Create a post" }, { href: "/group-order/new", label: "Start a Group Order" },
+  { href: "/more", label: "More: all pages" },
 ];
 
 /** Header "Account" button for signed-in members: opens the member menu so every member page is one click away from anywhere. */

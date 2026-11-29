@@ -8,7 +8,6 @@ import * as I from "./icons";
 import { ACTIONS } from "./EcosystemFrontDoor";
 import { goHref, viaGo } from "@/lib/ecosystem";
 import { isActive } from "@/lib/member-nav";
-import { FEED } from "@/lib/member-shell";
 import { searchSite } from "@/lib/site-search";
 import type { Lang } from "@/lib/i18n";
 import {
@@ -98,8 +97,8 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
             </div>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link href="/workspace" onClick={linkClick("/workspace")} className="btn btn-primary min-h-12 px-2 text-sm">My FLAME Workspace</Link>
-            <Link href="/account/settings" onClick={linkClick("/account/settings")} className="btn btn-outline min-h-12 px-2 text-sm">Profile &amp; settings</Link>
+            <Link href="/account/profile" onClick={linkClick("/account/profile")} className="btn btn-primary min-h-12 px-2 text-sm">My Profile</Link>
+            <Link href="/account/settings" onClick={linkClick("/account/settings")} className="btn btn-outline min-h-12 px-2 text-sm">Settings</Link>
           </div>
         </div>
       ) : (
@@ -127,12 +126,9 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
         </section>
       ) : (
         <>
-          <ul role="list" className="mt-2">
-            <li>{row({ label: "Home", href: signedIn ? FEED : "/" })}</li>
-          </ul>
-
-          {/* Big shortcuts: these stay one tap away after the bottom bar changed (owner, 28 Nov 2026). */}
-          <ul role="list" aria-label="Shortcuts" className="mt-1 grid grid-cols-3 gap-2">
+          {/* Big shortcuts: these stay one tap away after the bottom bar changed (owner, 28 Nov 2026). No Home row: the Home
+              tab and the header already go home (Phase 2, owner GO 29 Nov 2026). */}
+          <ul role="list" aria-label="Shortcuts" className="mt-3 grid grid-cols-3 gap-2">
             {QUICK_SHORTCUTS.map((s, i) => {
               const href = hrefFor(s, signedIn);
               const Icon = SHORTCUT_ICONS[i];
@@ -146,21 +142,26 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
             })}
           </ul>
 
-          <h3 className="mt-5 font-display text-base font-extrabold text-primary">{MENU_TITLE}</h3>
-          <ul role="list">
-            {GOAL_GROUPS.map((g) => group(g.key, g.label, <>
-              {(GOAL_EXTRAS[g.key] ?? []).map((l) => <li key={l.label}>{row(l)}</li>)}
-              {cards(g.cards).map((a) => <li key={a.title}>{row({ label: a.title, href: a.href, external: a.external })}</li>)}
-            </>, g.text))}
-            <li className="border-b border-line">{row({ label: "See all 28 goals", href: "/start" })}</li>
-          </ul>
-
+          {/* Phase 2 order: role dashboards, the goals in one section, My FLAME Workspace, then the site sections. */}
           <ul role="list" className="mt-4 border-t border-line">
-            {member && (
-              group("workspace", "My FLAME Workspace", WORKSPACE_LINKS.map((l) => <li key={l.href}>{row(l)}</li>), undefined, "chart")
-            )}
             {member && member.roleLinks.length > 0 && (
               group("dashboards", "My Dashboards", member.roleLinks.map((l) => <li key={l.href}>{row(l)}</li>), "For your role at FLAME PH", "id")
+            )}
+            {group("goals", MENU_TITLE, <>
+              {GOAL_GROUPS.map((g) => (
+                <li key={g.key}>
+                  <p id={`${g.key}-h`} className="mt-3 px-3 text-sm font-extrabold text-primary">{g.label}</p>
+                  <p className="px-3 text-xs text-muted">{g.text}</p>
+                  <ul role="list">
+                    {(GOAL_EXTRAS[g.key] ?? []).map((l) => <li key={l.label}>{row(l)}</li>)}
+                    {cards(g.cards).map((a) => <li key={a.title}>{row({ label: a.title, href: a.href, external: a.external })}</li>)}
+                  </ul>
+                </li>
+              ))}
+              <li className="mt-2 border-t border-line">{row({ label: "See all 28 goals", href: "/start" })}</li>
+            </>, "Increase Sales, Reduce Expenses, Start a Business, Earn Extra Income", "home")}
+            {member && (
+              group("workspace", "My FLAME Workspace", WORKSPACE_LINKS.map((l) => <li key={l.href}>{row(l)}</li>), undefined, "chart")
             )}
             {SECTIONS.map((s) => (
               group(s.key, lang === "fil" ? s.fil : s.label, s.links.filter((l) => visibleTo(l, signedIn)).map((l) => <li key={`${l.label}-${l.href}`}>{row(l)}</li>), undefined, s.icon)

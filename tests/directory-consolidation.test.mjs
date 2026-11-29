@@ -16,7 +16,8 @@ test("Benefits exposes the Pages directory and keeps RideSafe last", async () =>
   const builder = benefits.items.find((item) => item.label === "Free Mini-Website/Landing Pages");
   assert.deepEqual(builder, {
     label: "Free Mini-Website/Landing Pages",
-    href: "/login?next=%2Faccount%2Fbusiness",
+    // Phase 2 (29 Nov 2026): straight to the page; signed-out visitors are sent to Log in and come back here.
+    href: "/account/business",
   });
   assert.equal(benefits.items.at(-1)?.label, "RideSafe");
 });
