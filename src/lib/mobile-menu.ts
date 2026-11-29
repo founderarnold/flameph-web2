@@ -4,18 +4,51 @@
 // links by desktopMenus(): run `node scripts/build-nav.mjs` after changing this file; a test fails if nav.json is out of date.
 // Two levels at most: a section, then its links. Every link points at an existing page; tests check this.
 
+import type { Role } from "@/lib/auth";
+
+/** Icons from src/components/icons.tsx (the site's own icon set). */
+export type IconKey = "briefcase" | "spark" | "award" | "book" | "users" | "hands" | "store" | "id" | "home" | "chart" | "globe" | "chat" | "map";
+
+/**
+ * What the page itself asks for (checked by its own guard, not by the menu):
+ * "public" no sign-in; "member" sign-in (requireUser, or the /account and /admin sign-in step in src/middleware.ts);
+ * "restricted" sign-in plus a role or partner accreditation (requireStaff, or a role check on the page).
+ */
+export type Access = "public" | "member" | "restricted";
+
+/** Membership tiers, as in the tiers table and profiles.tier. Only Free is available today; no page checks the tier. */
+export const TIERS = ["free", "starter", "micro", "neo", "pro", "champion"] as const;
+export type Tier = (typeof TIERS)[number];
+
+/** Live unless the page itself shows Beta or Coming soon. */
+export type FeatureStatus = "Live" | "Beta" | "Coming soon";
+
 export type MenuLink = {
   label: string;
   href: string;
   /** Members go here instead (same feature, member version), e.g. Group Order. */
   memberHref?: string;
   external?: boolean;
+  /** One short line on what the page is for (menu search and the report). */
+  description?: string;
+  /** Default: the section's icon. */
+  icon?: IconKey;
   /** Words people may type in the menu search (English and Filipino). */
   keywords?: string;
-  /** Who sees it. Default: everyone. The page itself still checks sign-in and roles. */
+  /** Who sees the row in the menu. Default: everyone. The page itself still checks sign-in and roles. */
   who?: "all" | "member" | "visitor";
-  /** Only where the page itself shows this status. */
-  status?: "Beta" | "Coming soon";
+  /** What the page asks for. Default "public". A test checks this against each page's own guard. */
+  access?: Access;
+  /** Membership tiers that can use it. Default: every tier (no page checks the tier today). */
+  tiers?: Tier[];
+  /** Roles (roles table) that see the row. Only for access "restricted"; the page and RLS stay in charge. */
+  roles?: Role[];
+  /** Roles that don't need this row because a wider one already covers it (e.g. admins see Partner Desk). */
+  hideForRoles?: Role[];
+  /** Shown only to accredited partners (partner_profiles.status = accredited). */
+  accredited?: boolean;
+  /** Default "Live". Beta or Coming soon only where the page itself shows that status. */
+  status?: FeatureStatus;
   /** Opens in a new tab with no /go/ step (sites outside the /go/ allow-list). */
   newTab?: boolean;
   /** Which computer header menu shows it. Default: its section's menu. false: phone menu only. */
@@ -27,7 +60,7 @@ export type MenuLink = {
 /** The six computer header menus (768px and up). Names and order unchanged since 22 Nov 2026. */
 export type DeskKey = "explore" | "benefits" | "opportunities" | "getInvolved" | "partners" | "about";
 
-export type MenuSection = { key: string; label: string; fil: string; icon: string; desk: DeskKey; links: MenuLink[] };
+export type MenuSection = { key: string; label: string; fil: string; icon: IconKey; description: string; keywords?: string; desk: DeskKey | false; links: MenuLink[] };
 
 /** The goal shortcuts reuse the 28 homepage goal cards (src/components/EcosystemFrontDoor.tsx), by their titles. */
 export type GoalGroup = { key: string; label: string; text: string; cards: string[] };
@@ -74,93 +107,122 @@ export const WORKSPACE_LINKS: MenuLink[] = [
   { label: "My Membership & Member ID", href: "/account#member-id", keywords: "member id tier membership" },
   { label: "Growth Path", href: "/account/growth", keywords: "milestones" },
   { label: "Settings & Privacy", href: "/account/settings", keywords: "settings privacy password" },
-];
+].map((l): MenuLink => ({ ...l, who: "member", access: "member" }));
+
+/** Home: the first row of the menu. Members go to their Home feed. */
+export const HOME_LINK: MenuLink = {
+  label: "Home", href: "/", memberHref: "/home", icon: "home", description: "The FLAME PH home page; for members, your Home feed.", keywords: "home bahay feed simula",
+};
 
 export const SECTIONS: MenuSection[] = [
-  { key: "business", label: "Business Opportunities", fil: "Mga oportunidad sa negosyo", icon: "briefcase", desk: "opportunities", links: [
-    { label: "Start a Business & Franchise Packages", href: "https://www.negosyodepot.com/#/explore", external: true, keywords: "negosyo simula puhunan package franchise" },
-    { label: "Grow My Business", href: "/explore", keywords: "grow lago explore", desk: false },
-    { label: "Sell Products & Find Customers", href: "https://www.marketplaceph.com/sell/new", external: true, keywords: "benta sell customers products", deskLabel: "Sell Products or Find Customers" },
-    { label: "Find Suppliers & Service Providers", href: "https://www.negosyodepot.com/#/find", external: true, keywords: "supplier distributor" },
-    { label: "Buy, Sell or Pasalo a Business", href: "https://www.negosyodepot.com/#/sell-business", external: true, keywords: "pasalo buy sell business" },
-    { label: "Jobs & Hiring", href: "https://www.marketplaceph.com/jobs", external: true, keywords: "trabaho jobs hiring work employment", deskLabel: "Jobs & Hiring on MarketplacePH" },
-    { label: "Financing, Grants & Opportunities", href: "/opportunities", keywords: "puhunan financing grants loans pautang opportunities", deskLabel: "FLAME PH Opportunities" },
-    { label: "Real Estate for MSMEs", href: "/real-estate-for-msmes", keywords: "property pwesto lease" },
-    { label: "Affiliate & Referral Opportunities", href: "/get-involved/affiliate", keywords: "kita income referral affiliate" },
-    { label: "Easy Startup for Aspiring Managers", href: "https://www.managerspizza.com", external: true, newTab: true, keywords: "pizza manager's pizza franchise" },
+  { key: "business", label: "Business Opportunities", fil: "Mga oportunidad sa negosyo", icon: "briefcase", desk: "opportunities",
+    description: "Start, grow, buy or sell a business, find suppliers, jobs, financing and property.", keywords: "negosyo opportunities", links: [
+    { label: "Start a Business & Franchise Packages", href: "https://www.negosyodepot.com/#/explore", external: true, description: "Business packages and franchises on NegosyoDepot.", keywords: "negosyo simula puhunan package franchise" },
+    { label: "Grow My Business", href: "/explore", description: "Programs and tools to grow your business.", keywords: "grow lago explore", desk: false },
+    { label: "Sell Products & Find Customers", href: "https://www.marketplaceph.com/sell/new", external: true, description: "List products for sale on MarketplacePH.", keywords: "benta sell customers products", deskLabel: "Sell Products or Find Customers" },
+    { label: "Find Suppliers & Service Providers", href: "https://www.negosyodepot.com/#/find", external: true, description: "B2B suppliers and service providers on NegosyoDepot.", keywords: "supplier distributor" },
+    { label: "Buy, Sell or Pasalo a Business", href: "https://www.negosyodepot.com/#/sell-business", external: true, description: "Businesses for sale or pasalo on NegosyoDepot.", keywords: "pasalo buy sell business" },
+    { label: "Jobs & Hiring", href: "https://www.marketplaceph.com/jobs", external: true, description: "Find work or hire people on MarketplacePH Jobs.", keywords: "trabaho jobs hiring work employment", deskLabel: "Jobs & Hiring on MarketplacePH" },
+    { label: "Financing, Grants & Opportunities", href: "/opportunities", description: "Financing, grants and other opportunities for MSMEs.", keywords: "puhunan financing grants loans pautang opportunities", deskLabel: "FLAME PH Opportunities" },
+    { label: "Real Estate for MSMEs", href: "/real-estate-for-msmes", description: "Find a space or property for your business.", keywords: "property pwesto lease" },
+    { label: "Affiliate & Referral Opportunities", href: "/get-involved/affiliate", description: "Earn by referring members and customers.", keywords: "kita income referral affiliate" },
+    { label: "Easy Startup for Aspiring Managers", href: "https://www.managerspizza.com", external: true, newTab: true, description: "Manager's Pizza business opportunity (opens ManagersPizza.com).", keywords: "pizza manager's pizza franchise" },
   ] },
-  { key: "benefits", label: "Benefits & Free Tools", fil: "Libreng benepisyo at tools", icon: "spark", desk: "benefits", links: [
-    { label: "View All Free Benefits", href: "/benefits", keywords: "libre free benefits", deskLabel: "Free Benefits" },
-    { label: "Free Basic POS", href: "/pos", keywords: "pos libre resibo benta", deskLabel: "Free Basic POS for MSMEs" },
-    { label: "Ask Ka-FLAME AI", href: "/bizconsult-ai", keywords: "ai flame ai advice tanong" },
-    { label: "Free Mini-Website", href: "/account/business", keywords: "libre website landing page", deskLabel: "Free Mini-Website/Landing Pages" },
-    { label: "Free Business Directory", href: "https://pages.flameph.org/directory", external: true, newTab: true, keywords: "libre directory listing" },
-    { label: "Business Calculators", href: "/business-calculators", keywords: "calculator libre pricing margin payroll sahod", deskLabel: "Free Business Calculators" },
-    { label: "MSME Toolkits", href: "/resources", keywords: "templates guides checklists", desk: false },
-    { label: "Compare Membership Benefits", href: "/membership/more-benefits", keywords: "tiers starter micro neo pro champion upgrade", deskLabel: "Upgraded Benefits" },
+  { key: "benefits", label: "Benefits & Free Tools", fil: "Libreng benepisyo at tools", icon: "spark", desk: "benefits",
+    description: "Free POS, Ka-FLAME AI, mini-website, directory listing, calculators and toolkits.", keywords: "libre free tools", links: [
+    { label: "View All Free Benefits", href: "/benefits", description: "Everything a free member gets.", keywords: "libre free benefits", deskLabel: "Free Benefits" },
+    { label: "Free Basic POS", href: "/pos", description: "Flame POS: sales, receipts and inventory.", keywords: "pos libre resibo benta", deskLabel: "Free Basic POS for MSMEs" },
+    { label: "Ask Ka-FLAME AI", href: "/bizconsult-ai", description: "Free business advice from the FLAME PH AI.", keywords: "ai flame ai advice tanong" },
+    { label: "Free Mini-Website", href: "/account/business", access: "member", description: "Your business page and mini-website (sign in to edit).", keywords: "libre website landing page", deskLabel: "Free Mini-Website/Landing Pages" },
+    { label: "Free Business Directory", href: "https://pages.flameph.org/directory", external: true, newTab: true, description: "Find member businesses in the directory.", keywords: "libre directory listing" },
+    { label: "Business Calculators", href: "/business-calculators", description: "Pricing, margin, payroll and other calculators.", keywords: "calculator libre pricing margin payroll sahod", deskLabel: "Free Business Calculators" },
+    { label: "MSME Toolkits", href: "/resources", description: "Templates, guides and checklists.", keywords: "templates guides checklists", desk: false },
+    { label: "Compare Membership Benefits", href: "/membership/more-benefits", description: "What each membership tier adds.", keywords: "tiers starter micro neo pro champion upgrade", deskLabel: "Upgraded Benefits" },
   ] },
-  { key: "flagship", label: "Flagship Programs", fil: "Mga pangunahing programa", icon: "award", desk: "benefits", links: [
-    { label: "Group Ordering", href: "/deals", memberHref: "/group-order", keywords: "tipid bulk buy together" },
-    { label: "Micro-Fulfillment by MSMEs", href: "/fulfillment", status: "Coming soon", keywords: "fulfillment padala delivery hub", deskLabel: "Fulfillment by MSMEs" },
+  { key: "flagship", label: "Flagship Programs", fil: "Mga pangunahing programa", icon: "award", desk: "benefits",
+    description: "Group Ordering, Micro-Fulfillment, workshops, AI tools, Manager / CEO training and RideSafe.", keywords: "programs programa", links: [
+    { label: "Group Ordering", href: "/deals", memberHref: "/group-order", description: "Buy together with other members for a bulk price.", keywords: "tipid bulk buy together" },
+    { label: "Micro-Fulfillment by MSMEs", href: "/fulfillment", status: "Coming soon", description: "Storage, packing and delivery by member hubs.", keywords: "fulfillment padala delivery hub", deskLabel: "Fulfillment by MSMEs" },
     // Same page as Free Workshops & Webinars, so the computer menus list it once (under Explore).
-    { label: "Sugpuin ang Kahirapan Through Entrepreneurship", href: "/workshops", keywords: "poverty kahirapan workshops", desk: false },
-    { label: "AI Tools for Business", href: "/trainings-webinars", status: "Beta", keywords: "ai seminars", desk: "explore" },
-    { label: "Manager / CEO Training Program", href: "/manager-ceo-training", keywords: "trainee apprentice manager ceo", desk: "opportunities" },
-    { label: "RideSafe", href: "/ridesafe", status: "Beta", keywords: "roadside vehicle" },
+    { label: "Sugpuin ang Kahirapan Through Entrepreneurship", href: "/workshops", description: "Free workshops that fight poverty through business.", keywords: "poverty kahirapan workshops", desk: false },
+    { label: "AI Tools for Business", href: "/trainings-webinars", status: "Beta", description: "Seminars on AI tools for your business.", keywords: "ai seminars", desk: "explore" },
+    { label: "Manager / CEO Training Program", href: "/manager-ceo-training", description: "Train to run a business as a manager or CEO.", keywords: "trainee apprentice manager ceo", desk: "opportunities" },
+    { label: "RideSafe", href: "/ridesafe", status: "Beta", description: "Roadside help for members' vehicles.", keywords: "roadside vehicle" },
   ] },
-  { key: "learning", label: "Learning & Training", fil: "Pag-aaral at pagsasanay", icon: "book", desk: "explore", links: [
-    { label: "FLAME Academy", href: "/academy", keywords: "courses aral pagsasanay", deskLabel: "FLAME PH Academy" },
-    { label: "Free Workshops & Webinars", href: "/workshops", keywords: "libre workshops seminars", deskLabel: "Workshops & Webinars" },
-    { label: "Events, Expos & Summits", href: "/expos-summits", keywords: "events expo trade fair" },
-    { label: "Business Resources", href: "/resources", keywords: "guides" },
-    { label: "Find a Mentor", href: "/about/mentors", keywords: "mentor coach", desk: false },
-    { label: "FLAME Talks with MSMEs", href: "/negosyo-talks", keywords: "talks videos" },
-    { label: "Negosyo News", href: "/news", keywords: "balita news" },
+  { key: "learning", label: "Learning & Training", fil: "Pag-aaral at pagsasanay", icon: "book", desk: "explore",
+    description: "Academy courses, workshops, events, resources, mentors, talks and news.", keywords: "aral pagsasanay learning", links: [
+    { label: "FLAME Academy", href: "/academy", description: "Free courses for MSMEs.", keywords: "courses aral pagsasanay", deskLabel: "FLAME PH Academy" },
+    { label: "Free Workshops & Webinars", href: "/workshops", description: "Join or request a free workshop.", keywords: "libre workshops seminars", deskLabel: "Workshops & Webinars" },
+    { label: "Events, Expos & Summits", href: "/expos-summits", description: "Trade fairs, expos and summits.", keywords: "events expo trade fair" },
+    { label: "Business Resources", href: "/resources", description: "Guides and articles for running a business.", keywords: "guides" },
+    { label: "Find a Mentor", href: "/about/mentors", description: "Mentors who help FLAME PH members.", keywords: "mentor coach", desk: false },
+    { label: "FLAME Talks with MSMEs", href: "/negosyo-talks", description: "Videos and talks with business owners.", keywords: "talks videos negosyo tv" },
+    { label: "Negosyo News", href: "/news", description: "News and updates for MSMEs.", keywords: "balita news" },
   ] },
-  { key: "community", label: "Community & Chapters", fil: "Komunidad at mga chapter", icon: "users", desk: "explore", links: [
-    { label: "Find a Chapter", href: "/chapters", keywords: "chapter komunidad region province city" },
-    { label: "Community Forum", href: "/forum", keywords: "forum komunidad" },
-    { label: "Chapter Activities", href: "/news", keywords: "activities events", desk: false },
-    { label: "Featured Chapters", href: "/about/chapters" },
-    { label: "Become a Chapter Leader", href: "/get-involved/chapter-builder", keywords: "chapter builder leader" },
-    { label: "Volunteer as a Meetup Venue", href: "/get-involved/chapter-builder#venue", keywords: "venue cafe" },
-    { label: "Refer or Nominate an MSME", href: "/get-involved/nominate", keywords: "nominate awards", desk: "getInvolved", deskLabel: "Nominate an MSME" },
-    { label: "Groups", href: "/groups", who: "member" },
-    { label: "Friends and Requests", href: "/friends", who: "member" },
-    { label: "Find Members", href: "/members", who: "member", keywords: "people kapwa" },
+  { key: "community", label: "Community & Chapters", fil: "Komunidad at mga chapter", icon: "users", desk: "explore",
+    description: "Chapters, the forum, chapter activities, leaders, venues and nominations.", keywords: "komunidad community", links: [
+    { label: "Find a Chapter", href: "/chapters", description: "Chapters by region, province and city.", keywords: "chapter komunidad region province city" },
+    { label: "Community Forum", href: "/forum", description: "Ask and answer questions with members.", keywords: "forum komunidad" },
+    { label: "Chapter Activities", href: "/news", description: "News about chapter meetups and activities.", keywords: "activities events", desk: false },
+    { label: "Featured Chapters", href: "/about/chapters", description: "Chapters in the spotlight." },
+    { label: "Become a Chapter Leader", href: "/get-involved/chapter-builder", description: "Apply to build and lead a chapter (members).", keywords: "chapter builder leader" },
+    { label: "Volunteer as a Meetup Venue", href: "/get-involved/chapter-builder#venue", description: "Offer your place for chapter meetups (members).", keywords: "venue cafe" },
+    { label: "Refer or Nominate an MSME", href: "/get-involved/nominate", description: "Nominate a business for the Annual Awards.", keywords: "nominate awards", desk: "getInvolved", deskLabel: "Nominate an MSME" },
+    { label: "Groups", href: "/groups", who: "member", access: "member", description: "Chapter, industry and interest groups." },
+    { label: "Friends and Requests", href: "/friends", who: "member", access: "member", description: "Your friends and friend requests." },
+    { label: "Find Members", href: "/members", who: "member", access: "member", description: "Find and follow other members.", keywords: "people kapwa" },
   ] },
-  { key: "involved", label: "Get Involved", fil: "Makilahok", icon: "hands", desk: "getInvolved", links: [
-    { label: "All Ways to Get Involved", href: "/get-involved", deskLabel: "Ways to Get Involved" },
-    { label: "Volunteer With FLAME PH", href: "/volunteering", keywords: "volunteer" },
-    { label: "Become a Mentor", href: "/get-involved/mentor" },
-    { label: "Become a Resource Speaker", href: "/get-involved/resource-speaker", keywords: "speaker" },
-    { label: "Offer Professional Services & Build Your Portfolio", href: "/get-involved/professional-services", keywords: "lawyer accountant marketing professional portfolio", deskLabel: "Volunteer Professional Services" },
+  { key: "involved", label: "Get Involved", fil: "Makilahok", icon: "hands", desk: "getInvolved",
+    description: "Volunteer, mentor, speak, or offer your professional services.", keywords: "volunteer makilahok", links: [
+    { label: "All Ways to Get Involved", href: "/get-involved", description: "Every way to help FLAME PH.", deskLabel: "Ways to Get Involved" },
+    { label: "Volunteer With FLAME PH", href: "/volunteering", description: "Volunteer at events and programs.", keywords: "volunteer" },
+    { label: "Become a Mentor", href: "/get-involved/mentor", description: "Guide members with your experience." },
+    { label: "Become a Resource Speaker", href: "/get-involved/resource-speaker", description: "Speak at workshops and events.", keywords: "speaker" },
+    { label: "Offer Professional Services & Build Your Portfolio", href: "/get-involved/professional-services", description: "Volunteer professionals: offer services and grow a portfolio.", keywords: "lawyer accountant marketing professional portfolio", deskLabel: "Volunteer Professional Services" },
   ] },
-  { key: "partners", label: "Partner With Us", fil: "Makipag-partner", icon: "store", desk: "partners", links: [
-    { label: "Why Partner With FLAME PH", href: "/partners" },
-    { label: "Become an Accredited Partner (Suppliers, Manufacturers, Service Providers)", href: "/partner-us", keywords: "supplier manufacturer service provider accredited best offer toll", deskLabel: "Become an Accredited Partner (Best Offer)" },
-    { label: "Strategic Partners", href: "/get-involved/partner", deskLabel: "Become a Strategic Partner" },
-    { label: "Sponsor or Co-host a Workshop (LGUs, Agencies, Schools, NGOs)", href: "/get-involved/workshop-partner", keywords: "lgu government agency school ngo sponsor" },
-    { label: "Sponsor an Event", href: "/get-involved/sponsor-event" },
-    { label: "Sponsor a Community", href: "/get-involved/sponsor-community" },
-    { label: "Support Poverty-Alleviation Programs", href: "/get-involved/poverty-alleviation", keywords: "kahirapan donate" },
-    { label: "Contact Partnership Team", href: "/contact" },
+  { key: "partners", label: "Partner With Us", fil: "Makipag-partner", icon: "store", desk: "partners",
+    description: "Supplier, manufacturer, service, strategic, LGU and sponsor partnerships.", keywords: "partner kasosyo", links: [
+    { label: "Why Partner With FLAME PH", href: "/partners", description: "How organizations partner with FLAME PH." },
+    { label: "Become an Accredited Partner (Suppliers, Manufacturers, Service Providers)", href: "/partner-us", description: "Apply for accreditation and send your best offer.", keywords: "supplier manufacturer service provider accredited best offer toll", deskLabel: "Become an Accredited Partner (Best Offer)" },
+    { label: "Strategic Partners", href: "/get-involved/partner", description: "Long-term partnerships with organizations.", deskLabel: "Become a Strategic Partner" },
+    { label: "Sponsor or Co-host a Workshop (LGUs, Agencies, Schools, NGOs)", href: "/get-involved/workshop-partner", description: "LGUs, agencies, schools and NGOs co-hosting workshops.", keywords: "lgu government agency school ngo sponsor" },
+    { label: "Sponsor an Event", href: "/get-involved/sponsor-event", description: "Support a FLAME PH event." },
+    { label: "Sponsor a Community", href: "/get-involved/sponsor-community", description: "Support a chapter or community." },
+    { label: "Support Poverty-Alleviation Programs", href: "/get-involved/poverty-alleviation", description: "Help the Sugpuin ang Kahirapan programs.", keywords: "kahirapan donate" },
+    { label: "Contact Partnership Team", href: "/contact", description: "Talk to us about a partnership." },
   ] },
-  { key: "about", label: "About FLAME PH", fil: "Tungkol sa FLAME PH", icon: "id", desk: "about", links: [
-    { label: "Our Mission & Vision", href: "/about", deskLabel: "About FLAME PH" },
-    { label: "How the Ecosystem Works", href: "/programs-ecosystem", keywords: "ecosystem" },
-    { label: "Our Story & Leadership", href: "/about/founders", keywords: "founders" },
-    { label: "Our Team", href: "/about/team" },
-    { label: "Featured Partners", href: "/about/partners" },
-    { label: "Featured Mentors", href: "/about/mentors" },
-    { label: "Impact", href: "/impact" },
-    { label: "Annual Awards", href: "/awards", keywords: "awards" },
-    { label: "Contact Us", href: "/contact", keywords: "help support tulong email" },
+  { key: "about", label: "About FLAME PH", fil: "Tungkol sa FLAME PH", icon: "id", desk: "about",
+    description: "Mission, how the ecosystem works, leaders, team, partners, mentors, impact, awards and legal pages.", keywords: "about tungkol", links: [
+    { label: "Our Mission & Vision", href: "/about", description: "Who we are and what we stand for.", deskLabel: "About FLAME PH" },
+    { label: "How the Ecosystem Works", href: "/programs-ecosystem", description: "How the FLAME PH sites and programs fit together.", keywords: "ecosystem" },
+    { label: "Our Story & Leadership", href: "/about/founders", description: "The founders and how FLAME PH started.", keywords: "founders" },
+    { label: "Our Team", href: "/about/team", description: "The people who run FLAME PH." },
+    { label: "Featured Partners", href: "/about/partners", description: "Organizations that work with us." },
+    { label: "Featured Mentors", href: "/about/mentors", description: "Mentors who help members." },
+    { label: "Impact", href: "/impact", description: "What FLAME PH has done so far." },
+    { label: "Annual Awards", href: "/awards", description: "The FLAME PH Annual Awards.", keywords: "awards" },
     // The legal pages are in the footer on computers.
-    { label: "Terms of Use", href: "/legal/terms", desk: false },
-    { label: "Privacy Notice", href: "/legal/privacy", desk: false },
-    { label: "Community Guidelines", href: "/membership/terms", desk: false },
+    { label: "Terms of Use", href: "/legal/terms", description: "The rules for using FLAME PH.", desk: false },
+    { label: "Privacy Notice", href: "/legal/privacy", description: "How FLAME PH handles your data.", desk: false },
   ] },
+  // The platform list is PLATFORMS (below); the phone menu shows it with logos. Not a computer header menu.
+  { key: "ecosystem", label: "Ecosystem Platforms", fil: "Mga site ng ecosystem", icon: "globe", desk: false,
+    description: "FLAMEPH.org, MarketplacePH, NegosyoDepot and Manager's Pizza.", keywords: "ecosystem sites platforms", links: [] },
+  { key: "help", label: "Help & Support", fil: "Tulong", icon: "chat", desk: false,
+    description: "Contact us, search the site, community rules and your privacy.", keywords: "help support tulong", links: [
+    // Was the last row of About; on computers it stays the last link of the About menu.
+    { label: "Contact Us & Help Desk", href: "/contact", description: "Email us or send a message.", keywords: "help support tulong email contact", desk: "about", deskLabel: "Contact Us" },
+    { label: "Search FLAME PH", href: "/search", description: "Search every page, in English or Filipino.", keywords: "search hanap find", desk: false },
+    { label: "Community Guidelines", href: "/membership/terms", description: "How members treat each other, and how reports work.", keywords: "rules report", desk: false },
+    { label: "My Privacy & Data Rights", href: "/account/privacy", who: "member", access: "member", description: "Download or delete your data, and your consents.", keywords: "privacy data delete download", desk: false },
+    { label: "See Every Page (More)", href: "/more", who: "member", access: "member", description: "The full list of FLAME PH pages.", keywords: "sitemap all pages more", desk: false },
+  ] },
+];
+
+/** The approved top-level menu, in order (owner, 29 Nov 2026): Home, then the sections. */
+export const TOP_MENU: { key: string; label: string; icon: IconKey; description: string }[] = [
+  { key: "home", label: HOME_LINK.label, icon: "home", description: HOME_LINK.description! },
+  ...SECTIONS.map(({ key, label, icon, description }) => ({ key, label, icon, description })),
 ];
 
 /** The computer header menus: names, Filipino names and order. Same six menus as before Phase 2. */
@@ -207,6 +269,12 @@ export const PLATFORMS: Platform[] = [
   { key: "managerspizza", name: "ManagersPizza.com", text: "Pizza business, management, distribution and related business opportunities.", href: "https://www.managerspizza.com", logo: "/ecosystem/managers-pizza-logo.png", newTab: true },
 ];
 
+/** The platforms as menu rows (for search and the link tests). The phone menu draws them with their logos. */
+export const PLATFORM_LINKS: MenuLink[] = PLATFORMS.filter((p) => !p.here).map((p) => ({
+  label: p.name, href: p.href, description: p.text, icon: "globe", keywords: `${p.key} ecosystem platform`, desk: false,
+  ...(p.newTab ? { external: true, newTab: true } : { external: true }),
+}));
+
 /** The Create (+) sheet: existing pages only. Each page checks sign-in and permissions itself. */
 export const CREATE_ACTIONS: (MenuLink & { text: string })[] = [
   { label: "Post a Community Update", text: "Share news, photos or a question with members.", href: "/new-post" },
@@ -215,25 +283,33 @@ export const CREATE_ACTIONS: (MenuLink & { text: string })[] = [
   { label: "Create or Edit Your Business Page & Listing", text: "Your free directory listing and mini-website.", href: "/account/business" },
   { label: "Post a Product on MarketplacePH", text: "List a product for sale.", href: "https://www.marketplaceph.com/sell/new", external: true },
   { label: "Post a Job on MarketplacePH", text: "Reach applicants for your business.", href: "https://www.marketplaceph.com/jobs/post", external: true },
-];
+].map((a) => ({ ...a, description: a.text, who: "member" as const, access: "member" as const }));
 
 /** What the phone menu shows about a signed-in member. Comes from data the page already loads (no query when the menu opens). */
 export type MenuMember = { name: string; avatar: string | null; tier: string; staff: boolean; roleLinks: MenuLink[] };
 
 /** Shortcuts to dashboards, only for roles and accreditation that exist in the database (roles table, partner_profiles). */
 export type RoleInfo = { roles: string[]; accredited: boolean };
-export function roleLinks({ roles, accredited }: RoleInfo): MenuLink[] {
-  const has = (r: string) => roles.includes(r);
-  const admin = has("super_admin") || has("admin");
-  const out: MenuLink[] = [];
-  if (admin || has("editor") || has("chapter_leader")) out.push({ label: "Administration", href: "/admin" });
-  if (admin || has("chapter_leader")) out.push({ label: "Chapter Moderation", href: "/admin/moderation" });
-  if (admin || has("national_reviewer") || has("chapter_coordinator")) out.push({ label: "Partner Desk", href: "/admin/partners" });
-  if (has("finance") && !admin) out.push({ label: "Commissions (Finance)", href: "/admin/partners/commissions" });
-  if (accredited) out.push({ label: "Partner Dashboard: My Best Offers", href: "/partner-us/offers" });
-  if (has("chapter_tester")) out.push({ label: "Sample Tests", href: "/partner-us/samples" });
-  return out;
+const ADMINS: Role[] = ["super_admin", "admin"];
+/** The dashboards, with the roles that open them. Same rules as before: the menu only shows them; the pages and RLS decide. */
+export const ROLE_LINKS: MenuLink[] = [
+  { label: "Administration", href: "/admin", access: "restricted", roles: [...ADMINS, "editor", "chapter_leader"], description: "The admin area for your role." },
+  { label: "Chapter Moderation", href: "/admin/moderation", access: "restricted", roles: [...ADMINS, "chapter_leader"], description: "Reports in your chapter or across the site." },
+  { label: "Partner Desk", href: "/admin/partners", access: "restricted", roles: [...ADMINS, "national_reviewer", "chapter_coordinator"], description: "Partner applications, offers and territories." },
+  { label: "Commissions (Finance)", href: "/admin/partners/commissions", access: "restricted", roles: ["finance"], hideForRoles: ADMINS, description: "Partner commissions and payouts." },
+  { label: "Partner Dashboard: My Best Offers", href: "/partner-us/offers", access: "restricted", accredited: true, description: "Your offers as an accredited partner." },
+  { label: "Sample Tests", href: "/partner-us/samples", access: "restricted", roles: ["chapter_tester"], description: "Product samples to test for your chapter." },
+];
+
+/** True when a member with these roles (and accreditation) should see a restricted row. Other rows: always true. */
+export function roleAllows(l: MenuLink, { roles, accredited }: RoleInfo): boolean {
+  const has = (list?: Role[]) => !!list?.some((r) => roles.includes(r));
+  if (has(l.hideForRoles)) return false;
+  if (l.roles || l.accredited) return has(l.roles) || (!!l.accredited && accredited);
+  return true;
 }
+
+export const roleLinks = (info: RoleInfo): MenuLink[] => ROLE_LINKS.filter((l) => roleAllows(l, info));
 
 /** Filipino and everyday words, and what they mean on the site. Used by the menu search and the site search. */
 export const SYNONYMS: Record<string, string[]> = {
@@ -263,13 +339,18 @@ export const SYNONYMS: Record<string, string[]> = {
 /** All menu links in one flat list, with the section they belong to (for search and tests). */
 export function allMenuLinks(): { link: MenuLink; section: string }[] {
   return [
+    { link: HOME_LINK, section: "Home" },
     ...QUICK_SHORTCUTS.map((link) => ({ link, section: "Shortcuts" })),
     ...WORKSPACE_LINKS.map((link) => ({ link: { ...link, who: "member" as const }, section: "My FLAME Workspace" })),
     ...SECTIONS.flatMap((s) => s.links.map((link) => ({ link, section: s.label }))),
+    ...PLATFORM_LINKS.map((link) => ({ link, section: "Ecosystem Platforms" })),
     ...Object.entries(GOAL_EXTRAS).flatMap(([k, links]) => links.map((link) => ({ link, section: GOAL_GROUPS.find((g) => g.key === k)?.label ?? "" }))),
     ...CREATE_ACTIONS.map((link) => ({ link: { ...link, who: "member" as const }, section: "Create" })),
   ];
 }
 
-export const visibleTo = (l: MenuLink, signedIn: boolean) => (l.who ?? "all") === "all" || (l.who === "member" ? signedIn : !signedIn);
+/** Whether a row shows for this person. Restricted rows also need a matching role; pages and RLS still decide access. */
+export const visibleTo = (l: MenuLink, signedIn: boolean, info?: RoleInfo) =>
+  ((l.who ?? "all") === "all" || (l.who === "member" ? signedIn : !signedIn)) &&
+  ((l.access ?? "public") !== "restricted" || (signedIn && !!info && roleAllows(l, info)));
 export const hrefFor = (l: MenuLink, signedIn: boolean) => (signedIn && l.memberHref ? l.memberHref : l.href);
