@@ -3,8 +3,14 @@
 // pledge, subscription, commitment or payment feature for investors or funders.
 import { INVESTOR_WARNING_EN, INVESTOR_WARNING_TL } from "@/lib/legal-text";
 
+// Profile types (0026 added the first two, 0042 the other four). Each member picks one; it describes them, it is not a
+// FLAME PH role or title. Only "Investor or funder" changes how posts work (the fixed warning). Order = order shown.
 export const MEMBER_TYPES = {
   business: { label: "Business owner or MSME", help: "You run or are starting a business." },
+  aspiring_entrepreneur: { label: "Employed, planning a business", help: "You have a job now and want to start a business on the side or later. We show you where and how to begin." },
+  professional_expert: { label: "Professional or service expert", help: "You offer services to business owners: accounting, tax, legal, marketing, design, IT, consulting, training and more." },
+  manufacturer_supplier: { label: "Manufacturer or supplier", help: "You make, import, distribute or supply products that other businesses use or resell." },
+  community_leader: { label: "Community leader", help: "You lead or serve in a barangay, LGU office, cooperative, association, school, church or NGO and want to help local businesses." },
   investor_funder: { label: "Investor or funder", help: "You invest in, lend to or fund businesses. Every post you make carries the investor warning." },
 } as const;
 export type MemberType = keyof typeof MEMBER_TYPES;

@@ -46,7 +46,7 @@ test("an investor or funder profile makes every post an investor post, set by th
   assert.ok("feed_comments_zinvestor" > "feed_comments_prepare" && "feed_comments_zinvestor" < "feed_comments_zmoderation");
   assert.deepEqual(R.classifyPost("Happy to talk about growth plans", "update", true), { kind: "investor", held: false });
   assert.equal(R.classifyPost("Happy to talk about growth plans", "update").kind, "update");
-  assert.deepEqual(Object.keys(I.MEMBER_TYPES), ["business", "investor_funder"]);
+  assert.deepEqual(Object.keys(I.MEMBER_TYPES), ["business", "aspiring_entrepreneur", "professional_expert", "manufacturer_supplier", "community_leader", "investor_funder"]);
   assert.equal(I.INVESTOR_PROFILE_LABEL, "Investor or funder");
 });
 
@@ -168,5 +168,5 @@ test("no money, pledge, subscription or commitment feature for investing", async
     const src = await read(f);
     assert.doesNotMatch(src, /name="(amount|pledge|commit|subscribe)|pledge|paymongo|checkout|escrow|wallet/i, f);
   }
-  assert.match(await read("src/app/account/profile/page.tsx"), /FLAME PH has no way to pledge, invest, pay, subscribe or commit money to anyone\./);
+  assert.match(await read("src/components/profile/ProfileTypePicker.tsx"), /FLAME PH has no way to pledge, invest, pay, subscribe or commit money to anyone\./);
 });

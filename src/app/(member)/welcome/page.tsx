@@ -14,6 +14,8 @@ import { Notice } from "@/components/ui";
 import { SuggestedMemberCard } from "@/components/shell/MemberCard";
 import { FollowCount, FollowCountProvider } from "@/components/shell/FollowButton";
 import { AvatarPicker } from "@/components/shell/AvatarPicker";
+import { ProfileTypePicker } from "@/components/profile/ProfileTypePicker";
+import { isMemberType } from "@/lib/investor";
 
 export const metadata = { title: "Welcome" };
 
@@ -62,8 +64,14 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
           {p && "avatar_path" in p && <ProfilePhoto supabase={supabase} userId={user.id} name={p.full_name ?? ""} avatarPath={(p.avatar_path as string | null) ?? null} />}
           <div><label className="label" htmlFor="ob-name">Your full name</label><input id="ob-name" name="full_name" autoComplete="name" maxLength={120} defaultValue={p?.full_name ?? ""} className="input" /></div>
           <ProvinceCityPicker province={p?.province ?? null} city={p?.city ?? null} idPrefix="ob" />
+          {p && "member_type" in p && (
+            <div>
+              <p className="label">Which best describes you?</p>
+              <ProfileTypePicker value={isMemberType(p.member_type) ? p.member_type : "business"} idPrefix="ob-pt" />
+            </div>
+          )}
           <fieldset>
-            <legend className="label">Where is your business now?</legend>
+            <legend className="label">Where is your business now? (If you don&apos;t have one yet, pick Discover.)</legend>
             <div className="grid gap-2">
               {STAGE_KEYS.map((k) => (
                 <label key={k} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-line p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">

@@ -10,6 +10,7 @@ import { feedResult } from "@/lib/member-shell";
 import { safeNext } from "@/lib/safe-next";
 import { STEPS, type Step } from "@/lib/onboarding";
 import { chapterGroupSlug, isGroupSlug } from "@/lib/groups";
+import { isMemberType } from "@/lib/investor";
 
 const s = (v: FormDataEntryValue | null, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const uuid = (v: string) => (/^[0-9a-f-]{36}$/i.test(v) ? v : null);
@@ -112,6 +113,9 @@ export async function saveOnboardingProfile(fd: FormData) {
     business_stage: STAGES.includes(stage) ? stage : null,
   }).eq("id", user.id);
   if (error) after("profile", "save");
+  // Profile type is saved on its own so the rest is kept even before the 0042 update allows the newer types.
+  const type = s(fd.get("member_type"));
+  if (isMemberType(type)) await supabase.from("profiles").update({ member_type: type }).eq("id", user.id);
   await supabase.from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", user.id).is("onboarded_at", null);
   revalidatePath("/home");
   revalidatePath("/account", "layout");
