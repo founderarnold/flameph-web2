@@ -45,14 +45,17 @@ export function MobileMenu({ lang, signedIn, member, labels, trigger }: { lang: 
         <div id="site-menu" role="dialog" aria-modal="true" aria-labelledby="site-menu-title" data-shell="menu" className="fixed inset-0 z-50 flex justify-end">
           <button type="button" tabIndex={-1} aria-hidden onClick={close} className="absolute inset-0 hidden cursor-default bg-black/40 min-[480px]:block" />
           <div ref={panel} className="relative flex h-dvh w-full flex-col bg-bg shadow-xl min-[480px]:w-[90vw] min-[480px]:max-w-md" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-2">
+            {/* Fixed header: the official logo and tagline, and a Close button that stays in view while the list scrolls. */}
+            <div data-menu-header className="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2"
+              style={{ paddingLeft: "max(1rem, env(safe-area-inset-left))", paddingRight: "max(1rem, env(safe-area-inset-right))" }}>
               <div className="min-w-0">
                 <h2 id="site-menu-title" className="sr-only">{labels.menu}</h2>
                 <Logo link={false} height={34} className="h-[34px] w-auto" />
                 <p className="mt-0.5 text-xs font-semibold leading-tight text-muted">{TAGLINES.main}</p>
               </div>
-              <button type="button" onClick={close} data-autofocus className="btn btn-outline h-12 w-12 shrink-0 p-0" aria-label={`${labels.close} menu`}>
-                <svg aria-hidden width="24" height="24" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+              <button type="button" onClick={close} data-autofocus className="btn btn-outline h-12 min-w-12 shrink-0 gap-1 px-2.5 text-sm font-bold" aria-label={`${labels.close} menu`}>
+                <svg aria-hidden width="22" height="22" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+                <span aria-hidden>{labels.close}</span>
               </button>
             </div>
             <MenuBody lang={lang} signedIn={signedIn} member={member ?? null} labels={labels} linkClick={linkClick} go={go} />
