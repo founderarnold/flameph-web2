@@ -6,20 +6,29 @@ import { INDUSTRIES, INDUSTRY_NAMES } from "@/lib/industries";
 /** Philippine regions, north to south, in the same words saved on listings. */
 export const REGIONS = [...new Set(Object.values(REGION_OF))];
 
-export type DirectoryFilters = { q: string; industry: string; chapter: string; region: string; minisite: boolean; category?: string; verified?: boolean };
+export type DirectoryFilters = { q: string; industry: string; chapter: string; region: string; minisite: boolean; category?: string; verified?: boolean; types?: string[] };
 const CATEGORIES = INDUSTRIES.flatMap((i) => i.subs);
 type Row = { owner_id: string; name: string; city: string | null; province: string | null; region?: string | null; sector: string | null; subsector?: string | null; chapter_id?: string | null; verified?: boolean | null };
 
+/** Member types picked in "Find members by type": from `?type=a&type=b` or `?type=a,b`. Only values in `allowed` (the
+ *  profile types, MEMBER_TYPES in src/lib/investor.ts) are kept, each once, in the order of `allowed`. */
+export function readTypes(v: string | string[] | undefined, allowed: readonly string[]): string[] {
+  const picked = new Set((Array.isArray(v) ? v : [v ?? ""]).flatMap((x) => x.split(",")).map((x) => x.trim()));
+  return allowed.filter((t) => picked.has(t)).slice(0, 6);
+}
+
 /** Cleans what came in the address bar: unknown values are dropped, never trusted. */
-export function readFilters(sp: Record<string, string | undefined>, chapterIds: string[]): DirectoryFilters {
+export function readFilters(sp: Record<string, string | string[] | undefined>, chapterIds: string[], typeIds: readonly string[] = []): DirectoryFilters {
+  const one = (k: string) => { const v = sp[k]; return Array.isArray(v) ? v[0] : v; };
   return {
-    q: (sp.q ?? "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 60),
-    industry: INDUSTRY_NAMES.includes(sp.industry ?? "") ? sp.industry! : "",
-    chapter: chapterIds.includes(sp.chapter ?? "") ? sp.chapter! : "",
-    region: REGIONS.includes(sp.region ?? "") ? sp.region! : "",
-    minisite: sp.minisite === "1",
-    category: CATEGORIES.includes(sp.category ?? "") ? sp.category! : "",
-    verified: sp.verified === "1",
+    q: (one("q") ?? "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 60),
+    industry: INDUSTRY_NAMES.includes(one("industry") ?? "") ? one("industry")! : "",
+    chapter: chapterIds.includes(one("chapter") ?? "") ? one("chapter")! : "",
+    region: REGIONS.includes(one("region") ?? "") ? one("region")! : "",
+    minisite: one("minisite") === "1",
+    category: CATEGORIES.includes(one("category") ?? "") ? one("category")! : "",
+    verified: one("verified") === "1",
+    types: readTypes(sp.type, typeIds),
   };
 }
 
@@ -47,6 +56,7 @@ export function filtersQuery(f: DirectoryFilters): string {
   if (f.minisite) p.set("minisite", "1");
   if (f.category) p.set("category", f.category);
   if (f.verified) p.set("verified", "1");
+  for (const t of f.types ?? []) p.append("type", t);
   const s = p.toString();
   return s ? `?${s}` : "";
 }
