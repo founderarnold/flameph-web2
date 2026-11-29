@@ -38,7 +38,7 @@ const navItems: SiteSearchItem[] = NAV.flatMap((group) =>
 
 // The phone menu's links (with their Filipino keywords) and the members' More pages.
 const menuItems: SiteSearchItem[] = allMenuLinks().map(({ link, section }) => ({
-  title: link.label, href: link.href, memberHref: link.memberHref, section, keywords: `${link.label} ${section} ${link.keywords ?? ""}`,
+  title: link.label, href: link.href, memberHref: link.memberHref, section, keywords: `${link.label} ${section} ${link.keywords ?? ""} ${link.description ?? ""}`,
   external: link.external, who: link.who === "member" ? "member" : "all",
 }));
 

@@ -11,16 +11,17 @@ import { isActive } from "@/lib/member-nav";
 import { searchSite } from "@/lib/site-search";
 import type { Lang } from "@/lib/i18n";
 import {
-  GOAL_EXTRAS, GOAL_GROUPS, MENU_TITLE, PLATFORMS, QUICK_SHORTCUTS, SECTIONS, WORKSPACE_LINKS,
-  hrefFor, visibleTo, type MenuLink, type MenuMember,
+  GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MENU_TITLE, PLATFORMS, QUICK_SHORTCUTS, SECTIONS, WORKSPACE_LINKS,
+  hrefFor, visibleTo, type IconKey, type MenuLink, type MenuMember,
 } from "@/lib/mobile-menu";
 import type { MenuLabels } from "./MobileMenu";
 
 // The inside of the phone menu. Loaded only when needed (when the phone is idle after the page loads, or on the first tap
 // of Menu), so pages don't get heavier for people who never open it.
 
-const ICONS: Record<string, () => React.ReactElement> = {
+const ICONS: Record<IconKey, () => React.ReactElement> = {
   briefcase: I.IconBriefcase, spark: I.IconSpark, award: I.IconAward, book: I.IconBook, users: I.IconUsers, hands: I.IconHands, store: I.IconStore, id: I.IconId, home: I.IconHome, chart: I.IconChart,
+  globe: I.IconGlobe, chat: I.IconChat, map: I.IconMap,
 };
 const SHORTCUT_ICONS = [I.IconCart, I.IconBox, I.IconPos];
 
@@ -63,7 +64,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
   };
 
   /** A level-1 row that opens its level-2 links. */
-  const group = (k: string, label: string, children: React.ReactNode, sub?: string, icon?: string) => {
+  const group = (k: string, label: string, children: React.ReactNode, sub?: string, icon?: IconKey) => {
     const isOpen = openKey === k;
     const Icon = icon ? ICONS[icon] : null;
     return (
@@ -81,6 +82,32 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
       </li>
     );
   };
+
+  /** Ecosystem Platforms: each site with its logo and what it is for. */
+  const platforms = (
+    <li>
+      <p className="px-3 text-xs text-muted">Your FLAME PH account also signs you in on MarketplacePH and NegosyoDepot.</p>
+      <ul role="list" className="mt-2 grid gap-2" aria-label="FLAME PH ecosystem">
+        {PLATFORMS.map((p) => {
+          const body = (
+            <>
+              <Image src={p.logo} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg object-contain" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold">{p.name}{p.here && <span className="ml-2 text-xs font-bold uppercase text-flame-strong">You are here</span>}</span>
+                <span className="block text-xs text-muted">{p.text}</span>
+              </span>
+              {p.newTab && <><span aria-hidden className="text-muted">↗</span><span className="sr-only">(opens a new tab)</span></>}
+            </>
+          );
+          const cls = "flex min-h-12 items-center gap-3 rounded-xl border border-line p-2 hover:border-primary";
+          if (p.here) return <li key={p.key}><div aria-current="page" className={`${cls} border-2 border-primary`}>{body}</div></li>;
+          if (p.newTab) return <li key={p.key}><a href={p.href} target="_blank" rel="noopener" className={cls}>{body}</a></li>;
+          const href = goHref(p.key as "marketplaceph" | "negosyodepot");
+          return <li key={p.key}><Link href={href} onClick={linkClick(href)} className={cls}>{body}</Link></li>;
+        })}
+      </ul>
+    </li>
+  );
 
   const cards = (titles: string[]) => titles.map((t) => ACTIONS.find((a) => a.title === t)).filter((a): a is (typeof ACTIONS)[number] => !!a);
 
@@ -142,10 +169,26 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
             })}
           </ul>
 
-          {/* Phase 2 order: role dashboards, the goals in one section, My FLAME Workspace, then the site sections. */}
+          {/* The approved order (owner, 29 Nov 2026): Home first; then, for members, their dashboards and My FLAME Workspace
+              near the top; the goals; then the ten sections, ending with Ecosystem Platforms and Help & Support. */}
           <ul role="list" className="mt-4 border-t border-line">
+            <li className="border-b border-line">
+              {(() => {
+                const href = hrefFor(HOME_LINK, signedIn);
+                const on = pathname === href;
+                return (
+                  <Link href={href} onClick={linkClick(href)} aria-current={on ? "page" : undefined} data-menu-home
+                    className={`flex min-h-12 w-full items-center gap-3 py-2 text-base font-bold ${on ? "text-primary" : ""}`}>
+                    <span aria-hidden className="text-primary"><I.IconHome /></span>{HOME_LINK.label}
+                  </Link>
+                );
+              })()}
+            </li>
             {member && member.roleLinks.length > 0 && (
               group("dashboards", "My Dashboards", member.roleLinks.map((l) => <li key={l.href}>{row(l)}</li>), "For your role at FLAME PH", "id")
+            )}
+            {member && (
+              group("workspace", "My FLAME Workspace", WORKSPACE_LINKS.map((l) => <li key={l.href}>{row(l)}</li>), undefined, "chart")
             )}
             {group("goals", MENU_TITLE, <>
               {GOAL_GROUPS.map((g) => (
@@ -159,43 +202,12 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
                 </li>
               ))}
               <li className="mt-2 border-t border-line">{row({ label: "See all 28 goals", href: "/start" })}</li>
-            </>, "Increase Sales, Reduce Expenses, Start a Business, Earn Extra Income", "home")}
-            {member && (
-              group("workspace", "My FLAME Workspace", WORKSPACE_LINKS.map((l) => <li key={l.href}>{row(l)}</li>), undefined, "chart")
-            )}
+            </>, "Increase Sales, Reduce Expenses, Start a Business, Earn Extra Income", "map")}
             {SECTIONS.map((s) => (
-              group(s.key, lang === "fil" ? s.fil : s.label, s.links.filter((l) => visibleTo(l, signedIn)).map((l) => <li key={`${l.label}-${l.href}`}>{row(l)}</li>), undefined, s.icon)
+              group(s.key, lang === "fil" ? s.fil : s.label, s.key === "ecosystem" ? platforms : s.links.filter((l) => visibleTo(l, signedIn)).map((l) => <li key={`${l.label}-${l.href}`}>{row(l)}</li>), undefined, s.icon)
             ))}
           </ul>
 
-          <section aria-labelledby="menu-eco-h" className="mt-5">
-            <h3 id="menu-eco-h" className="font-display text-base font-extrabold text-primary">FLAME PH ecosystem</h3>
-            <p className="text-xs text-muted">Your FLAME PH account also signs you in on MarketplacePH and NegosyoDepot.</p>
-            <ul role="list" className="mt-2 grid gap-2">
-              {PLATFORMS.map((p) => {
-                const body = (
-                  <>
-                    <Image src={p.logo} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg object-contain" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-bold">{p.name}{p.here && <span className="ml-2 text-xs font-bold uppercase text-flame-strong">You are here</span>}</span>
-                      <span className="block text-xs text-muted">{p.text}</span>
-                    </span>
-                    {p.newTab && <><span aria-hidden className="text-muted">↗</span><span className="sr-only">(opens a new tab)</span></>}
-                  </>
-                );
-                const cls = "flex min-h-12 items-center gap-3 rounded-xl border border-line p-2 hover:border-primary";
-                if (p.here) return <li key={p.key}><div aria-current="page" className={`${cls} border-2 border-primary`}>{body}</div></li>;
-                if (p.newTab) return <li key={p.key}><a href={p.href} target="_blank" rel="noopener" className={cls}>{body}</a></li>;
-                const href = goHref(p.key as "marketplaceph" | "negosyodepot");
-                return <li key={p.key}><Link href={href} onClick={linkClick(href)} className={cls}>{body}</Link></li>;
-              })}
-            </ul>
-          </section>
-
-          <ul role="list" className="mt-5 border-t border-line pt-2">
-            {member && <li>{row({ label: "See every page (More)", href: "/more" })}</li>}
-            <li>{row({ label: "Help & Support", href: "/contact" })}</li>
-          </ul>
           {member && (
             <form action="/auth/logout" method="post" className="mt-3">
               <button className="btn btn-outline min-h-12 w-full">Log Out</button>

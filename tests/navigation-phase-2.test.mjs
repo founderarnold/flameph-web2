@@ -61,10 +61,12 @@ test("members-only rows and the legal pages stay off the computer menus", () => 
   for (const h of ["/awards", "/manager-ceo-training", "/get-involved/workshop-partner"]) assert.ok(desk.has(h), `${h} now also on computers`);
 });
 
-test("shorter phone menu: no Home row, goals in one section, Workspace after the goals, My Profile and Settings buttons", () => {
-  assert.doesNotMatch(body, /label: "Home"/);
+// The 29 Nov 2026 hierarchy (owner) brings back one Home row at the top and puts My FLAME Workspace before the goals;
+// see tests/navigation-hierarchy.test.mjs. The rest of the Phase 2 clean-up stays.
+test("shorter phone menu: one Home row, goals in one section, dashboards and Workspace first, My Profile and Settings buttons", () => {
+  assert.equal(body.match(/HOME_LINK\.label/g)?.length, 1);
   assert.match(body, /group\("goals", MENU_TITLE/);
-  assert.ok(body.indexOf('group("goals"') < body.indexOf('group("workspace"'));
+  assert.ok(body.indexOf('group("workspace"') < body.indexOf('group("goals"'));
   assert.ok(body.indexOf('group("dashboards"') < body.indexOf('group("goals"'));
   assert.match(body, /href="\/account\/profile"[^>]*>My Profile</);
   assert.match(body, /href="\/account\/settings"[^>]*>Settings</);
