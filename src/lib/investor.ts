@@ -16,6 +16,17 @@ export const MEMBER_TYPES = {
 export type MemberType = keyof typeof MEMBER_TYPES;
 export const isMemberType = (v: unknown): v is MemberType => typeof v === "string" && v in MEMBER_TYPES;
 
+/** Short words for the small tag on member cards and the "Find members by type" filter, so they fit on a 320px phone.
+ *  `plural` is for the filter buttons and quick picks ("Suppliers near me"). */
+export const MEMBER_TYPE_TAGS: Record<MemberType, { tag: string; plural: string }> = {
+  business: { tag: "MSME owner", plural: "MSME owners" },
+  aspiring_entrepreneur: { tag: "Aspiring owner", plural: "Aspiring owners" },
+  professional_expert: { tag: "Expert", plural: "Experts" },
+  manufacturer_supplier: { tag: "Supplier", plural: "Suppliers" },
+  community_leader: { tag: "Community leader", plural: "Community leaders" },
+  investor_funder: { tag: "Investor", plural: "Investors and funders" },
+};
+
 /** The label shown next to an investor or funder's name. */
 export const INVESTOR_PROFILE_LABEL = "Investor or funder";
 

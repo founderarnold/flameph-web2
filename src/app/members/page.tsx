@@ -9,6 +9,9 @@ import { FollowCount, FollowCountProvider } from "@/components/shell/FollowButto
 import { SuggestedMemberCard } from "@/components/shell/MemberCard";
 import { REGIONS, filterDirectory, filtersQuery, readFilters } from "@/lib/directory-search";
 import { regionOf as regionOfProvince } from "@/content/ph-regions";
+import { MEMBER_TYPES, MEMBER_TYPE_TAGS, type MemberType } from "@/lib/investor";
+
+const TYPE_IDS = Object.keys(MEMBER_TYPES) as MemberType[];
 
 export const metadata = { title: "Find members", robots: { index: false } };
 
@@ -19,9 +22,10 @@ const PER_PAGE = 30;
 /**
  * Members only: find members. Lists every active member (find_members, 0041), most relevant to the viewer first, even
  * with nothing typed. Search by name, business or place; filter by industry, category, chapter, region, Verified and
- * mini-website. Before 0041 it falls back to published listings only.
+ * mini-website, and "Find members by type" (profile types, one or more; 0043). Before 0041 it falls back to published
+ * listings only; before 0043 every card still shows, without type tags, and the type filter says it is not on yet.
  */
-export default async function Members({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function Members({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const { supabase, user } = await requireUser("/members");
   const [rows, following, { data: chapterRows }, { data: siteRows }] = await Promise.all([
@@ -34,21 +38,27 @@ export default async function Members({ searchParams }: { searchParams: Promise<
   const { data: me } = await supabase.from("profiles").select("city, province, industries, chapter_id").eq("id", user.id).maybeSingle();
   const chapters = (chapterRows ?? []) as { id: string; name: string }[];
   const withMinisite = new Set(((siteRows ?? []) as { owner_id: string }[]).map((s) => s.owner_id));
-  const f = readFilters(sp, chapters.map((c) => c.id));
-  const page = Math.min(Math.max(Number.parseInt(sp.page ?? "0", 10) || 0, 0), 50);
+  const f = readFilters(sp, chapters.map((c) => c.id), TYPE_IDS);
+  const types = (f.types ?? []) as MemberType[];
+  const page = Math.min(Math.max(Number.parseInt(String(sp.page ?? "0"), 10) || 0, 0), 50);
   const regionProvinces = f.region ? Object.entries(REGION_OF).filter(([, r]) => r === f.region).map(([p]) => p) : [];
   const found = await findMembers(supabase, { q: f.q, industry: f.industry, category: f.category ?? "", provinces: regionProvinces, city: "",
-    chapter: f.chapter, verified: Boolean(f.verified), minisite: f.minisite }, page, PER_PAGE);
+    chapter: f.chapter, verified: Boolean(f.verified), minisite: f.minisite, types }, page, PER_PAGE);
   // Fallback before the 0041 update: published listings only.
   const legacy = found ? [] : filterDirectory(rows.filter((b) => b.owner_id !== user.id), f, withMinisite);
   const total = found ? found.total : legacy.length;
   const cards = found ? await withCardDetails(supabase, found.cards)
     : await withCardDetails(supabase, legacy.slice(0, 60).map((b) => ({ ...b, business_name: b.name, sector: b.subsector || b.sector })));
   const back = `/members${filtersQuery(f)}`;
-  const filtered = Boolean(f.q || f.industry || f.chapter || f.region || f.minisite || f.category || f.verified);
+  const filtered = Boolean(f.q || f.industry || f.chapter || f.region || f.minisite || f.category || f.verified || types.length);
+  const typesWaiting = types.length > 0 && !found?.typesApplied;
   const pageHref = (n: number) => { const q = new URLSearchParams(filtersQuery(f).slice(1)); if (n) q.set("page", String(n)); const t = q.toString(); return `/members${t ? `?${t}` : ""}`; };
+  const near = me?.city || me?.province ? `&q=${encodeURIComponent((me.city || me.province) as string)}` : "";
   const quick = [
     me?.city || me?.province ? { label: "Near me", href: `/members?q=${encodeURIComponent((me.city || me.province) as string)}` } : null,
+    // Find suppliers, experts and community leaders close by (the member's city, or province when no city is saved).
+    ...(["manufacturer_supplier", "professional_expert", "community_leader"] as const).map((t) =>
+      ({ label: `${MEMBER_TYPE_TAGS[t].plural}${near ? " near me" : ""}`, href: `/members?type=${t}${near}` })),
     me?.province && regionOfProvince(me.province) ? { label: "My region", href: `/members?region=${encodeURIComponent(regionOfProvince(me.province)!)}` } : null,
     ...((me?.industries as string[] | null) ?? []).slice(0, 3).map((i) => ({ label: i, href: `/members?industry=${encodeURIComponent(i)}` })),
     me?.chapter_id && chapters.some((c) => c.id === me.chapter_id) ? { label: "My chapter", href: `/members?chapter=${me.chapter_id}` } : null,
@@ -80,10 +90,22 @@ export default async function Members({ searchParams }: { searchParams: Promise<
             <option value="">All business categories</option>
             {INDUSTRIES.filter((i) => i.subs.length).map((i) => <optgroup key={i.name} label={i.name}>{i.subs.map((x) => <option key={x}>{x}</option>)}</optgroup>)}
           </select>
+          <fieldset className="min-w-0 sm:col-span-2">
+            <legend className="mb-1 text-sm font-semibold">Find members by type <span className="font-normal text-muted">(pick one or more)</span></legend>
+            <div className="flex flex-wrap gap-2">
+              {TYPE_IDS.map((t) => (
+                <label key={t} title={MEMBER_TYPES[t].label} className="group chip min-h-11 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary">
+                  <input type="checkbox" name="type" value={t} defaultChecked={types.includes(t)} className="sr-only" />
+                  <span aria-hidden className="hidden group-has-[:checked]:inline">✓</span>{MEMBER_TYPE_TAGS[t].plural}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="verified" value="1" defaultChecked={f.verified} className="h-5 w-5" /> Verified businesses only</label>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="minisite" value="1" defaultChecked={f.minisite} className="h-5 w-5" /> Has a mini-website</label>
           <button className="btn btn-primary min-h-11 sm:col-span-2">Search</button>
         </form>
+        {typesWaiting && <p className="rounded-xl bg-warn-soft p-3 text-sm" role="note">Finding members by type turns on after a small database update. For now, all types are shown.</p>}
         <p className="text-sm text-muted" role="status">{total} {total === 1 ? "member" : "members"}{!filtered && total > 0 && " · most relevant to you first"}{filtered && <> · <Link href="/members" className="underline">Clear filters</Link></>}</p>
         {cards.length === 0 ? <p className="text-muted">{filtered ? <>No members match these filters. <Link href="/members" className="underline">Show all members</Link></> : "No other members yet. Invite people to join FLAME PH."}</p> : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">

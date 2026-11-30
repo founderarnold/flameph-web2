@@ -16,10 +16,12 @@ export type Suggestion = Omit<SuggestedBiz, "slug"> & {
   slug: string | null; mutual?: number; reason?: string | null;
   /** From member_cards_v2 (0040): the person's own name, their business name, profile photo, Verified badge and follower count. */
   person_name?: string | null; business_name?: string | null; avatar_path?: string | null; verified?: boolean; followers?: number | null;
+  /** The profile type the member picked (0043): shown as a small tag on the card. Empty before the 0043 update. */
+  member_type?: string | null;
 };
 
 type CardV2 = { id: string; person_name: string; business_name: string | null; slug: string | null; sector: string | null; subsector: string | null;
-  city: string | null; province: string | null; chapter_id: string | null; avatar_path: string | null; logo_url: string | null; verified: boolean; followers: number };
+  city: string | null; province: string | null; chapter_id: string | null; avatar_path: string | null; logo_url: string | null; verified: boolean; followers: number; member_type?: string | null };
 
 /** Card details (photo, business name, place, Verified, followers) for up to 100 members. Empty before the 0040 update. */
 export async function cardDetails(supabase: SupabaseClient, ids: string[]): Promise<Map<string, CardV2> | null> {
@@ -38,7 +40,8 @@ export async function withCardDetails<T extends Suggestion>(supabase: SupabaseCl
     if (!d) return c;
     return { ...c, person_name: d.person_name, business_name: d.business_name ?? c.business_name ?? null, avatar_path: d.avatar_path,
       logo_url: c.logo_url ?? d.logo_url, verified: Boolean(c.verified || d.verified), followers: d.followers,
-      city: c.city ?? d.city, province: c.province ?? d.province, sector: c.sector ?? d.sector, slug: c.slug ?? d.slug };
+      city: c.city ?? d.city, province: c.province ?? d.province, sector: c.sector ?? d.sector, slug: c.slug ?? d.slug,
+      member_type: d.member_type ?? c.member_type ?? null };
   });
 }
 
@@ -108,7 +111,7 @@ export async function peopleCards(supabase: SupabaseClient, ranked: { user_id: s
       if (!c) return [];
       return [{ id: c.id, owner_id: c.id, name: c.business_name ?? c.person_name, slug: c.slug, sector: c.subsector || c.sector, city: c.city, province: c.province,
         chapter_id: c.chapter_id, logo_url: c.logo_url, person_name: c.person_name, business_name: c.business_name, avatar_path: c.avatar_path,
-        verified: c.verified, followers: c.followers, mutual: r.reason === "mutual" ? Number(r.detail) || 0 : 0,
+        verified: c.verified, followers: c.followers, member_type: c.member_type ?? null, mutual: r.reason === "mutual" ? Number(r.detail) || 0 : 0,
         reason: r.reason ? reasonLabel({ reason: r.reason, detail: r.detail ?? null }) : null }];
     });
   }
@@ -126,19 +129,26 @@ export async function peopleCards(supabase: SupabaseClient, ranked: { user_id: s
   });
 }
 
-export type FindFilters = { q: string; industry: string; category: string; provinces: string[]; city: string; chapter: string; verified: boolean; minisite: boolean };
+export type FindFilters = { q: string; industry: string; category: string; provinces: string[]; city: string; chapter: string; verified: boolean; minisite: boolean;
+  /** Profile types to keep (0043). Empty = every type. */
+  types?: string[] };
 
 /**
  * Find members (find_members, 0041): every active member, not only published listings, filtered and ranked for the
  * viewer (same city, chapter, province, shared industries, then members with a photo or logo). null before 0041.
  */
-export async function findMembers(supabase: SupabaseClient, f: FindFilters, page = 0, perPage = 30): Promise<{ cards: Suggestion[]; total: number } | null> {
-  const { data, error } = await supabase.rpc("find_members", {
+export async function findMembers(supabase: SupabaseClient, f: FindFilters, page = 0, perPage = 30): Promise<{ cards: Suggestion[]; total: number; typesApplied: boolean } | null> {
+  const args = {
     p_q: f.q || null, p_industry: f.industry || null, p_category: f.category || null, p_provinces: f.provinces.length ? f.provinces : null,
     p_city: f.city || null, p_chapter: f.chapter || null, p_verified: f.verified, p_minisite: f.minisite, p_exclude_followed: false,
     max_rows: perPage, p_offset: page * perPage,
-  });
+  };
+  const types = f.types?.length ? f.types : null;
+  let typesApplied = Boolean(types);
+  let { data, error } = await supabase.rpc("find_members", types ? { ...args, p_types: types } : args);
+  // Before the 0043 update find_members has no p_types: show every type (the page says the filter is not on yet).
+  if (error && types) { typesApplied = false; ({ data, error } = await supabase.rpc("find_members", args)); }
   if (error) return null;
   const rows = (data ?? []) as { user_id: string; total: number }[];
-  return { cards: await peopleCards(supabase, rows.map((r) => ({ user_id: r.user_id }))), total: Number(rows[0]?.total ?? 0) };
+  return { cards: await peopleCards(supabase, rows.map((r) => ({ user_id: r.user_id }))), total: Number(rows[0]?.total ?? 0), typesApplied };
 }
