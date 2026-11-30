@@ -56,3 +56,11 @@ test("every profile type has a short tag; cards show it; Find members has the ty
   assert.match(s, /if \(error && types\) \{ typesApplied = false;/, "before 0043 the page still works without the type filter");
   assert.match(s, /member_type: c\.member_type \?\? null/);
 });
+
+test("signed out on a filtered Find members link: sign in, then come back to the same filters", async () => {
+  const page = await read("src/app/members/page.tsx");
+  assert.match(page, /requireUser\(`\/members\$\{back0\.size \? `\?\$\{back0\}` : ""\}`\)/);
+  assert.match(page, /back0\.append\(k, x\)/, "repeated ?type= values are all kept");
+  const auth = await read("src/lib/auth.ts");
+  assert.match(auth, /redirect\(`\/login\?next=\$\{encodeURIComponent\(next\)\}`\)/, "the whole address, with its filters, is passed to sign-in");
+});
