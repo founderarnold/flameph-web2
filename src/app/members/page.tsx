@@ -27,7 +27,10 @@ const PER_PAGE = 30;
  */
 export default async function Members({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const { supabase, user } = await requireUser("/members");
+  // Signed out: sign in, then come back to this same search (filters and types kept). The login page only accepts same-site paths.
+  const back0 = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) for (const x of Array.isArray(v) ? v : v === undefined ? [] : [v]) back0.append(k, x);
+  const { supabase, user } = await requireUser(`/members${back0.size ? `?${back0}` : ""}`);
   const [rows, following, { data: chapterRows }, { data: siteRows }] = await Promise.all([
     list<Row>({ table: "businesses", select: "*", filters: PUBLIC_BUSINESS_FILTERS, order: "created_at", limit: 500 }),
     followingIds(supabase, user.id),
