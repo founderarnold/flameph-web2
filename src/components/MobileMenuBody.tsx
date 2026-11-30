@@ -21,7 +21,7 @@ import type { MenuLabels } from "./MobileMenu";
 
 const ICONS: Record<IconKey, () => React.ReactElement> = {
   briefcase: I.IconBriefcase, spark: I.IconSpark, award: I.IconAward, book: I.IconBook, users: I.IconUsers, hands: I.IconHands, store: I.IconStore, id: I.IconId, home: I.IconHome, chart: I.IconChart,
-  globe: I.IconGlobe, chat: I.IconChat, map: I.IconMap,
+  globe: I.IconGlobe, chat: I.IconChat, map: I.IconMap, calc: I.IconCalc,
 };
 const SHORTCUT_ICONS = [I.IconCart, I.IconBox, I.IconPos];
 
@@ -207,8 +207,44 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
             })}
           </ul>
 
+          {/* Goal shortcuts (Phase 3, owner 29 Nov 2026): four tiles, two per row, near the top. A tile opens its list of
+              existing pages right here (the homepage goal cards plus a few pages), so there is no extra landing page.
+              It shares the one-open-at-a-time rule with the sections below. */}
+          <section aria-labelledby="menu-goals-h" className="mt-4" data-menu-goals>
+            <h2 id="menu-goals-h" className="text-base font-extrabold text-primary">{MENU_TITLE}</h2>
+            <ul role="list" className="mt-2 grid grid-cols-2 gap-2">
+              {GOAL_GROUPS.map((g) => {
+                const Icon = ICONS[g.icon];
+                const isOpen = openKey === g.key;
+                return (
+                  <li key={g.key}>
+                    <button type="button" onClick={() => toggle(g.key)} aria-expanded={isOpen} aria-controls="menu-goal-list" data-goal-tile={g.key}
+                      className={`flex min-h-14 w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-sm font-bold leading-tight hover:border-primary focus-visible:outline-2 ${isOpen ? "border-2 border-primary bg-primary-soft text-primary" : "border-line"}`}>
+                      <span aria-hidden className="shrink-0 text-primary"><Icon /></span>
+                      <span className="min-w-0 flex-1">{g.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {(() => {
+              const g = GOAL_GROUPS.find((x) => x.key === openKey);
+              if (!g) return null;
+              return (
+                <div id="menu-goal-list" role="region" aria-label={g.label} className="mt-2 rounded-xl border border-line p-1" data-goal-list={g.key}>
+                  <p className="px-3 pt-2 text-xs text-muted">{g.text}</p>
+                  <ul role="list">
+                    {(GOAL_EXTRAS[g.key] ?? []).filter((l) => visibleTo(l, signedIn)).map((l) => <li key={l.label}>{row(l)}</li>)}
+                    {cards(g.cards).map((a) => <li key={a.title}>{row({ label: a.title, href: a.href, external: a.external })}</li>)}
+                    <li className="border-t border-line">{row({ label: "See all 28 goals", href: "/start" })}</li>
+                  </ul>
+                </div>
+              );
+            })()}
+          </section>
+
           {/* The approved order (owner, 29 Nov 2026): Home first; then, for members, their dashboards and My FLAME Workspace
-              near the top; the goals; then the ten sections, ending with Ecosystem Platforms and Help & Support. */}
+              near the top; then the ten sections (the goals sit above, as tiles), ending with Ecosystem Platforms and Help & Support. */}
           <ul role="list" className="mt-4 border-t border-line">
             <li className="border-b border-line">
               {(() => {
@@ -228,19 +264,6 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
             {member && (
               group("workspace", "My FLAME Workspace", WORKSPACE_LINKS.map((l) => <li key={l.href}>{row(l)}</li>), undefined, "chart")
             )}
-            {group("goals", MENU_TITLE, <>
-              {GOAL_GROUPS.map((g) => (
-                <li key={g.key}>
-                  <p id={`${g.key}-h`} className="mt-3 px-3 text-sm font-extrabold text-primary">{g.label}</p>
-                  <p className="px-3 text-xs text-muted">{g.text}</p>
-                  <ul role="list">
-                    {(GOAL_EXTRAS[g.key] ?? []).map((l) => <li key={l.label}>{row(l)}</li>)}
-                    {cards(g.cards).map((a) => <li key={a.title}>{row({ label: a.title, href: a.href, external: a.external })}</li>)}
-                  </ul>
-                </li>
-              ))}
-              <li className="mt-2 border-t border-line">{row({ label: "See all 28 goals", href: "/start" })}</li>
-            </>, "Increase Sales, Reduce Expenses, Start a Business, Earn Extra Income", "map")}
             {SECTIONS.map((s) => (
               group(s.key, lang === "fil" ? s.fil : s.label, s.key === "ecosystem" ? platforms : s.links.filter((l) => visibleTo(l, signedIn)).map((l) => <li key={`${l.label}-${l.href}`}>{row(l)}</li>), undefined, s.icon)
             ))}
