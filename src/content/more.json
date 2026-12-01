@@ -36,6 +36,8 @@
         { "label": "Business vetting", "href": "/account/vetting" },
         { "label": "Flame POS", "href": "/pos" },
         { "label": "Business calculators", "href": "/workspace/calculators" },
+        { "label": "Fulfillment hub dashboard", "href": "/workspace/fulfillment-hub" },
+        { "label": "Affiliate dashboard", "href": "/workspace/affiliate" },
         { "label": "Opportunities", "href": "/opportunities" },
         { "label": "Group Order", "href": "/group-order" },
         { "label": "Buy together deals", "href": "/deals" },
@@ -143,6 +145,8 @@
       "items": [
         { "label": "Get involved", "href": "/get-involved" },
         { "label": "Volunteering", "href": "/volunteering" },
+        { "label": "Volunteer professional dashboard", "href": "/workspace/volunteer" },
+        { "label": "Resource speaker dashboard", "href": "/workspace/speaker" },
         { "label": "Be a mentor", "href": "/get-involved/mentor" },
         { "label": "Be a resource speaker", "href": "/get-involved/resource-speaker" },
         { "label": "Offer professional services", "href": "/get-involved/professional-services" },

@@ -5,6 +5,7 @@
 // Two levels at most: a section, then its links. Every link points at an existing page; tests check this.
 
 import type { Role } from "@/lib/auth";
+import type { SignupKey } from "@/lib/role-signups";
 
 /** Icons from src/components/icons.tsx (the site's own icon set). */
 export type IconKey = "briefcase" | "spark" | "award" | "book" | "users" | "hands" | "store" | "id" | "home" | "chart" | "globe" | "chat" | "map" | "calc" | "box" | "file";
@@ -51,6 +52,10 @@ export type MenuLink = {
   categories?: PartnerCategory[];
   /** Shown only to members who own at least one business (businesses.owner_id), the MSME brand owners. */
   businessOwner?: boolean;
+  /** Shown only to members whose own sign-up (an existing Get Involved form) is for this group: src/lib/role-signups.ts. */
+  signup?: SignupKey;
+  /** In My FLAME Workspace: hidden for members who already see the same page in My Workspaces (no repeats). */
+  dedupeWithWorkspaces?: boolean;
   /** Default "Live". Beta or Coming soon only where the page itself shows that status. */
   status?: FeatureStatus;
   /** Opens in a new tab with no /go/ step (sites outside the /go/ allow-list). */
@@ -136,7 +141,9 @@ export const MEMBER_SHORTCUTS: MenuLink[] = ([
 export const WORKSPACE_LINKS: MenuLink[] = [
   { label: "My Dashboard", href: "/workspace", keywords: "workspace dashboard" },
   { label: "My Profile", href: "/account/profile", keywords: "profile photo" },
-  { label: "My Businesses & Business Pages", href: "/account/business", keywords: "business page listing mini-website" },
+  // Business owners see this page in My Workspaces ("MSME Brand: My Business Pages"), so it is not repeated for them here.
+  // Members without a business keep it here: it is where they create their first business page.
+  { label: "My Businesses & Business Pages", href: "/account/business", keywords: "business page listing mini-website", dedupeWithWorkspaces: true },
   { label: "My Listings on MarketplacePH", href: "https://www.marketplaceph.com/my/listings", external: true, keywords: "products listings" },
   { label: "My Messages", href: "/messages", keywords: "chat mensahe" },
   { label: "Business Inbox", href: "/workspace/inbox", keywords: "inbox notifications" },
@@ -346,13 +353,18 @@ export type MenuMember = {
  * The menu only shows or hides a row. Each page still checks sign-in and the role on the server, and RLS guards the data.
  */
 export type PartnerCategory = "supplier" | "service_provider" | "toll_manufacturer";
-export type RoleInfo = { roles: string[]; accredited: boolean; categories?: string[]; ownsBusiness?: boolean };
+export type RoleInfo = { roles: string[]; accredited: boolean; categories?: string[]; ownsBusiness?: boolean; signups?: SignupKey[] };
 const ADMINS: Role[] = ["super_admin", "admin"];
 
 /** Plain names for each approved role, shown under a workspace so people with several roles see why it is there. */
 export const ROLE_NAMES: Record<Role, string> = {
   super_admin: "Founder", admin: "Administrator", editor: "Content Editor", chapter_leader: "Chapter Leader",
   chapter_coordinator: "Chapter Coordinator", chapter_tester: "Chapter Tester", national_reviewer: "National Reviewer", finance: "Finance",
+};
+/** Role dashboards opened by a member's own sign-up (src/lib/role-signups.ts; addresses there must match, a test checks). */
+export const SIGNUP_NAMES: Record<SignupKey, string> = {
+  fulfillment_hub: "Fulfillment Hub Operator sign-up", volunteer_pro: "Volunteer Professional sign-up",
+  resource_speaker: "Resource Speaker sign-up", affiliate: "Affiliate sign-up",
 };
 export const CATEGORY_NAMES: Record<PartnerCategory, string> = {
   supplier: "Accredited Supplier", service_provider: "Accredited Service Provider", toll_manufacturer: "Accredited Toll Manufacturer",
@@ -371,13 +383,20 @@ export const ROLE_LINKS: MenuLink[] = [
   { label: "My Territories", href: "/partner-us/territories", access: "restricted", accredited: true, description: "The areas you are appointed to serve as an accredited partner." },
   { label: "Sample Tests", href: "/partner-us/samples", access: "restricted", roles: ["chapter_tester"], description: "Product samples to test for your chapter." },
   { label: "MSME Brand: My Business Pages", href: "/account/business", access: "member", businessOwner: true, description: "Your business listing, mini-website and products." },
+  // Role dashboards for groups with no role in the roles table (1 Dec 2026): shown to members whose OWN sign-up form is
+  // for that group. The pages work for any signed-in member and show only their own sign-ups; nothing here gives access.
+  { label: "Fulfillment Hub: My Hub Dashboard", href: "/workspace/fulfillment-hub", access: "member", signup: "fulfillment_hub", description: "Your hub sign-up, fulfillment work from members and the steps to the pilot.", keywords: "fulfillment hub operator padala delivery bodega" },
+  { label: "Volunteer Professional Dashboard", href: "/workspace/volunteer", access: "member", signup: "volunteer_pro", description: "Your volunteer sign-up, members asking for help and events near you.", keywords: "volunteer professional mentor tulong" },
+  { label: "Resource Speaker Dashboard", href: "/workspace/speaker", access: "member", signup: "resource_speaker", description: "Your speaker sign-up and upcoming workshops, trainings and talks.", keywords: "speaker workshop training talk aral" },
+  { label: "Affiliate Dashboard", href: "/workspace/affiliate", access: "member", signup: "affiliate", description: "Your affiliate sign-up, your invite link and members you invited.", keywords: "affiliate referral kita invite" },
 ];
 
 /** True when a member with these roles (and accreditation) should see a restricted row. Other rows: always true. */
-export function roleAllows(l: MenuLink, { roles, accredited, categories = [], ownsBusiness = false }: RoleInfo): boolean {
+export function roleAllows(l: MenuLink, { roles, accredited, categories = [], ownsBusiness = false, signups = [] }: RoleInfo): boolean {
   const has = (list?: Role[]) => !!list?.some((r) => roles.includes(r));
   if (has(l.hideForRoles)) return false;
   if (l.businessOwner) return ownsBusiness;
+  if (l.signup) return signups.includes(l.signup);
   if (l.roles || l.accredited) {
     if (has(l.roles)) return true;
     return !!l.accredited && accredited && (!l.categories || l.categories.some((c) => categories.includes(c)));
@@ -389,7 +408,7 @@ export function roleAllows(l: MenuLink, { roles, accredited, categories = [], ow
 export type WorkspaceLink = MenuLink & { forWho: string };
 
 /** Which of this member's approved roles open a workspace, in plain words. */
-export function workspaceFor(l: MenuLink, { roles, accredited, categories = [], ownsBusiness = false }: RoleInfo): string {
+export function workspaceFor(l: MenuLink, { roles, accredited, categories = [], ownsBusiness = false, signups = [] }: RoleInfo): string {
   const names: string[] = [];
   for (const r of l.roles ?? []) if (roles.includes(r)) names.push(ROLE_NAMES[r]);
   if (l.accredited && accredited) {
@@ -397,12 +416,18 @@ export function workspaceFor(l: MenuLink, { roles, accredited, categories = [], 
     names.push(...(cats.length ? cats.map((c) => CATEGORY_NAMES[c]) : ["Accredited Partner"]));
   }
   if (l.businessOwner && ownsBusiness) names.push("MSME Brand Owner");
+  if (l.signup && signups.includes(l.signup)) names.push(SIGNUP_NAMES[l.signup]);
   return names.join(" · ");
 }
 
 /** Every workspace this member may open: one row per dashboard, even when several roles open it (no repeats). */
 export const roleLinks = (info: RoleInfo): WorkspaceLink[] =>
   ROLE_LINKS.filter((l) => roleAllows(l, info)).map((l) => ({ ...l, forWho: workspaceFor(l, info) }));
+
+/** My FLAME Workspace for this member: every row, except one already shown in their My Workspaces (e.g. My Business Pages
+ *  for business owners). Members without that workspace keep the row, so nobody loses a way in. */
+export const workspaceLinksFor = (workspaces: { href: string }[] = []): MenuLink[] =>
+  WORKSPACE_LINKS.filter((l) => !(l.dedupeWithWorkspaces && workspaces.some((w) => w.href === l.href)));
 
 /** Filipino and everyday words, and what they mean on the site. Used by the menu search and the site search. */
 export const SYNONYMS: Record<string, string[]> = {

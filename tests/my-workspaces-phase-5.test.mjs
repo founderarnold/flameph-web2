@@ -111,7 +111,9 @@ test("phone menu and computer Account menu both show My Workspaces, only when th
 // ---- Typing a dashboard address cannot get past the server: each page has its own guard. ----
 async function pageSrc(href) {
   const parts = href.split("/").filter(Boolean);
-  let src = await read(`src/app/${parts.join("/")}/page.tsx`);
+  // Member app pages live in the (member) route group, which is not part of the address.
+  let src;
+  try { src = await read(`src/app/${parts.join("/")}/page.tsx`); } catch { src = await read(`src/app/(member)/${parts.join("/")}/page.tsx`); }
   for (let i = 1; i < parts.length; i++) { try { src += await read(`src/app/${parts.slice(0, i).join("/")}/layout.tsx`); } catch {} }
   return src;
 }

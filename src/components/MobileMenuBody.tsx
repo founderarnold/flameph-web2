@@ -11,7 +11,7 @@ import { isActive } from "@/lib/member-nav";
 import { searchSite } from "@/lib/site-search";
 import type { Lang } from "@/lib/i18n";
 import {
-  GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MEMBER_SHORTCUTS, MENU_TITLE, PLATFORMS, QUICK_SHORTCUTS, SECTIONS, WORKSPACE_LINKS,
+  GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MEMBER_SHORTCUTS, MENU_TITLE, PLATFORMS, QUICK_SHORTCUTS, SECTIONS, workspaceLinksFor,
   hrefFor, visibleTo, type IconKey, type MenuLink, type MenuMember,
 } from "@/lib/mobile-menu";
 import type { MenuLabels } from "./MobileMenu";
@@ -93,8 +93,9 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
     const has = (links: MenuLink[]) => links.some((l) => !(l.newTab || /^https?:/.test(pathOf(l, signedIn))) && isActive(pathname, pathOf(l, signedIn)));
     if (pathname === hrefFor(HOME_LINK, signedIn)) return null;
     for (const s of SECTIONS) if (s.key !== "ecosystem" && has(s.links.filter((l) => visibleTo(l, signedIn)))) return s.key;
-    if (member && has(WORKSPACE_LINKS)) return "workspace";
+    // My Workspaces first: its pages are more specific (e.g. /workspace/speaker sits under My Dashboard's /workspace).
     if (member && has(member.roleLinks)) return "dashboards";
+    if (member && has(workspaceLinksFor(member.roleLinks))) return "workspace";
     return null;
   }, [pathname, signedIn, member]);
   const [openKey, setOpenKey] = useState<string | null>(currentKey);
@@ -337,10 +338,10 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
               })()}
             </li>
             {member && member.roleLinks.length > 0 && (
-              group("dashboards", "My Workspaces", member.roleLinks.map((l) => <li key={l.href} data-workspace={l.href}>{row(l, l.forWho)}</li>), "Only the dashboards your approved roles open", "id")
+              group("dashboards", "My Workspaces", member.roleLinks.map((l) => <li key={l.href} data-workspace={l.href}>{row(l, l.forWho)}</li>), "Only the dashboards your approved roles and sign-ups open", "id")
             )}
             {member && (
-              group("workspace", "My FLAME Workspace", WORKSPACE_LINKS.map((l) => <li key={l.href}>{row(l)}</li>), undefined, "chart")
+              group("workspace", "My FLAME Workspace", workspaceLinksFor(member.roleLinks).map((l) => <li key={l.href}>{row(l)}</li>), undefined, "chart")
             )}
             {SECTIONS.map((s) => (
               group(s.key, lang === "fil" ? s.fil : s.label, s.key === "ecosystem" ? platforms : s.links.filter((l) => visibleTo(l, signedIn)).map((l) => <li key={`${l.label}-${l.href}`}>{row(l)}</li>), undefined, s.icon)
