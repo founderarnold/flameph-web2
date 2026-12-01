@@ -35,6 +35,8 @@ test("signed-out visitors can always reach Join free on desktop and mobile", () 
   assert.match(header, /\) : \(\s*<>\s*<Link href="\/login"[^\n]*\n\s*<Link href="\/join" className="btn btn-flame/);
   // Phone menu: Join for Free and Log In at the top for visitors; Join Free is also a bottom tab.
   assert.match(mobile, /<Link href="\/join" onClick=\{linkClick\("\/join"\)\} className="btn btn-flame min-h-12">Join for Free<\/Link>/);
-  assert.match(mobile, /<Link href="\/login" onClick=\{linkClick\("\/login"\)\} className="btn btn-outline min-h-12">/);
+  // Log In returns to the page you were on (mobile menu Phase 4, 1 Dec 2026).
+  assert.match(mobile, /<Link href=\{loginHref\} onClick=\{linkClick\(loginHref\)\} className="btn btn-outline min-h-12">/);
+  assert.match(mobile, /const loginHref = [^\n]*"\/login" : `\/login\?next=\$\{encodeURIComponent\(pathname\)\}`/);
   assert.match(read("src/lib/member-shell.ts"), /key: "join", href: "\/join", label: "Join Free"/);
 });

@@ -157,7 +157,9 @@ for (const who of ["visitor", "member"]) {
     record(who, width, "focus moves into the menu when it opens", a11y.focusInside);
 
     // Close on navigation.
-    await page.locator("#site-menu nav button[aria-expanded]").nth(1).click();
+    // Open a section (goal tiles are buttons too since Phase 3, so pick one by name; leave it open if it already is).
+    const sec = page.locator("#site-menu nav button[data-menu-section='benefits']");
+    if ((await sec.getAttribute("aria-expanded")) !== "true") await sec.click();
     const link = page.locator("#site-menu nav ul[id^='menu-']:not([hidden]) a[href^='/']").first();
     const href = await link.getAttribute("href");
     await link.click();

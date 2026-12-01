@@ -7,7 +7,7 @@
 import type { Role } from "@/lib/auth";
 
 /** Icons from src/components/icons.tsx (the site's own icon set). */
-export type IconKey = "briefcase" | "spark" | "award" | "book" | "users" | "hands" | "store" | "id" | "home" | "chart" | "globe" | "chat" | "map" | "calc";
+export type IconKey = "briefcase" | "spark" | "award" | "book" | "users" | "hands" | "store" | "id" | "home" | "chart" | "globe" | "chat" | "map" | "calc" | "box" | "file";
 
 /**
  * What the page itself asks for (checked by its own guard, not by the menu):
@@ -110,6 +110,23 @@ export const QUICK_SHORTCUTS: MenuLink[] = [
   { label: "Fulfillment", href: "/fulfillment", keywords: "micro fulfillment padala delivery" },
   { label: "Flame POS", href: "/pos", keywords: "pos resibo benta sales cashier inventory" },
 ];
+
+/**
+ * Member shortcuts (mobile menu Phase 4, owner 1 Dec 2026): the member's own things, right under their name.
+ * Existing pages only. Business Pages opens the existing mini-website builder already signed in: the same address as
+ * builderHref("/dashboard") in src/lib/minisites.ts (written out here so the build scripts can read this file on its own;
+ * a test checks the two match).
+ */
+export const MEMBER_SHORTCUTS: MenuLink[] = ([
+  { label: "My Businesses", href: "/account/business", icon: "store", keywords: "business negosyo" },
+  { label: "Business Pages", href: "/sso/authorize?client=flamephpages&return=https%3A%2F%2Fpages.flameph.org%2Fdashboard", icon: "globe", keywords: "mini-website business page" },
+  { label: "My Listings", href: "https://www.marketplaceph.com/my/listings", external: true, icon: "briefcase", keywords: "products listings" },
+  { label: "My Orders", href: "/group-order?view=mine", icon: "box", keywords: "group order orders" },
+  { label: "Messages", href: "/messages", icon: "chat", keywords: "chat mensahe" },
+  { label: "Requests & Quotes", href: "/requests", icon: "file", keywords: "quotation" },
+  { label: "Referrals", href: "/account/rewards", icon: "award", keywords: "referral invite points" },
+  { label: "Membership", href: "/account#member-id", icon: "id", keywords: "member id tier" },
+] as MenuLink[]).map((l): MenuLink => ({ ...l, who: "member", access: "member" }));
 
 /** My FLAME Workspace, for signed-in members only. */
 export const WORKSPACE_LINKS: MenuLink[] = [
@@ -305,7 +322,16 @@ export const CREATE_ACTIONS: (MenuLink & { text: string })[] = [
 ].map((a) => ({ ...a, description: a.text, who: "member" as const, access: "member" as const }));
 
 /** What the phone menu shows about a signed-in member. Comes from data the page already loads (no query when the menu opens). */
-export type MenuMember = { name: string; avatar: string | null; tier: string; staff: boolean; roleLinks: MenuLink[] };
+export type MenuMember = {
+  name: string; avatar: string | null; tier: string; staff: boolean; roleLinks: MenuLink[];
+  /** What is proven about the account (Phase 4): "business" = a business passed document vetting (is_vetted),
+   *  "email" = the email address is confirmed (profiles.email_verified_at), null = not yet. Read only; nothing here changes it. */
+  verified?: "business" | "email" | null;
+  /** The profile has no name or no photo yet (or could not be read): the menu offers "Finish your profile". */
+  profileIncomplete?: boolean;
+  /** Unread messages (the same count as the header Messages icon). */
+  unread?: number;
+};
 
 /** Shortcuts to dashboards, only for roles and accreditation that exist in the database (roles table, partner_profiles). */
 export type RoleInfo = { roles: string[]; accredited: boolean };

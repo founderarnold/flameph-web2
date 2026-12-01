@@ -73,7 +73,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <PageShareBar />
         <Footer />
         {/* Phone bar: members Home, Workspace, Create, Inbox, Menu; visitors Home, Explore, Join Free, Free Tools, Menu (owner, 28 Nov 2026). */}
-        <MemberBottomBar menu={barMenu} member={member && menu ? { inbox, menu } : null} />
+        {/* A sign-in cookie that no longer opens a session (expired or signed out elsewhere): visitor view, and the menu
+            says so and offers Log In back to this page (mobile menu Phase 4). */}
+        <MemberBottomBar menu={barMenu} member={member && menu ? { inbox, menu: { ...menu, unread } } : null} sessionEnded={signedIn && !member} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         {signedIn && <KaFlameFab />}
         <RegisterSW />

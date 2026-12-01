@@ -72,7 +72,7 @@ test("shorter phone menu: one Home row, goals in one place, dashboards before Wo
   assert.doesNotMatch(body, /group\("goals"/);
   assert.ok(body.indexOf('group("dashboards"') < body.indexOf('group("workspace"'));
   assert.match(body, /href="\/account\/profile"[^>]*>My Profile</);
-  assert.match(body, /href="\/account\/settings"[^>]*>Settings</);
+  assert.match(body, /href="\/account\/settings"[^>]*>Account settings</); // "Account settings" since mobile menu Phase 4 (owner, 1 Dec 2026)
   assert.doesNotMatch(body, /Profile &amp; settings/);
 });
 
