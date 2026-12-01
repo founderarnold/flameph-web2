@@ -337,7 +337,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
               })()}
             </li>
             {member && member.roleLinks.length > 0 && (
-              group("dashboards", "My Dashboards", member.roleLinks.map((l) => <li key={l.href}>{row(l)}</li>), "For your role at FLAME PH", "id")
+              group("dashboards", "My Workspaces", member.roleLinks.map((l) => <li key={l.href} data-workspace={l.href}>{row(l, l.forWho)}</li>), "Only the dashboards your approved roles open", "id")
             )}
             {member && (
               group("workspace", "My FLAME Workspace", WORKSPACE_LINKS.map((l) => <li key={l.href}>{row(l)}</li>), undefined, "chart")

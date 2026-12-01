@@ -14,7 +14,7 @@ test("one header for everyone: site menus from 768px up, for visitors and member
   assert.doesNotMatch(layout, /MemberTopBar/);
   // Members keep Home, Messages, Inbox and Account.
   assert.match(header, /<HomeButton latest=\{member\.latest\} \/>/);
-  assert.match(header, /<AccountMenu label=\{t\.account\} \/>/);
+  assert.match(header, /<AccountMenu label=\{t\.account\} workspaces=\{member\.workspaces\} \/>/);
   assert.match(await read("src/components/AccountMenu.tsx"), /className="relative hidden md:block"/);
 });
 

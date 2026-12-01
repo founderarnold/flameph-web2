@@ -83,7 +83,7 @@ test("signed-in members land on the feed; visitors keep the public site", () => 
   assert.match(middleware, /const MEMBER_HOME = FEED;/);
   assert.match(middleware, /NextResponse\.rewrite\(new URL\(memberTab/);
   // One header and one phone bar for everyone (owner, 22 Nov 2026); members get their own items in them.
-  assert.match(layout, /<Header member=\{member \? \{ unread, inbox, latest, staff: !!menu\?\.staff \} : undefined\} \/>/);
+  assert.match(layout, /<Header member=\{member \? \{ unread, inbox, latest, staff: !!menu\?\.staff, workspaces: menu\?\.roleLinks \?\? \[\] \} : undefined\} \/>/);
   // Mobile menu Phase 4 (1 Dec 2026): the menu also gets the unread Messages count, and a "you were signed out" note when
   // the sign-in cookie no longer opens a session.
   assert.match(layout, /<MemberBottomBar menu=\{barMenu\} member=\{member && menu \? \{ inbox, menu: \{ \.\.\.menu, unread \} \} : null\} sessionEnded=\{signedIn && !member\} \/>/);

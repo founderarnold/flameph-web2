@@ -47,6 +47,10 @@ export type MenuLink = {
   hideForRoles?: Role[];
   /** Shown only to accredited partners (partner_profiles.status = accredited). */
   accredited?: boolean;
+  /** With accredited: only partners accredited in one of these categories (partner_profiles.categories). */
+  categories?: PartnerCategory[];
+  /** Shown only to members who own at least one business (businesses.owner_id), the MSME brand owners. */
+  businessOwner?: boolean;
   /** Default "Live". Beta or Coming soon only where the page itself shows that status. */
   status?: FeatureStatus;
   /** Opens in a new tab with no /go/ step (sites outside the /go/ allow-list). */
@@ -323,7 +327,7 @@ export const CREATE_ACTIONS: (MenuLink & { text: string })[] = [
 
 /** What the phone menu shows about a signed-in member. Comes from data the page already loads (no query when the menu opens). */
 export type MenuMember = {
-  name: string; avatar: string | null; tier: string; staff: boolean; roleLinks: MenuLink[];
+  name: string; avatar: string | null; tier: string; staff: boolean; roleLinks: WorkspaceLink[];
   /** What is proven about the account (Phase 4): "business" = a business passed document vetting (is_vetted),
    *  "email" = the email address is confirmed (profiles.email_verified_at), null = not yet. Read only; nothing here changes it. */
   verified?: "business" | "email" | null;
@@ -333,9 +337,27 @@ export type MenuMember = {
   unread?: number;
 };
 
-/** Shortcuts to dashboards, only for roles and accreditation that exist in the database (roles table, partner_profiles). */
-export type RoleInfo = { roles: string[]; accredited: boolean };
+/**
+ * My Workspaces (mobile menu Phase 5, 1 Dec 2026): shortcuts to the dashboards a member's APPROVED roles open.
+ * Everything here is read from what the database already records; nothing in the menu gives or changes a role:
+ *  - roles: the roles table (src/lib/auth.ts Role), given only by the founder or admins in Admin > Members (audit logged);
+ *  - accredited + categories: partner_profiles.status = 'accredited' and its categories, set only by the national team;
+ *  - ownsBusiness: the member owns at least one business (businesses.owner_id), i.e. an MSME brand owner.
+ * The menu only shows or hides a row. Each page still checks sign-in and the role on the server, and RLS guards the data.
+ */
+export type PartnerCategory = "supplier" | "service_provider" | "toll_manufacturer";
+export type RoleInfo = { roles: string[]; accredited: boolean; categories?: string[]; ownsBusiness?: boolean };
 const ADMINS: Role[] = ["super_admin", "admin"];
+
+/** Plain names for each approved role, shown under a workspace so people with several roles see why it is there. */
+export const ROLE_NAMES: Record<Role, string> = {
+  super_admin: "Founder", admin: "Administrator", editor: "Content Editor", chapter_leader: "Chapter Leader",
+  chapter_coordinator: "Chapter Coordinator", chapter_tester: "Chapter Tester", national_reviewer: "National Reviewer", finance: "Finance",
+};
+export const CATEGORY_NAMES: Record<PartnerCategory, string> = {
+  supplier: "Accredited Supplier", service_provider: "Accredited Service Provider", toll_manufacturer: "Accredited Toll Manufacturer",
+};
+
 /** The dashboards, with the roles that open them. Same rules as before: the menu only shows them; the pages and RLS decide. */
 export const ROLE_LINKS: MenuLink[] = [
   { label: "Administration", href: "/admin", access: "restricted", roles: [...ADMINS, "editor", "chapter_leader"], description: "The admin area for your role." },
@@ -343,18 +365,44 @@ export const ROLE_LINKS: MenuLink[] = [
   { label: "Partner Desk", href: "/admin/partners", access: "restricted", roles: [...ADMINS, "national_reviewer", "chapter_coordinator"], description: "Partner applications, offers and territories." },
   { label: "Commissions (Finance)", href: "/admin/partners/commissions", access: "restricted", roles: ["finance"], hideForRoles: ADMINS, description: "Partner commissions and payouts." },
   { label: "Partner Dashboard: My Best Offers", href: "/partner-us/offers", access: "restricted", accredited: true, description: "Your offers as an accredited partner." },
+  { label: "FLAME Signature: My Licences & Batches", href: "/partner-us/signature", access: "restricted", accredited: true, categories: ["toll_manufacturer"], description: "The FLAME Signature products you make, their licences and batches." },
+  { label: "My Partner Commissions", href: "/partner-us/commissions", access: "restricted", accredited: true, description: "Commissions recorded on your sales as an accredited partner." },
+  { label: "My Partner Contracts", href: "/partner-us/contracts", access: "restricted", accredited: true, description: "Your contracts with MarketplacePH Online Store: read, sign or ask for changes." },
+  { label: "My Territories", href: "/partner-us/territories", access: "restricted", accredited: true, description: "The areas you are appointed to serve as an accredited partner." },
   { label: "Sample Tests", href: "/partner-us/samples", access: "restricted", roles: ["chapter_tester"], description: "Product samples to test for your chapter." },
+  { label: "MSME Brand: My Business Pages", href: "/account/business", access: "member", businessOwner: true, description: "Your business listing, mini-website and products." },
 ];
 
 /** True when a member with these roles (and accreditation) should see a restricted row. Other rows: always true. */
-export function roleAllows(l: MenuLink, { roles, accredited }: RoleInfo): boolean {
+export function roleAllows(l: MenuLink, { roles, accredited, categories = [], ownsBusiness = false }: RoleInfo): boolean {
   const has = (list?: Role[]) => !!list?.some((r) => roles.includes(r));
   if (has(l.hideForRoles)) return false;
-  if (l.roles || l.accredited) return has(l.roles) || (!!l.accredited && accredited);
+  if (l.businessOwner) return ownsBusiness;
+  if (l.roles || l.accredited) {
+    if (has(l.roles)) return true;
+    return !!l.accredited && accredited && (!l.categories || l.categories.some((c) => categories.includes(c)));
+  }
   return true;
 }
 
-export const roleLinks = (info: RoleInfo): MenuLink[] => ROLE_LINKS.filter((l) => roleAllows(l, info));
+/** A workspace row plus the member's own approved roles that open it (e.g. "Chapter Leader · Accredited Supplier"). */
+export type WorkspaceLink = MenuLink & { forWho: string };
+
+/** Which of this member's approved roles open a workspace, in plain words. */
+export function workspaceFor(l: MenuLink, { roles, accredited, categories = [], ownsBusiness = false }: RoleInfo): string {
+  const names: string[] = [];
+  for (const r of l.roles ?? []) if (roles.includes(r)) names.push(ROLE_NAMES[r]);
+  if (l.accredited && accredited) {
+    const cats = (Object.keys(CATEGORY_NAMES) as PartnerCategory[]).filter((c) => categories.includes(c) && (!l.categories || l.categories.includes(c)));
+    names.push(...(cats.length ? cats.map((c) => CATEGORY_NAMES[c]) : ["Accredited Partner"]));
+  }
+  if (l.businessOwner && ownsBusiness) names.push("MSME Brand Owner");
+  return names.join(" · ");
+}
+
+/** Every workspace this member may open: one row per dashboard, even when several roles open it (no repeats). */
+export const roleLinks = (info: RoleInfo): WorkspaceLink[] =>
+  ROLE_LINKS.filter((l) => roleAllows(l, info)).map((l) => ({ ...l, forWho: workspaceFor(l, info) }));
 
 /** Filipino and everyday words, and what they mean on the site. Used by the menu search and the site search. */
 export const SYNONYMS: Record<string, string[]> = {

@@ -147,9 +147,11 @@ test("guards are the existing ones: /admin uses requireStaff, /account requireUs
   assert.equal(await guardOf("/pos"), "public");
 });
 
-test("dashboards: the same roles open the same shortcuts as before (every combination of roles)", () => {
-  // The rules as they were written before this change (src/lib/mobile-menu.ts roleLinks, Phase 1).
-  const before = ({ roles, accredited }) => {
+test("dashboards: every role still opens the shortcuts it had before; Phase 5 only adds partner and business workspaces", () => {
+  // The rules as they were written before Phase 5 (src/lib/mobile-menu.ts roleLinks, Phase 1), plus the Phase 5
+  // workspaces (1 Dec 2026): the other accredited-partner pages, FLAME Signature for toll manufacturers, and
+  // My Business Pages for members who own a business. Every combination of the 8 roles, accreditation and business.
+  const expected = ({ roles, accredited, categories, ownsBusiness }) => {
     const has = (r) => roles.includes(r);
     const admin = has("super_admin") || has("admin");
     const out = [];
@@ -158,14 +160,19 @@ test("dashboards: the same roles open the same shortcuts as before (every combin
     if (admin || has("national_reviewer") || has("chapter_coordinator")) out.push("/admin/partners");
     if (has("finance") && !admin) out.push("/admin/partners/commissions");
     if (accredited) out.push("/partner-us/offers");
+    if (accredited && categories.includes("toll_manufacturer")) out.push("/partner-us/signature");
+    if (accredited) out.push("/partner-us/commissions", "/partner-us/contracts", "/partner-us/territories");
     if (has("chapter_tester")) out.push("/partner-us/samples");
+    if (ownsBusiness) out.push("/account/business");
     return out;
   };
   const roles = [...ROLES];
   assert.equal(roles.length, 8);
-  for (let mask = 0; mask < 1 << roles.length; mask++) for (const accredited of [false, true]) {
+  const cats = [[], ["supplier"], ["toll_manufacturer"], ["supplier", "service_provider", "toll_manufacturer"]];
+  for (let mask = 0; mask < 1 << roles.length; mask++) for (const accredited of [false, true]) for (const categories of cats) for (const ownsBusiness of [false, true]) {
     const mine = roles.filter((_, i) => mask & (1 << i));
-    assert.deepEqual(M.roleLinks({ roles: mine, accredited }).map((l) => l.href), before({ roles: mine, accredited }), `${mine} ${accredited}`);
+    const info = { roles: mine, accredited, categories, ownsBusiness };
+    assert.deepEqual(M.roleLinks(info).map((l) => l.href), expected(info), JSON.stringify(info));
   }
 });
 

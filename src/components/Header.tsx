@@ -8,8 +8,10 @@ import { CountBadge } from "./ui";
 import { HomeButton } from "./shell/HomeButton";
 import { NAV } from "@/lib/nav";
 import { getDict, getLang } from "@/lib/i18n";
+import type { WorkspaceLink } from "@/lib/mobile-menu";
 
-export type HeaderMember = { unread: number; inbox: number; latest: string | null; staff?: boolean };
+/** workspaces: My Workspaces, the dashboards this member's approved roles open (Phase 5); the pages still check the role. */
+export type HeaderMember = { unread: number; inbox: number; latest: string | null; staff?: boolean; workspaces?: WorkspaceLink[] };
 
 /**
  * One header for every page, for visitors and signed-in members alike (owner, 22 Nov 2026).
@@ -53,7 +55,7 @@ export async function Header({ member }: { member?: HeaderMember }) {
                 <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 13l2.5-8h11L20 13v6H4z" /><path d="M4 13h5l1 2h4l1-2h5" /></svg>
                 {member.inbox > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5"><CountBadge count={member.inbox} label="new in your inbox" /></span>}
               </Link>
-              <AccountMenu label={t.account} />
+              <AccountMenu label={t.account} workspaces={member.workspaces} />
             </>
           ) : (
             <>

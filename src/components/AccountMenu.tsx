@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MEMBER_LINKS, isActive } from "@/lib/member-nav";
 import { FEED } from "@/lib/member-shell";
+import type { WorkspaceLink } from "@/lib/mobile-menu";
 
 /**
  * On tablets and computers the header shows the site menus, so the member app lives here: the same places as the phone's
@@ -16,7 +17,7 @@ const APP_LINKS = [
 ];
 
 /** Header "Account" button for signed-in members: opens the member menu so every member page is one click away from anywhere. */
-export function AccountMenu({ label }: { label: string }) {
+export function AccountMenu({ label, workspaces = [] }: { label: string; workspaces?: WorkspaceLink[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const p = usePathname();
@@ -42,6 +43,20 @@ export function AccountMenu({ label }: { label: string }) {
                 className={`flex min-h-11 items-center rounded-lg px-3 py-2 text-[15px] font-semibold hover:bg-bg-soft ${isActive(p, it.href) ? "bg-primary-soft text-primary" : ""}`}>{it.label}</Link>
             </li>
           ))}
+          {/* My Workspaces (Phase 5): only the dashboards this member's approved roles open. Showing a link gives no access;
+              each page checks the role on the server. */}
+          {workspaces.length > 0 && <>
+            <li aria-hidden className="my-1 border-t border-line" />
+            <li className="px-3 pb-1 pt-2 text-xs font-bold uppercase text-muted" id="menu-account-workspaces">My Workspaces</li>
+            {workspaces.map((it) => (
+              <li key={it.href} data-workspace={it.href}>
+                <Link href={it.href} aria-current={isActive(p, it.href) ? "page" : undefined} onClick={() => setOpen(false)}
+                  className={`flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 text-[15px] hover:bg-bg-soft ${isActive(p, it.href) ? "bg-primary-soft font-semibold text-primary" : ""}`}>
+                  <span>{it.label}</span>{it.forWho && <span className="text-xs text-muted">{it.forWho}</span>}
+                </Link>
+              </li>
+            ))}
+          </>}
           <li aria-hidden className="my-1 border-t border-line" />
           {MEMBER_LINKS.map((it) => (
             <li key={it.href}>
