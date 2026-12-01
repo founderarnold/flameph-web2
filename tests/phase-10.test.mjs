@@ -38,9 +38,9 @@ test("/go only opens listed pages of MarketplacePH and NegosyoDepot (no open red
 
 test("the go page frames the other app as part of the same ecosystem and refuses unlisted addresses", async () => {
   const page = await read("src/app/go/[app]/page.tsx");
-  assert.match(page, /if \(!target\) notFound\(\)/);
+  assert.match(page, /if \(!ecoTarget\(app, sp\.to\)\) notFound\(\)/);
   assert.match(page, /One FLAME PH ecosystem/);
-  assert.match(page, /Same FLAME PH account/);
+  assert.match(page, /platformAccountNote\(account, signedIn\)/); // Phase 7: what really happens to the account there
   assert.match(page, /robots: \{ index: false/);
 });
 

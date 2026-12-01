@@ -1,17 +1,17 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Avatar } from "./ui";
 import * as I from "./icons";
 import { ACTIONS } from "./EcosystemFrontDoor";
-import { goHref, viaGo } from "@/lib/ecosystem";
+import { PlatformList } from "./PlatformList";
+import { viaGo } from "@/lib/ecosystem";
 import { isActive } from "@/lib/member-nav";
 import { SEARCH_EXAMPLES, buildMenuIndex, searchMenu } from "@/lib/menu-search";
 import type { Lang } from "@/lib/i18n";
 import {
-  GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MEMBER_SHORTCUTS, MENU_TITLE, PLATFORMS, QUICK_SHORTCUTS, SECTIONS, workspaceLinksFor,
+  GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MEMBER_SHORTCUTS, MENU_TITLE, QUICK_SHORTCUTS, SECTIONS, workspaceLinksFor,
   hrefFor, visibleTo, type IconKey, type MenuLink, type MenuMember,
 } from "@/lib/mobile-menu";
 import type { MenuLabels } from "./MobileMenu";
@@ -161,29 +161,10 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
     );
   };
 
-  /** Ecosystem Platforms: each site with its logo and what it is for. */
+  /** Ecosystem Platforms: the platform switcher list (Phase 7), the same one as the computer header and the footer. */
   const platforms = (
-    <li>
-      <p className="px-3 text-xs text-muted">Your FLAME PH account also signs you in on MarketplacePH and NegosyoDepot.</p>
-      <ul role="list" className="mt-2 grid gap-2" aria-label="FLAME PH ecosystem">
-        {PLATFORMS.map((p) => {
-          const body = (
-            <>
-              <Image src={p.logo} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-lg object-contain" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold">{p.name}{p.here && <span className="ml-2 text-xs font-bold uppercase text-flame-strong">You are here</span>}</span>
-                <span className="block text-xs text-muted">{p.text}</span>
-              </span>
-              {p.newTab && <><span aria-hidden className="text-muted">↗</span><span className="sr-only">(opens a new tab)</span></>}
-            </>
-          );
-          const cls = "flex min-h-12 items-center gap-3 rounded-xl border border-line p-2 hover:border-primary";
-          if (p.here) return <li key={p.key}><div aria-current="page" className={`${cls} border-2 border-primary`}>{body}</div></li>;
-          if (p.newTab) return <li key={p.key}><a href={p.href} target="_blank" rel="noopener" className={cls}>{body}</a></li>;
-          const href = goHref(p.key as "marketplaceph" | "negosyodepot");
-          return <li key={p.key}><Link href={href} onClick={linkClick(href)} className={cls}>{body}</Link></li>;
-        })}
-      </ul>
+    <li className="px-1 pb-1">
+      <PlatformList signedIn={signedIn} from={pathname ?? undefined} onPick={linkClick} />
     </li>
   );
 
