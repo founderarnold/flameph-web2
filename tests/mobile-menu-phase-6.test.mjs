@@ -191,3 +191,17 @@ test("results have unique keys on screen (pages sharing one address stay separat
   }
   assert.match(body, /key=\{`\$\{r\.href\}\|\$\{r\.label\}`\}/);
 });
+
+test("sign-up dashboards (fulfillment hub, volunteer, speaker, affiliate) show only to those who signed up", () => {
+  const info = { roles: [], accredited: false, categories: [], ownsBusiness: true, signups: ["fulfillment_hub", "volunteer_pro", "resource_speaker", "affiliate"] };
+  const idx = S.buildMenuIndex({ signedIn: true, tier: "Free", roleLinks: M.roleLinks(info) }, CARDS);
+  for (const [q, h] of [["hub", "/workspace/fulfillment-hub"], ["volunteer", "/workspace/volunteer"], ["speaker", "/workspace/speaker"], ["affiliate", "/workspace/affiliate"]]) {
+    assert.ok(find(idx, q).includes(h), `${q} finds ${h}`);
+    assert.ok(!find(MEMBER, q).includes(h), `plain member: no ${h}`);
+    assert.ok(!find(VISITOR, q).includes(h), `visitor: no ${h}`);
+  }
+  // My Business Pages: one result, under My Workspaces, for a business owner.
+  const biz = S.searchMenu(idx, "business pages", 50).filter((r) => r.href === "/account/business");
+  assert.equal(biz.length, 1);
+  assert.equal(biz[0].parent, "My Workspaces");
+});

@@ -8,7 +8,7 @@
 
 import {
   CREATE_ACTIONS, GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MEMBER_SHORTCUTS, PLATFORM_LINKS, QUICK_SHORTCUTS, SECTIONS, SYNONYMS,
-  WORKSPACE_LINKS, hrefFor, visibleTo, type MenuLink,
+  hrefFor, visibleTo, workspaceLinksFor, type MenuLink,
 } from "@/lib/mobile-menu";
 
 /** Who is searching. `roleLinks` = the dashboards this member's approved roles open (MenuMember.roleLinks). */
@@ -65,7 +65,8 @@ type Source = { link: MenuLink; parent: string; category: string; card?: boolean
 function sources(a: MenuSearchAudience, goalCards: GoalCard[]): Source[] {
   const out: Source[] = [];
   if (a.signedIn) for (const link of a.roleLinks ?? []) out.push({ link, parent: "My Workspaces", category: "my workspaces dashboard" });
-  if (a.signedIn) for (const link of WORKSPACE_LINKS) out.push({ link, parent: "My FLAME Workspace", category: "my flame workspace dashboard account" });
+  // Same list as the menu: a row already listed in My Workspaces (e.g. My Business Pages) is not repeated.
+  if (a.signedIn) for (const link of workspaceLinksFor(a.roleLinks)) out.push({ link, parent: "My FLAME Workspace", category: "my flame workspace dashboard account" });
   if (a.signedIn) for (const link of MEMBER_SHORTCUTS) out.push({ link, parent: "Your shortcuts", category: "shortcuts account" });
   // The ten menu sections come first, so a page found in several places is shown under its own section.
   for (const s of SECTIONS) {
