@@ -22,7 +22,7 @@ export type { MenuMember };
  * its own. Sections open one at a time and go two levels deep at most. Uses the built-in menu list
  * (src/lib/mobile-menu.ts): no database call when it opens.
  */
-export function MobileMenu({ lang, signedIn, member, labels, trigger }: { lang: Lang; signedIn: boolean; member?: MenuMember | null; labels: MenuLabels; trigger?: (open: () => void, isOpen: boolean) => React.ReactNode }) {
+export function MobileMenu({ lang, signedIn, member, labels, trigger, sessionEnded = false }: { lang: Lang; signedIn: boolean; member?: MenuMember | null; labels: MenuLabels; trigger?: (open: () => void, isOpen: boolean) => React.ReactNode; sessionEnded?: boolean }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const { close, go, linkClick } = useDialog({ open, setOpen, panel, key: "flMenu" });
@@ -58,7 +58,7 @@ export function MobileMenu({ lang, signedIn, member, labels, trigger }: { lang: 
                 <span aria-hidden>{labels.close}</span>
               </button>
             </div>
-            <MenuBody lang={lang} signedIn={signedIn} member={member ?? null} labels={labels} linkClick={linkClick} go={go} />
+            <MenuBody lang={lang} signedIn={signedIn} member={member ?? null} labels={labels} linkClick={linkClick} go={go} sessionEnded={sessionEnded && !member} />
           </div>
         </div>,
         document.body,

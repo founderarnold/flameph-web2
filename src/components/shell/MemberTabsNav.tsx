@@ -57,13 +57,13 @@ export type BarMenu = { lang: Lang; labels: MenuLabels };
  * Members: Home, Workspace, Create (+), Inbox, Menu. Visitors: Home, Explore, Join Free, Free Tools, Menu (owner, 28 Nov 2026).
  * Menu opens the phone menu for both. Labels never wrap or cut off; each tap target is at least 56px tall.
  */
-export function MemberBottomBar({ menu, member }: { menu: BarMenu; member?: { inbox: number; menu: MenuMember } | null }) {
-  return member ? <MemberBar menu={menu} member={member} /> : <VisitorBar menu={menu} />;
+export function MemberBottomBar({ menu, member, sessionEnded = false }: { menu: BarMenu; member?: { inbox: number; menu: MenuMember } | null; sessionEnded?: boolean }) {
+  return member ? <MemberBar menu={menu} member={member} /> : <VisitorBar menu={menu} sessionEnded={sessionEnded} />;
 }
 
-function MenuTab({ menu, member, t }: { menu: BarMenu; member: MenuMember | null; t: Tab }) {
+function MenuTab({ menu, member, t, sessionEnded = false }: { menu: BarMenu; member: MenuMember | null; t: Tab; sessionEnded?: boolean }) {
   return (
-    <MobileMenu lang={menu.lang} signedIn={!!member} member={member} labels={menu.labels}
+    <MobileMenu lang={menu.lang} signedIn={!!member} member={member} labels={menu.labels} sessionEnded={sessionEnded}
       trigger={(open, isOpen) => (
         <button type="button" onClick={open} aria-expanded={isOpen} aria-controls="site-menu" aria-haspopup="dialog" data-tab={t.key} aria-label="Menu: all pages, tools and programs" className={tabClass(isOpen)}>
           <TabIcon k={t.key} />
@@ -114,14 +114,14 @@ function MemberBar({ menu, member }: { menu: BarMenu; member: { inbox: number; m
   );
 }
 
-function VisitorBar({ menu }: { menu: BarMenu }) {
+function VisitorBar({ menu, sessionEnded }: { menu: BarMenu; sessionEnded: boolean }) {
   const pathname = usePathname();
   const current = activeVisitorTab(pathname);
   return (
     <nav aria-label="Quick links" data-shell="bottom-bar" data-visitor className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <ul className="grid grid-cols-5">
         {VISITOR_TABS.map((t) => {
-          if (t.key === "menu") return <li key={t.key} className="min-w-0"><MenuTab menu={menu} member={null} t={t} /></li>;
+          if (t.key === "menu") return <li key={t.key} className="min-w-0"><MenuTab menu={menu} member={null} t={t} sessionEnded={sessionEnded} /></li>;
           const active = current?.key === t.key;
           return (
             <li key={t.key} className="min-w-0">

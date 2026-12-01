@@ -11,7 +11,7 @@ import { isActive } from "@/lib/member-nav";
 import { searchSite } from "@/lib/site-search";
 import type { Lang } from "@/lib/i18n";
 import {
-  GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MENU_TITLE, PLATFORMS, QUICK_SHORTCUTS, SECTIONS, WORKSPACE_LINKS,
+  GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MEMBER_SHORTCUTS, MENU_TITLE, PLATFORMS, QUICK_SHORTCUTS, SECTIONS, WORKSPACE_LINKS,
   hrefFor, visibleTo, type IconKey, type MenuLink, type MenuMember,
 } from "@/lib/mobile-menu";
 import type { MenuLabels } from "./MobileMenu";
@@ -21,8 +21,38 @@ import type { MenuLabels } from "./MobileMenu";
 
 const ICONS: Record<IconKey, () => React.ReactElement> = {
   briefcase: I.IconBriefcase, spark: I.IconSpark, award: I.IconAward, book: I.IconBook, users: I.IconUsers, hands: I.IconHands, store: I.IconStore, id: I.IconId, home: I.IconHome, chart: I.IconChart,
-  globe: I.IconGlobe, chat: I.IconChat, map: I.IconMap, calc: I.IconCalc,
+  globe: I.IconGlobe, chat: I.IconChat, map: I.IconMap, calc: I.IconCalc, box: I.IconBox, file: I.IconFile,
 };
+
+/** Pages where "come back here after logging in" makes no sense. */
+const NO_RETURN = ["/", "/login", "/join"];
+
+/** The member's photo; initials when there is none or it fails to load (deleted or moved file). */
+function MemberPhoto({ name, src }: { name: string; src: string | null }) {
+  const [broken, setBroken] = useState(false);
+  // Initials need capital letters: a name taken from an email ("new.member") becomes "New Member" here.
+  if (!src || broken) return <Avatar name={name.split(/[\s._-]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")} src={null} size={48} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <span className="ds-avatar shrink-0" style={{ width: 48, height: 48 }}><img src={src} alt="" onError={() => setBroken(true)} /></span>;
+}
+
+/** What is proven about the account, in words (not colour alone). Read only: the menu never changes it. */
+function VerifiedMark({ verified, linkClick }: { verified: "business" | "email" | null; linkClick: Click }) {
+  if (verified === "business") return <span data-member-verified="business" className="inline-flex items-center gap-1 font-semibold text-ok"><span aria-hidden>✓</span>Verified business</span>;
+  if (verified === "email") return <span data-member-verified="email" className="inline-flex items-center gap-1 font-semibold text-ok"><span aria-hidden>✓</span>Email confirmed</span>;
+  return <Link href="/account" onClick={linkClick("/account")} data-member-verified="none" className="font-semibold text-primary underline">Not verified yet</Link>;
+}
+
+/** Log Out: the existing /auth/logout (ends the session here, on every device and on the other FLAME PH sites).
+ *  The button says "Logging out…" and can't be pressed twice while it works. */
+function LogOut() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <form action="/auth/logout" method="post" className="mt-3" onSubmit={(e) => { if (busy) e.preventDefault(); else setBusy(true); }}>
+      <button className="btn btn-outline min-h-12 w-full" aria-disabled={busy || undefined} data-logout>{busy ? "Logging out…" : "Log Out"}</button>
+    </form>
+  );
+}
 const SHORTCUT_ICONS = [I.IconCart, I.IconBox, I.IconPos];
 
 const Chevron = ({ open }: { open: boolean }) => (
@@ -54,8 +84,10 @@ function onArrowKeys(e: React.KeyboardEvent<HTMLElement>) {
   rows[next].scrollIntoView({ block: "nearest" });
 }
 
-export default function MenuBody({ lang, signedIn, member, labels, linkClick, go }: { lang: Lang; signedIn: boolean; member: MenuMember | null; labels: MenuLabels; linkClick: Click; go: (href: string) => void }) {
+export default function MenuBody({ lang, signedIn, member, labels, linkClick, go, sessionEnded = false }: { lang: Lang; signedIn: boolean; member: MenuMember | null; labels: MenuLabels; linkClick: Click; go: (href: string) => void; sessionEnded?: boolean }) {
   const pathname = usePathname();
+  /** Log In brings you back to this page afterwards (the login page's own ?next= rule, safeNext). */
+  const loginHref = !pathname || NO_RETURN.includes(pathname) ? "/login" : `/login?next=${encodeURIComponent(pathname)}`;
   /** The section that holds the page you are on: it starts open, and its title is marked (Phase 2, 29 Nov 2026). */
   const currentKey = useMemo(() => {
     const has = (links: MenuLink[]) => links.some((l) => !(l.newTab || /^https?:/.test(pathOf(l, signedIn))) && isActive(pathname, pathOf(l, signedIn)));
@@ -151,26 +183,72 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
   return (
     <nav aria-label="Menu" onKeyDown={onArrowKeys} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
       style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))", paddingLeft: "max(1rem, env(safe-area-inset-left))", paddingRight: "max(1rem, env(safe-area-inset-right))" }}>
-      {/* Account: Join and Log in for visitors; the member's name, photo and tier for members. */}
+      {/* Account (mobile menu Phase 4, owner 1 Dec 2026). Members: photo, name, tier and what is verified, then My FLAME
+          Workspace, My Profile and Account settings, then their own shortcuts. Visitors: Join for Free and Log In first.
+          Everything comes from the page's own sign-in check (src/app/layout.tsx); opening the menu makes no extra call. */}
       {member ? (
-        <div className="mt-3 rounded-2xl border border-line p-3">
+        <>
+        <section aria-label="Your account" data-menu-account="member" className="mt-3 rounded-2xl border border-line p-3">
           <div className="flex items-center gap-3">
-            <Avatar name={member.name} src={member.avatar} size={48} />
+            <MemberPhoto name={member.name} src={member.avatar} />
             <div className="min-w-0">
-              <p className="truncate font-bold">{member.name}</p>
-              <p className="text-sm text-muted">{member.tier} member</p>
+              <p className="truncate font-bold" data-member-name>{member.name}</p>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted">
+                <span data-member-tier>{member.tier} member</span>
+                <VerifiedMark verified={member.verified ?? null} linkClick={linkClick} />
+              </p>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link href="/account/profile" onClick={linkClick("/account/profile")} className="btn btn-primary min-h-12 px-2 text-sm">My Profile</Link>
-            <Link href="/account/settings" onClick={linkClick("/account/settings")} className="btn btn-outline min-h-12 px-2 text-sm">Settings</Link>
+          {member.profileIncomplete && (
+            <Link href="/account/profile" onClick={linkClick("/account/profile")} data-finish-profile className="mt-2 flex min-h-12 items-center rounded-lg bg-bg-soft px-3 text-sm font-semibold text-primary">
+              Finish your profile: add your name and photo →
+            </Link>
+          )}
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <Link href="/workspace" onClick={linkClick("/workspace")} className="btn btn-primary min-h-12 px-1 text-[13px] leading-tight">My FLAME Workspace</Link>
+            <Link href="/account/profile" onClick={linkClick("/account/profile")} className="btn btn-outline min-h-12 px-1 text-[13px] leading-tight">My Profile</Link>
+            <Link href="/account/settings" onClick={linkClick("/account/settings")} className="btn btn-outline min-h-12 px-1 text-[13px] leading-tight">Account settings</Link>
           </div>
-        </div>
+        </section>
+          <ul role="list" aria-label="Your shortcuts" data-member-shortcuts className="mt-2 grid grid-cols-4 gap-1">
+            {MEMBER_SHORTCUTS.map((s) => {
+              const href = s.external ? viaGo(s.href, s.label) : s.href;
+              const Icon = ICONS[s.icon ?? "chart"];
+              const count = s.href === "/messages" ? member.unread ?? 0 : 0;
+              return (
+                <li key={s.label}>
+                  <Link href={href} onClick={linkClick(href)} data-member-shortcut aria-label={count ? `${s.label}, ${count} unread` : undefined}
+                    className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border border-line px-0 py-1.5 text-center text-[11px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere] hover:border-primary min-[360px]:text-xs">
+                    <span aria-hidden className="text-primary"><Icon /></span>
+                    <span aria-hidden={count ? true : undefined}>{s.label}</span>
+                    {count > 0 && <span aria-hidden className="absolute right-1 top-1 min-w-5 rounded-full bg-flame px-1 text-[10px] font-bold leading-5 text-white">{count > 99 ? "99+" : count}</span>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Link href="/join" onClick={linkClick("/join")} className="btn btn-flame min-h-12">Join for Free</Link>
-          <Link href="/login" onClick={linkClick("/login")} className="btn btn-outline min-h-12">{labels.login}</Link>
-        </div>
+        <section aria-label="Join or log in" data-menu-account={sessionEnded ? "ended" : "guest"} className="mt-3">
+          {sessionEnded && (
+            <p role="status" data-session-ended className="mb-2 rounded-lg border border-line bg-bg-soft px-3 py-2 text-sm">
+              <b>You were signed out.</b> Your sign-in ended or you logged out on another device. Log in again to see your account.
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            {sessionEnded ? (
+              <>
+                <Link href={loginHref} onClick={linkClick(loginHref)} className="btn btn-flame min-h-12">{labels.login}</Link>
+                <Link href="/join" onClick={linkClick("/join")} className="btn btn-outline min-h-12">Join for Free</Link>
+              </>
+            ) : (
+              <>
+                <Link href="/join" onClick={linkClick("/join")} className="btn btn-flame min-h-12">Join for Free</Link>
+                <Link href={loginHref} onClick={linkClick(loginHref)} className="btn btn-outline min-h-12">{labels.login}</Link>
+              </>
+            )}
+          </div>
+        </section>
       )}
 
       <form role="search" className="mt-3" onSubmit={(e) => { e.preventDefault(); if (query.trim()) go(`/search?q=${encodeURIComponent(query.trim())}`); }}>
@@ -269,11 +347,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
             ))}
           </ul>
 
-          {member && (
-            <form action="/auth/logout" method="post" className="mt-3">
-              <button className="btn btn-outline min-h-12 w-full">Log Out</button>
-            </form>
-          )}
+          {member && <LogOut />}
         </>
       )}
     </nav>

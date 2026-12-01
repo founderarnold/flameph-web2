@@ -54,24 +54,30 @@ export async function latestFeedAt(): Promise<string | null> {
 }
 
 /**
- * What the phone menu shows about the member: name, photo, tier and the dashboards their roles open. Two small reads,
- * made with the page (in parallel with the counts above), so opening the menu needs no database call.
+ * What the phone menu shows about the member: name, photo, tier, what is verified, and the dashboards their roles open.
+ * Three small reads, made with the page (in parallel with the counts above), so opening the menu needs no database call.
+ * Missing profile details never break the menu (mobile menu Phase 4, 1 Dec 2026): the name falls back to the email,
+ * the photo to initials, the tier to Free, and the menu offers "Finish your profile". Nothing here writes anything.
  */
 export async function menuMember(): Promise<MenuMember | null> {
   const { supabase, user, roles } = await shellSession();
   if (!supabase || !user) return null;
-  const [profile, partner] = await Promise.all([
-    supabase.from("profiles").select("full_name, avatar_path, tier").eq("id", user.id).maybeSingle(),
+  const [profile, partner, vetted] = await Promise.all([
+    supabase.from("profiles").select("full_name, avatar_path, tier, email_verified_at").eq("id", user.id).maybeSingle(),
     supabase.from("partner_profiles").select("status").eq("user_id", user.id).maybeSingle(),
+    supabase.rpc("is_vetted", { uid: user.id }),
   ]);
-  const p = (profile.data ?? {}) as { full_name?: string | null; avatar_path?: string | null; tier?: string | null };
+  const p = (profile.data ?? {}) as { full_name?: string | null; avatar_path?: string | null; tier?: string | null; email_verified_at?: string | null };
   const tier = (p.tier || "free").replace(/^\w/, (c) => c.toUpperCase());
   const accredited = !partner.error && (partner.data as { status?: string } | null)?.status === "accredited";
+  const name = p.full_name?.trim();
   return {
-    name: p.full_name?.trim() || (user.email ?? "Member").split("@")[0],
+    name: name || (user.email ?? "Member").split("@")[0],
     avatar: p.avatar_path ? mediaUrl(p.avatar_path) ?? null : null,
     tier,
     staff: isStaffRole(roles),
     roleLinks: roleLinks({ roles, accredited }),
+    verified: !vetted.error && vetted.data === true ? "business" : p.email_verified_at ? "email" : null,
+    profileIncomplete: !profile.data || !name || !p.avatar_path,
   };
 }

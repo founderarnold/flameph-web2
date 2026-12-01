@@ -13,16 +13,27 @@ export const SAMPLE_PROFILE = {
   id: SAMPLE_USER.id, full_name: "Sample Member", member_code: "FLM-SAMPLE", status: "active", tier: "free", member_type: "business",
   created_at: "2026-10-01T00:00:00Z", onboarded_at: "2026-10-01T00:00:00Z", province: "Metro Manila", city: "Quezon City", region: "NCR",
   consent_privacy: true, consent_marketing: false, hide_from_suggestions: true, closed_at: null, avatar_url: null, business_name: "Sample Store",
+  // Phase 4: a photo (served below) and a confirmed email, so the menu shows the full account card.
+  avatar_path: "avatars/sample-member.svg", email_verified_at: "2026-10-01T00:00:00Z",
 };
+const PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#1d4ed8"/><circle cx="48" cy="38" r="18" fill="#fde68a"/><rect x="18" y="62" width="60" height="34" rx="17" fill="#fde68a"/></svg>`;
 export const UNREAD = 3;
+// Mobile menu Phase 4: a second sample member with no profile row (no name, no photo), and an ended sign-in.
+export const BARE_USER = { ...SAMPLE_USER, id: "00000000-0000-4000-8000-00000000b114", email: "new.member@example.test", user_metadata: {} };
+const ENDED_SUB = "00000000-0000-4000-8000-0000000e0ded";
 
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const jwt = (payload) => `${b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64url(JSON.stringify(payload))}.sig`;
 
-/** The @supabase/ssr session cookie for the sample member (cookie name sb-<first label of host>-auth-token). */
-export function sessionCookie(port) {
-  const exp = Math.floor(Date.now() / 1000) + 24 * 3600;
-  const session = { access_token: jwt({ sub: SAMPLE_USER.id, role: "authenticated", aud: "authenticated", exp, email: SAMPLE_USER.email }), refresh_token: "sample-refresh", token_type: "bearer", expires_in: 86400, expires_at: exp, user: SAMPLE_USER };
+/**
+ * The @supabase/ssr session cookie for the sample member (cookie name sb-<first label of host>-auth-token).
+ * kind "bare": the member with no profile row. kind "ended": a sign-in that ended (token expired, refresh refused).
+ */
+export function sessionCookie(port, kind = "sample") {
+  const ended = kind === "ended";
+  const user = kind === "bare" ? BARE_USER : ended ? { ...SAMPLE_USER, id: ENDED_SUB } : SAMPLE_USER;
+  const exp = Math.floor(Date.now() / 1000) + (ended ? -3600 : 24 * 3600);
+  const session = { access_token: jwt({ sub: user.id, role: "authenticated", aud: "authenticated", exp, email: user.email }), refresh_token: ended ? "ended-refresh" : "sample-refresh", token_type: "bearer", expires_in: 86400, expires_at: exp, user };
   return { name: "sb-127-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: `http://127.0.0.1:${port}` };
 }
 
@@ -32,7 +43,12 @@ export function startMock(port) {
     const send = (code, body, headers = {}) => { res.writeHead(code, { "content-type": "application/json", ...headers }); res.end(body === undefined ? "" : JSON.stringify(body)); };
     let raw = ""; req.on("data", (c) => (raw += c));
     req.on("end", () => {
-      if (u.pathname === "/auth/v1/user") return send(200, SAMPLE_USER);
+      const sub = (() => { try { return JSON.parse(Buffer.from((req.headers.authorization || "").split(".")[1] || "", "base64url").toString()).sub; } catch { return null; } })();
+      if (u.pathname === "/auth/v1/user") {
+        if (sub === ENDED_SUB) return send(403, { code: 403, error_code: "session_expired", msg: "Session expired" });
+        return send(200, sub === BARE_USER.id ? BARE_USER : SAMPLE_USER);
+      }
+      if (u.pathname === "/auth/v1/token" && raw.includes("ended-refresh")) return send(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
       if (u.pathname.startsWith("/auth/v1/")) return send(200, {});
       if (u.pathname.startsWith("/rest/v1/rpc/")) {
         const fn = u.pathname.slice("/rest/v1/rpc/".length);
@@ -43,13 +59,14 @@ export function startMock(port) {
       if (u.pathname.startsWith("/rest/v1/")) {
         const table = u.pathname.slice("/rest/v1/".length);
         const single = (req.headers.accept || "").includes("vnd.pgrst.object");
-        const rows = table === "profiles" ? [SAMPLE_PROFILE] : [];
+        const rows = table === "profiles" && sub !== BARE_USER.id ? [SAMPLE_PROFILE] : [];
         const range = { "content-range": rows.length ? `0-${rows.length - 1}/${rows.length}` : "*/0" };
         if (req.method === "HEAD") return send(200, undefined, range);
         if (req.method !== "GET") return send(201, single ? {} : []);
         if (single) return rows.length ? send(200, rows[0], range) : send(406, { code: "PGRST116", message: "no rows", details: "", hint: null });
         return send(200, rows, range);
       }
+      if (u.pathname.endsWith("/avatars/sample-member.svg")) { res.writeHead(200, { "content-type": "image/svg+xml" }); return res.end(PHOTO); }
       if (u.pathname.startsWith("/storage/")) return send(404, { error: "not found" });
       return send(404, {});
     });
