@@ -135,7 +135,8 @@ test("no database call when the menu opens; member data comes with the page", as
 test("role dashboards only for roles that exist, and never for ordinary members", async () => {
   assert.deepEqual(M.roleLinks({ roles: [], accredited: false }), []);
   assert.deepEqual(M.roleLinks({ roles: ["chapter_tester"], accredited: false }).map((l) => l.href), ["/partner-us/samples"]);
-  assert.deepEqual(M.roleLinks({ roles: [], accredited: true }).map((l) => l.href), ["/partner-us/offers"]);
+  // Phase 5 (My Workspaces): an accredited partner also gets its commissions, contracts and territories pages.
+  assert.deepEqual(M.roleLinks({ roles: [], accredited: true }).map((l) => l.href), ["/partner-us/offers", "/partner-us/commissions", "/partner-us/contracts", "/partner-us/territories"]);
   assert.ok(M.roleLinks({ roles: ["admin"], accredited: false }).some((l) => l.href === "/admin"));
   assert.ok(M.roleLinks({ roles: ["chapter_leader"], accredited: false }).some((l) => l.href === "/admin/moderation"));
   const auth = await read("src/lib/auth.ts");

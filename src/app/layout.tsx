@@ -68,7 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       }}
     >
       <body className="min-h-screen font-sans antialiased">
-        <Header member={member ? { unread, inbox, latest, staff: !!menu?.staff } : undefined} />
+        <Header member={member ? { unread, inbox, latest, staff: !!menu?.staff, workspaces: menu?.roleLinks ?? [] } : undefined} />
         <main id="main">{children}</main>
         <PageShareBar />
         <Footer />

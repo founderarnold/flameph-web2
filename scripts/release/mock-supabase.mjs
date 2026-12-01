@@ -22,6 +22,31 @@ export const UNREAD = 3;
 export const BARE_USER = { ...SAMPLE_USER, id: "00000000-0000-4000-8000-00000000b114", email: "new.member@example.test", user_metadata: {} };
 const ENDED_SUB = "00000000-0000-4000-8000-0000000e0ded";
 
+/**
+ * My Workspaces (mobile menu Phase 5): sample members who hold approved roles, partner accreditation or a business,
+ * so a local copy can be checked for who sees which dashboard and who is turned away. Only this stand-in knows them.
+ * roles = roles table rows; partner = partner_profiles row; businesses = how many businesses they own.
+ */
+export const PERSONAS = {
+  founder: { roles: ["super_admin"] },
+  admin: { roles: ["admin"] },
+  editor: { roles: ["editor"] },
+  chapter_leader: { roles: ["chapter_leader"] },
+  coordinator: { roles: ["chapter_coordinator"] },
+  reviewer: { roles: ["national_reviewer"] },
+  finance: { roles: ["finance"] },
+  tester: { roles: ["chapter_tester"] },
+  supplier: { partner: { status: "accredited", categories: ["supplier"] } },
+  maker: { partner: { status: "accredited", categories: ["toll_manufacturer"] } },
+  applicant: { partner: { status: "submitted", categories: ["supplier", "toll_manufacturer"] } },
+  brand: { businesses: 1 },
+  multi: { roles: ["chapter_leader", "finance", "chapter_tester"], partner: { status: "accredited", categories: ["supplier", "toll_manufacturer"] }, businesses: 2 },
+};
+const personaId = (k) => `00000000-0000-4000-8000-${Buffer.from(k).toString("hex").padStart(12, "0").slice(-12)}`;
+const PERSONA_BY_ID = Object.fromEntries(Object.entries(PERSONAS).map(([k, v]) => [personaId(k), { key: k, ...v }]));
+const personaUser = (k) => ({ ...SAMPLE_USER, id: personaId(k), email: `${k}@example.test`, user_metadata: { full_name: `Sample ${k}` } });
+const MOD_LEVEL = (roles) => (roles.includes("super_admin") ? 3 : roles.includes("admin") ? 2 : roles.includes("chapter_leader") ? 1 : 0);
+
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const jwt = (payload) => `${b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64url(JSON.stringify(payload))}.sig`;
 
@@ -31,7 +56,7 @@ const jwt = (payload) => `${b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))
  */
 export function sessionCookie(port, kind = "sample") {
   const ended = kind === "ended";
-  const user = kind === "bare" ? BARE_USER : ended ? { ...SAMPLE_USER, id: ENDED_SUB } : SAMPLE_USER;
+  const user = kind === "bare" ? BARE_USER : ended ? { ...SAMPLE_USER, id: ENDED_SUB } : PERSONAS[kind] ? personaUser(kind) : SAMPLE_USER;
   const exp = Math.floor(Date.now() / 1000) + (ended ? -3600 : 24 * 3600);
   const session = { access_token: jwt({ sub: user.id, role: "authenticated", aud: "authenticated", exp, email: user.email }), refresh_token: ended ? "ended-refresh" : "sample-refresh", token_type: "bearer", expires_in: 86400, expires_at: exp, user };
   return { name: "sb-127-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: `http://127.0.0.1:${port}` };
@@ -46,6 +71,7 @@ export function startMock(port) {
       const sub = (() => { try { return JSON.parse(Buffer.from((req.headers.authorization || "").split(".")[1] || "", "base64url").toString()).sub; } catch { return null; } })();
       if (u.pathname === "/auth/v1/user") {
         if (sub === ENDED_SUB) return send(403, { code: 403, error_code: "session_expired", msg: "Session expired" });
+        if (PERSONA_BY_ID[sub]) return send(200, personaUser(PERSONA_BY_ID[sub].key));
         return send(200, sub === BARE_USER.id ? BARE_USER : SAMPLE_USER);
       }
       if (u.pathname === "/auth/v1/token" && raw.includes("ended-refresh")) return send(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
@@ -53,13 +79,21 @@ export function startMock(port) {
       if (u.pathname.startsWith("/rest/v1/rpc/")) {
         const fn = u.pathname.slice("/rest/v1/rpc/".length);
         if (fn === "unread_direct_messages") return send(200, UNREAD);
-        if (fn === "has_staff_role" || fn === "is_staff") return send(200, false);
+        const me = PERSONA_BY_ID[sub];
+        if (fn === "mod_level") return send(200, MOD_LEVEL(me?.roles ?? []));
+        if (fn === "has_staff_role" || fn === "is_staff") return send(200, !!me?.roles?.length);
         return send(200, null);
       }
       if (u.pathname.startsWith("/rest/v1/")) {
         const table = u.pathname.slice("/rest/v1/".length);
         const single = (req.headers.accept || "").includes("vnd.pgrst.object");
-        const rows = table === "profiles" && sub !== BARE_USER.id ? [SAMPLE_PROFILE] : [];
+        // The persona a query is about: a user_id / owner_id filter (the service-role client has no user), else the signed-in one.
+        const about = PERSONA_BY_ID[(u.searchParams.get("user_id") || u.searchParams.get("owner_id") || "").replace(/^eq\./, "")] ?? PERSONA_BY_ID[sub];
+        const rows = table === "profiles" && sub !== BARE_USER.id ? [PERSONA_BY_ID[sub] ? { ...SAMPLE_PROFILE, id: sub, full_name: `Sample ${PERSONA_BY_ID[sub].key}` } : SAMPLE_PROFILE]
+          : table === "roles" && about ? (about.roles ?? []).filter((r) => !u.searchParams.get("role") || u.searchParams.get("role") === `eq.${r}`).map((role) => ({ role, user_id: personaId(about.key), chapter_id: null }))
+          : table === "partner_profiles" && about?.partner && u.searchParams.get("user_id") ? [{ ...about.partner, user_id: personaId(about.key), legal_name: "Sample Partner Inc." }]
+          : table === "businesses" && about?.businesses && u.searchParams.get("owner_id") ? Array.from({ length: about.businesses }, (_, i) => ({ id: `b${i}` }))
+          : [];
         const range = { "content-range": rows.length ? `0-${rows.length - 1}/${rows.length}` : "*/0" };
         if (req.method === "HEAD") return send(200, undefined, range);
         if (req.method !== "GET") return send(201, single ? {} : []);
