@@ -44,7 +44,16 @@ export function signupKeysOf(type: string, data?: Record<string, unknown> | null
 }
 
 /** One of the member's own sign-ups, as the dashboards show it. Internal notes and the IP fingerprint are never read. */
-export type MySignup = { id: string; type: string; status: string; created_at: string; details: [string, string][]; keys: SignupKey[] };
+export type MySignup = { id: string; type: string; status: string; approval: Approval; created_at: string; details: [string, string][]; keys: SignupKey[] };
+
+/** The team's decision on a sign-up (submissions.approval, migration 0044). "pending" until an admin decides in Admin > Form inbox. */
+export type Approval = "pending" | "approved" | "not_approved";
+export const APPROVALS: Approval[] = ["pending", "approved", "not_approved"];
+export const APPROVAL_LABEL: Record<Approval, string> = { pending: "Not decided yet", approved: "Approved", not_approved: "Not approved" };
+export const asApproval = (v: unknown): Approval => (APPROVALS.includes(v as Approval) ? (v as Approval) : "pending");
+
+/** True for the form inbox rows that belong to one of the four role dashboards (the only rows that get Approved / Not approved). */
+export const isRoleSignup = (type: string, data?: Record<string, unknown> | null) => signupKeysOf(type, data).length > 0;
 
 /** The answers worth showing back to the member (what they told us), in this order. */
 export const DETAIL_FIELDS: [string, string][] = [
@@ -62,12 +71,27 @@ export function signupDetails(data?: Record<string, unknown> | null): [string, s
   return out;
 }
 
-/** The form inbox statuses (submissions.status), in plain words for the member. */
-export const SIGNUP_STATUS: Record<string, { text: string; tone: "warn" | "info" | "ok" }> = {
+export type Tone = "warn" | "info" | "ok" | "bad";
+
+/** The form inbox work statuses (submissions.status), in plain words for the member, used while nothing is decided yet. */
+export const SIGNUP_STATUS: Record<string, { text: string; tone: Tone }> = {
   new: { text: "Received. Waiting for our team to review it.", tone: "warn" },
   contacted: { text: "Our team has contacted you.", tone: "info" },
-  done: { text: "Reviewed by our team.", tone: "ok" },
+  done: { text: "Reviewed. Waiting for the final decision.", tone: "info" },
 };
+
+/** The team's decision, in plain words for the member. */
+export const APPROVAL_STATUS: Record<Exclude<Approval, "pending">, { text: string; tone: Tone }> = {
+  approved: { text: "Approved", tone: "ok" },
+  not_approved: { text: "Not approved", tone: "bad" },
+};
+
+/** What the member's dashboard says about one sign-up: the decision once there is one, else the work status. */
+export function signupStatusOf(s: { status: string; approval?: Approval | null }): { text: string; tone: Tone; key: string } {
+  if (s.approval === "approved" || s.approval === "not_approved") return { ...APPROVAL_STATUS[s.approval], key: s.approval };
+  const st = SIGNUP_STATUS[s.status] ? s.status : "new";
+  return { ...SIGNUP_STATUS[st], key: st };
+}
 
 /** Where each group signs up (shown on its dashboard when the member has not signed up yet). */
 export const SIGNUP_FORMS: Record<SignupKey, { href: string; label: string }[]> = {

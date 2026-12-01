@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { FORMS } from "@/lib/forms";
-import { SIGNUP_FORMS, SIGNUP_STATUS, type MySignup, type SignupKey } from "@/lib/role-signups";
+import { SIGNUP_FORMS, signupStatusOf, type MySignup, type SignupKey } from "@/lib/role-signups";
 
-const TONE = { warn: "bg-warn-soft text-warn", info: "bg-primary-soft text-primary", ok: "bg-ok-soft text-ok" } as const;
+const TONE = { warn: "bg-warn-soft text-warn", info: "bg-primary-soft text-primary", ok: "bg-ok-soft text-ok", bad: "bg-danger-soft text-danger" } as const;
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" });
 
 /**
  * "Your sign-up" on a role dashboard: the member's own sign-ups for this group (form, date, status in plain words and
- * what they told us), or, when there is none, where to sign up. Read only; the team updates the status in Admin > Form inbox.
+ * what they told us), or, when there is none, where to sign up. Read only; the team updates the status, and sets
+ * Approved or Not approved, in Admin > Form inbox.
  */
 export function MySignups({ group, signups }: { group: SignupKey; signups: MySignup[] }) {
   const mine = signups.filter((s) => s.keys.includes(group));
@@ -26,12 +27,13 @@ export function MySignups({ group, signups }: { group: SignupKey; signups: MySig
       ) : (
         <ul className="space-y-3">
           {mine.map((s) => {
-            const st = SIGNUP_STATUS[s.status] ?? SIGNUP_STATUS.new;
+            const st = signupStatusOf(s);
             return (
-              <li key={s.id} className="rounded-xl border border-line p-3" data-signup-status={s.status}>
+              <li key={s.id} className="rounded-xl border border-line p-3" data-signup-status={st.key}>
                 <p className="font-semibold">{FORMS[s.type]?.title ?? "Sign-up"}</p>
                 <p className="text-sm text-muted">Sent {when(s.created_at)}</p>
                 <p className={`mt-2 inline-block rounded-full px-3 py-1 text-sm font-semibold ${TONE[st.tone]}`}>{st.text}</p>
+                {st.key === "not_approved" && <p className="mt-1 text-sm text-muted">You can send an updated sign-up anytime (link below).</p>}
                 {s.details.length > 0 && (
                   <dl className="mt-2 grid gap-1 text-sm">
                     {s.details.map(([k, v]) => <div key={k}><dt className="inline font-semibold">{k}: </dt><dd className="inline whitespace-pre-line text-muted">{v}</dd></div>)}

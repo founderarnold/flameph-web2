@@ -7,6 +7,7 @@ import { adminContext } from "@/lib/admin/guard";
 import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
 import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
 import { autoReviewWaiting } from "@/lib/listing-auto-review";
+import { APPROVALS } from "@/lib/role-signups";
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").slice(0, 60);
 
@@ -108,8 +109,15 @@ export async function setSubmissionStatus(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
   const id = String(fd.get("id")); const status = String(fd.get("status"));
   if (!["new", "contacted", "done"].includes(status)) return;
-  await ctx.db.from("submissions").update({ status, notes: String(fd.get("notes") ?? "") || null }).eq("id", id);
-  await ctx.audit("submission_status", "submissions", id, { status });
+  const patch: Record<string, unknown> = { status, notes: String(fd.get("notes") ?? "") || null };
+  // Approved / Not approved (role sign-ups only, migration 0044). Stamped with who and when only when it changes.
+  const approval = fd.get("approval");
+  if (typeof approval === "string" && (APPROVALS as string[]).includes(approval) && approval !== String(fd.get("approval_was") ?? "")) {
+    Object.assign(patch, { approval, approval_at: approval === "pending" ? null : new Date().toISOString(), approval_by: approval === "pending" ? null : ctx.user.id });
+  }
+  const { error } = await ctx.db.from("submissions").update(patch).eq("id", id);
+  if (error) return;
+  await ctx.audit("submission_status", "submissions", id, { status, ...("approval" in patch ? { approval: patch.approval } : {}) });
   revalidatePath("/admin/submissions");
 }
 

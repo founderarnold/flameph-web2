@@ -49,9 +49,10 @@ export const PERSONAS = {
  */
 export const SIGNUP_PERSONAS = {
   hub: { signups: [{ type: "fulfillment-waitlist", status: "new", data: { role: "Fulfillment hub operator (I have space, staff or riders)", business: "Sample Bodega", space_type: "Bodega or stock room", city: "Pasig" } }] },
-  volunteer: { signups: [{ type: "professional-services", status: "contacted", data: { service: "Bookkeeping", work_setup: "Remote / online", city: "Quezon City" } }] },
-  speaker: { signups: [{ type: "resource-speaker", status: "done", data: { topics: "Food costing and pricing for carinderias", format: "Either", city: "Makati" } },
-    { type: "speaker-mentor-waitlist", status: "new", data: { role: "Both", topics: "Online selling" } }] },
+  volunteer: { signups: [{ type: "professional-services", status: "contacted", approval: "approved", data: { service: "Bookkeeping", work_setup: "Remote / online", city: "Quezon City" } }] },
+  // Approved / Not approved (0044): one approved and one not approved sign-up, so both wordings show.
+  speaker: { signups: [{ type: "resource-speaker", status: "done", approval: "approved", approval_at: "2026-11-30T03:00:00Z", data: { topics: "Food costing and pricing for carinderias", format: "Either", city: "Makati" } },
+    { type: "speaker-mentor-waitlist", status: "done", approval: "not_approved", approval_at: "2026-11-30T03:05:00Z", data: { role: "Both", topics: "Online selling" } }] },
   affiliate: { signups: [{ type: "affiliate", status: "new", data: { channels: "Facebook and TikTok", city: "Cebu City" } }] },
   brand_hub: { businesses: 1, signups: [{ type: "fulfillment", status: "new", data: { business: "Sample Foods", capability: "Pack and deliver in Pampanga" } }] },
 };
@@ -108,7 +109,12 @@ export function startMock(port) {
           : table === "partner_profiles" && about?.partner && u.searchParams.get("user_id") ? [{ ...about.partner, user_id: personaId(about.key), legal_name: "Sample Partner Inc." }]
           : table === "businesses" && about?.businesses && u.searchParams.get("owner_id") ? Array.from({ length: about.businesses }, (_, i) => ({ id: `b${i}` }))
           : table === "submissions" && about?.signups && /^eq\./.test(u.searchParams.get("user_id") || "")
-            ? about.signups.map((x, i) => ({ id: `s-${about.key}-${i}`, created_at: `2026-11-2${i}T02:00:00Z`, ...x }))
+            ? about.signups.map((x, i) => ({ id: `s-${about.key}-${i}`, created_at: `2026-11-2${i}T02:00:00Z`, approval: "pending", ...x }))
+          // Admin > Form inbox (no user filter): every sample sign-up, plus one ordinary contact message (gets no decision).
+          : table === "submissions" && !u.searchParams.has("user_id") && req.method === "GET"
+            ? [...Object.entries(SIGNUP_PERSONAS).flatMap(([k, v]) => v.signups.map((x, i) => ({ id: `s-${k}-${i}`, name: `Sample ${k}`, email: `${k}@example.test`, notes: null, created_at: `2026-11-2${i}T02:00:00Z`, approval: "pending", approval_at: null, ...x }))),
+              { id: "s-contact-0", type: "contact", name: "Sample visitor", email: "visitor@example.test", status: "new", approval: "pending", approval_at: null, notes: null, data: { message: "Hello" }, created_at: "2026-11-29T02:00:00Z" }]
+              .filter((r) => !u.searchParams.get("approval") || u.searchParams.get("approval") === `eq.${r.approval}`)
           : [];
         const range = { "content-range": rows.length ? `0-${rows.length - 1}/${rows.length}` : "*/0" };
         if (req.method === "HEAD") return send(200, undefined, range);
