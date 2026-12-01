@@ -4,6 +4,7 @@ import { Logo } from "./Logo";
 import { DesktopNav } from "./DesktopNav";
 import { SiteSearch } from "./SiteSearch";
 import { AccountMenu } from "./AccountMenu";
+import { EcosystemSwitcher } from "./EcosystemSwitcher";
 import { CountBadge } from "./ui";
 import { HomeButton } from "./shell/HomeButton";
 import { NAV } from "@/lib/nav";
@@ -42,6 +43,8 @@ export async function Header({ member }: { member?: HeaderMember }) {
         <DesktopNav groups={NAV} lang={lang} />
         <div className="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
           <SiteSearch audience={{ signedIn: !!member, staff: !!member?.staff }} />
+          {/* Platform switcher (Phase 7): tablets and computers; phones have it in the menu. */}
+          <EcosystemSwitcher signedIn={!!member} />
           {member ? (
             <>
               <Link href="/messages" data-shell="messages" aria-label={member.unread ? `Messages, ${member.unread} unread` : "Messages"}

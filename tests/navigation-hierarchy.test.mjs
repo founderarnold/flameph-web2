@@ -94,7 +94,7 @@ test("Home is the first row, one tap from the open menu; members go to their Hom
 test("the phone menu draws the sections from the shared list, in the shared order; Ecosystem Platforms keeps its logos", () => {
   assert.match(body, /SECTIONS\.map\(\(s\) => \(\s*group\(s\.key/);
   assert.match(body, /s\.key === "ecosystem" \? platforms/);
-  assert.match(body, /PLATFORMS\.map/);
+  assert.match(body, /<PlatformList signedIn=\{signedIn\}/); // the shared switcher list (Phase 7) draws the logos
   // The old separate ecosystem block and the lone Help & Support row are gone (they are sections now).
   assert.doesNotMatch(body, /menu-eco-h/);
   assert.doesNotMatch(body, /label: "Help & Support", href: "\/contact"/);

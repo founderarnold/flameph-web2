@@ -167,8 +167,8 @@ test("platform switcher: four platforms with logos; one-account wording only whe
   assert.deepEqual(M.PLATFORMS.map((p) => p.name), ["FLAMEPH.org", "MarketplacePH.com", "NegosyoDepot.com", "ManagersPizza.com"]);
   for (const p of M.PLATFORMS) await access(new URL(`../public${p.logo}`, import.meta.url));
   assert.equal(M.PLATFORMS.find((p) => p.key === "managerspizza").sharedSignIn, undefined);
-  assert.match(menuFile, /signs you in on MarketplacePH and NegosyoDepot\./);
-  assert.doesNotMatch(menuFile, /signs you in on[^"]*Manager/);
+  // Phase 7: the wording lives in mobile-menu.ts (PLATFORMS_INTRO) and names the sites that really share the sign-in.
+  assert.match(M.PLATFORMS_INTRO, /works on FLAMEPH\.org, MarketplacePH and NegosyoDepot\. ManagersPizza\.com has its own sign-up\./);
   assert.doesNotMatch(menuFile, /token=|\?code=/, "no sign-in pass is put in a link");
 });
 
