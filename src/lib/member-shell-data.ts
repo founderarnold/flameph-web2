@@ -4,6 +4,8 @@ import { getSession, isStaffRole } from "@/lib/auth";
 import { list, mediaUrl } from "@/lib/content";
 import { roleLinks, type MenuMember } from "@/lib/mobile-menu";
 import { recordsWaiting } from "@/lib/records-server";
+import { mySignups } from "@/lib/role-signups-server";
+import { signupKeys } from "@/lib/role-signups";
 
 /** The signed-in member for the shell, once per request (the layout and the page share it). */
 export const shellSession = cache(getSession);
@@ -55,19 +57,22 @@ export async function latestFeedAt(): Promise<string | null> {
 
 /**
  * What the phone menu shows about the member: name, photo, tier, what is verified, and the dashboards their roles open
- * (My Workspaces). Four small reads, made with the page (in parallel with the counts above), so opening the menu needs no database call.
+ * (My Workspaces). Five small reads, made with the page (in parallel with the counts above), so opening the menu needs no database call.
  * Missing profile details never break the menu (mobile menu Phase 4, 1 Dec 2026): the name falls back to the email,
  * the photo to initials, the tier to Free, and the menu offers "Finish your profile". Nothing here writes anything.
  */
 export async function menuMember(): Promise<MenuMember | null> {
   const { supabase, user, roles } = await shellSession();
   if (!supabase || !user) return null;
-  const [profile, partner, vetted, owned] = await Promise.all([
+  const [profile, partner, vetted, owned, signups] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_path, tier, email_verified_at").eq("id", user.id).maybeSingle(),
     supabase.from("partner_profiles").select("status, categories").eq("user_id", user.id).maybeSingle(),
     supabase.rpc("is_vetted", { uid: user.id }),
     // My Workspaces (Phase 5): MSME brand owners own at least one business. RLS lets a member count only their own rows.
     supabase.from("businesses").select("id", { count: "exact", head: true }).eq("owner_id", user.id),
+    // Role dashboards (1 Dec 2026): the member's own sign-ups as fulfillment hub operator, volunteer professional,
+    // resource speaker or affiliate (existing Get Involved forms). Never fails the menu.
+    mySignups(user.id, user.email ?? null, !!user.email_confirmed_at).catch(() => []),
   ]);
   const p = (profile.data ?? {}) as { full_name?: string | null; avatar_path?: string | null; tier?: string | null; email_verified_at?: string | null };
   const tier = (p.tier || "free").replace(/^\w/, (c) => c.toUpperCase());
@@ -81,7 +86,7 @@ export async function menuMember(): Promise<MenuMember | null> {
     avatar: p.avatar_path ? mediaUrl(p.avatar_path) ?? null : null,
     tier,
     staff: isStaffRole(roles),
-    roleLinks: roleLinks({ roles, accredited, categories, ownsBusiness }),
+    roleLinks: roleLinks({ roles, accredited, categories, ownsBusiness, signups: signupKeys(signups) }),
     verified: !vetted.error && vetted.data === true ? "business" : p.email_verified_at ? "email" : null,
     profileIncomplete: !profile.data || !name || !p.avatar_path,
   };
