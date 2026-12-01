@@ -433,14 +433,14 @@ export const workspaceLinksFor = (workspaces: { href: string }[] = []): MenuLink
 export const SYNONYMS: Record<string, string[]> = {
   puhunan: ["financing", "grants", "capital", "package", "franchise", "loans"],
   pautang: ["financing", "loans"],
-  trabaho: ["jobs", "hiring", "work"],
-  hanapbuhay: ["jobs", "income", "work"],
+  trabaho: ["jobs", "job", "hiring", "employment"],
+  hanapbuhay: ["jobs", "job", "income", "livelihood"],
   negosyo: ["business", "opportunities", "start"],
   libre: ["free", "benefits"],
-  supplier: ["suppliers", "service providers", "accredited"],
+  supplier: ["suppliers", "service providers", "accredited", "distributor"],
   benta: ["sell", "sales", "customers", "products", "pos"],
   magbenta: ["sell", "sales", "products"],
-  tipid: ["group order", "shared", "save", "deals", "buy together"],
+  tipid: ["group order", "shared", "save", "deals", "buy together", "free", "calculators"],
   kita: ["income", "affiliate", "referral", "earn", "jobs"],
   aral: ["academy", "training", "workshops", "courses"],
   pagsasanay: ["training", "academy", "workshops"],
@@ -452,6 +452,15 @@ export const SYNONYMS: Record<string, string[]> = {
   sahod: ["payroll", "employee"],
   balita: ["news"],
   kasosyo: ["partner", "joint venture"],
+  // English words people type, and the menu words that answer them (menu search, Phase 6, 1 Dec 2026).
+  delivery: ["fulfillment", "padala", "cargo", "courier", "logistics", "distribution"],
+  pos: ["point of sale", "cashier", "inventory"],
+  training: ["academy", "workshops", "webinars", "courses", "seminars", "trainee", "mentor"],
+  referral: ["referrals", "affiliate", "rewards", "invite", "nominate"],
+  income: ["kita", "jobs", "affiliate", "referral", "earn"],
+  free: ["libre", "benefits"],
+  jobs: ["trabaho", "hiring", "job"],
+  sales: ["benta", "sell", "customers", "pos"],
 };
 
 /** All menu links in one flat list, with the section they belong to (for search and tests). */

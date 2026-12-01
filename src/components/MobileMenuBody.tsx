@@ -2,13 +2,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Avatar } from "./ui";
 import * as I from "./icons";
 import { ACTIONS } from "./EcosystemFrontDoor";
 import { goHref, viaGo } from "@/lib/ecosystem";
 import { isActive } from "@/lib/member-nav";
-import { searchSite } from "@/lib/site-search";
+import { SEARCH_EXAMPLES, buildMenuIndex, searchMenu } from "@/lib/menu-search";
 import type { Lang } from "@/lib/i18n";
 import {
   GOAL_EXTRAS, GOAL_GROUPS, HOME_LINK, MEMBER_SHORTCUTS, MENU_TITLE, PLATFORMS, QUICK_SHORTCUTS, SECTIONS, workspaceLinksFor,
@@ -100,12 +100,20 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
   }, [pathname, signedIn, member]);
   const [openKey, setOpenKey] = useState<string | null>(currentKey);
   const [query, setQuery] = useState("");
-  const staff = !!member?.staff;
-  const results = useMemo(() => searchSite(query, 12, { signedIn, staff }), [query, signedIn, staff]);
+  const searchBox = useRef<HTMLInputElement>(null);
+  // Menu search (Phase 6, owner 1 Dec 2026): the list is built once from the menu itself, for this person only (visitor,
+  // member, and the dashboards their approved roles open). Typing only reads that list on the phone: no database call.
+  const index = useMemo(() => buildMenuIndex({ signedIn, tier: member?.tier, roleLinks: member?.roleLinks }, ACTIONS),
+    [signedIn, member?.tier, member?.roleLinks]);
+  // Fast typing stays smooth: the results catch up a moment later if the phone is busy.
+  const typed = useDeferredValue(query);
+  const results = useMemo(() => searchMenu(index, typed), [index, typed]);
+  const searching = query.trim().length > 0;
+  const clearSearch = () => { setQuery(""); searchBox.current?.focus(); };
   const toggle = (k: string) => setOpenKey((cur) => (cur === k ? null : k));
 
   /** One menu row. Internal pages (and /go/ links to MarketplacePH and NegosyoDepot) close the menu first. */
-  const row = (link: MenuLink, sub?: string) => {
+  const row = (link: MenuLink, sub?: string, prefetch?: false) => {
     const target = hrefFor(link, signedIn);
     const href = link.external ? viaGo(target, link.label) : target;
     const newTab = link.newTab || /^https?:/.test(href);
@@ -115,7 +123,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
       <>
         <span className="min-w-0">
           <span className="block">{link.label}</span>
-          {sub && <span className="block text-xs text-muted">{sub}</span>}
+          {sub && <span data-row-sub className="block text-xs text-muted">{sub}</span>}
           {on && <span className="sr-only"> (you are here)</span>}
         </span>
         <span className="flex shrink-0 items-center gap-2">
@@ -127,7 +135,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
     );
     return newTab
       ? <a href={href} target="_blank" rel="noopener" className={cls}>{body}</a>
-      : <Link href={href} onClick={linkClick(href)} aria-current={on ? "page" : undefined} className={cls}>{body}</Link>;
+      : <Link href={href} onClick={linkClick(href)} prefetch={prefetch} aria-current={on ? "page" : undefined} className={cls}>{body}</Link>;
   };
 
   /** A level-1 row that opens its level-2 links. */
@@ -252,21 +260,51 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
         </section>
       )}
 
-      <form role="search" className="mt-3" onSubmit={(e) => { e.preventDefault(); if (query.trim()) go(`/search?q=${encodeURIComponent(query.trim())}`); }}>
+      {/* Menu search (Phase 6): matches menu names, what each page is for, its category, and English or Filipino words
+          (puhunan, trabaho, tipid…). Results show where each page sits in the menu. Enter opens the full site search. */}
+      <form role="search" aria-label="Search the menu" className="mt-3" data-menu-search
+        onSubmit={(e) => { e.preventDefault(); if (query.trim()) go(`/search?q=${encodeURIComponent(query.trim())}`); }}>
         <label htmlFor="menu-search" className="sr-only">Search the menu</label>
-        <input id="menu-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} enterKeyHint="search" autoComplete="off"
-          placeholder="Search tools, programs, services..." className="input min-h-12 w-full text-base" aria-describedby="menu-search-hint" />
-        <p id="menu-search-hint" className="sr-only">Type in English or Filipino, for example puhunan, trabaho or tipid.</p>
+        <div className="relative">
+          <input id="menu-search" ref={searchBox} type="search" value={query} onChange={(e) => setQuery(e.target.value)} enterKeyHint="search" autoComplete="off"
+            autoCapitalize="none" spellCheck={false} maxLength={80}
+            // Escape clears the words first; a second Escape (empty box) closes the menu as before.
+            onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); setQuery(""); } }}
+            placeholder="Search tools, programs, services..." aria-describedby="menu-search-hint"
+            className="input min-h-12 w-full pr-12 text-base [&::-webkit-search-cancel-button]:appearance-none" />
+          {searching && (
+            <button type="button" onClick={clearSearch} data-clear-search aria-label="Clear search"
+              className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center rounded-lg text-muted hover:text-fg focus-visible:outline-2">
+              <svg aria-hidden width="20" height="20" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+            </button>
+          )}
+        </div>
+        <p id="menu-search-hint" className="sr-only">Type in English or Filipino, for example {SEARCH_EXAMPLES.slice(0, 3).join(", ")}. Results appear below as you type.</p>
       </form>
 
-      {query.trim() ? (
-        <section aria-label="Search results" className="mt-2" aria-live="polite">
+      {/* Results do not prefetch their pages, so typing sends nothing over the network. */}
+      {searching ? (
+        <section aria-label="Search results" className="mt-2" data-menu-results>
+          <p role="status" className="px-3 pb-1 text-xs font-semibold text-muted" data-result-count data-query={typed.trim().toLowerCase().replace(/\s+/g, " ")}>
+            {results.length ? `${results.length === 20 ? "Top 20" : results.length} ${results.length === 1 ? "match" : "matches"} in the menu` : "No matches in the menu"}
+          </p>
           {results.length ? (
             <ul role="list">
-              {results.map((r) => <li key={r.href}>{row({ label: r.title, href: r.href, external: r.external }, r.section)}</li>)}
+              {results.map((r) => (
+                <li key={`${r.href}|${r.label}`} data-result={r.href}>
+                  {row({ label: r.label, href: r.href, external: r.external, newTab: r.newTab, status: r.status },
+                    `${r.parent}${r.alsoIn.length ? ` · also in ${r.alsoIn[0]}` : ""}`, false)}
+                </li>
+              ))}
             </ul>
-          ) : <p className="px-3 py-4 text-sm text-muted">No matching page yet. Try another word, like benta, puhunan or training.</p>}
-          <Link href={`/search?q=${encodeURIComponent(query.trim())}`} onClick={linkClick(`/search?q=${encodeURIComponent(query.trim())}`)} className="mt-1 flex min-h-12 items-center rounded-lg px-3 text-sm font-bold text-primary hover:bg-primary-soft">See all search results →</Link>
+          ) : (
+            <div data-no-results className="rounded-xl border border-line bg-bg-soft px-3 py-4 text-sm">
+              <p className="font-bold">Walang nahanap. Nothing in the menu matches &ldquo;{query.trim()}&rdquo;.</p>
+              <p className="mt-1 text-muted">Check the spelling, use a shorter word, or try a Filipino or English word like {SEARCH_EXAMPLES.join(", ")}.</p>
+              <button type="button" onClick={clearSearch} className="mt-2 font-semibold text-primary underline">Clear search and show the full menu</button>
+            </div>
+          )}
+          <Link prefetch={false} href={`/search?q=${encodeURIComponent(query.trim())}`} onClick={linkClick(`/search?q=${encodeURIComponent(query.trim())}`)} className="mt-1 flex min-h-12 items-center rounded-lg px-3 text-sm font-bold text-primary hover:bg-primary-soft">Search all of FLAME PH for &ldquo;{query.trim()}&rdquo; →</Link>
         </section>
       ) : (
         <>
