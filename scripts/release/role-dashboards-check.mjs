@@ -106,6 +106,11 @@ for (const [key, href] of Object.entries(DASH)) {
       const n = Number(await page.locator("[data-signups]").getAttribute("data-signups"));
       record("dashboard", who, `${tag} shows ${who === "member" ? "no sign-up and where to sign up" : "their own sign-ups"}`, who === "member" ? n === 0 && (await page.getByText("We have no sign-up from this account yet").count()) === 1 : n > 0);
       if (who !== "member") record("dashboard", who, `${tag} status in plain words`, (await page.locator("[data-signup-status]").count()) === n);
+      if (key === "speaker" && who === "speaker") {
+        record("dashboard", who, `${tag} shows Approved`, (await page.locator('[data-signup-status="approved"]').count()) === 1);
+        record("dashboard", who, `${tag} shows Not approved`, (await page.locator('[data-signup-status="not_approved"]').count()) === 1);
+        record("dashboard", who, `${tag} no "Reviewed by our team"`, (await page.getByText("Reviewed by our team").count()) === 0);
+      }
       record("dashboard", who, `${tag} one page title`, (await page.locator("main h1, h1").count()) === 1);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       record("dashboard", who, `${tag} no sideways scrolling`, overflow <= 0, `overflow ${overflow}px`);
@@ -117,6 +122,23 @@ for (const [key, href] of Object.entries(DASH)) {
       await ctx.close();
     }
   }
+}
+
+// 3. Admin > Form inbox (0044): role sign-ups show their decision and a Decision choice; other forms do not.
+for (const [size, w, h, mobile] of SIZES) {
+  const ctx = await context("admin", { width: w, height: h }, mobile);
+  const page = await ctx.newPage();
+  const res = await page.goto(`${BASE}/admin/submissions`, { waitUntil: "networkidle" });
+  const tag = `/admin/submissions @${w}px`;
+  record("inbox", "admin", `${tag} opens`, res.status() === 200);
+  record("inbox", "admin", `${tag} role sign-ups carry a decision`, (await page.locator("details[data-approval]").count()) === 6);
+  record("inbox", "admin", `${tag} other forms carry none`, (await page.locator("details[data-submission]:not([data-approval])").count()) === 1);
+  await page.locator('details[data-approval="not_approved"]').first().evaluate((d) => (d.open = true));
+  record("inbox", "admin", `${tag} Decision choice inside`, (await page.locator('details[open] select[name="approval"]').count()) === 1);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  record("inbox", "admin", `${tag} no sideways scrolling`, overflow <= 0, `overflow ${overflow}px`);
+  await page.screenshot({ path: path.join(OUT, `${size}-${w}-admin-form-inbox.png`), fullPage: true });
+  await ctx.close();
 }
 
 await browser.close();

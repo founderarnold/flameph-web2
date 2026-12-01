@@ -94,7 +94,8 @@ test("every form and 'joining as' answer used exists in the real forms", () => {
 test("the server reads only the member's own sign-ups, never internal notes or the IP fingerprint", async () => {
   const src = await read("src/lib/role-signups-server.ts");
   assert.match(src, /^import "server-only";/);
-  assert.match(src, /const cols = "id, type, status, created_at, data";/);
+  assert.match(src, /const cols = "id, type, status, approval, created_at, data";/);
+  assert.match(src, /e\?\.code === "42703"\)\) \[own, byEmail\] = await read\("id, type, status, created_at, data"\)/, "works before 0044 is applied");
   const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   assert.doesNotMatch(code, /notes|ip_hash|select\("\*"\)/);
   assert.match(src, /\.eq\("user_id", userId\)/);
@@ -102,9 +103,47 @@ test("the server reads only the member's own sign-ups, never internal notes or t
   assert.match(src, /email && emailConfirmed\s*\?\s*admin\.from\("submissions"\)\.select\(cols\)\.is\("user_id", null\)\.ilike\("email", exactLike\(email\)\)/);
   assert.doesNotMatch(src, /\.(insert|update|upsert|delete)\(/, "reads only");
   assert.equal(S.exactLike("a_b%c@x.test"), "a\\_b\\%c@x.test");
-  // No new table, no new role, no migration for this work.
-  const mig = (await import("node:fs")).readdirSync(new URL("../supabase/migrations", import.meta.url)).sort().at(-1);
-  assert.equal(mig, "0043_member_type_tags.sql");
+});
+
+test("Approved / Not approved: 0044 only adds three columns to the form inbox, keeps admin-only RLS, makes no role", async () => {
+  const sql = await read("supabase/migrations/0044_signup_approval.sql");
+  const code = sql.replace(/--.*$/gm, "");
+  assert.match(code, /add column if not exists approval text not null default 'pending'/);
+  assert.match(code, /check \(approval in \('pending', 'approved', 'not_approved'\)\)/);
+  assert.match(code, /enable row level security/);
+  assert.doesNotMatch(code, /create (table|policy|role|function)|drop (table|policy|function)|\broles\b|grant |insert into|update public|delete from/i);
+  const undo = await read("supabase/rollback/0044_signup_approval_undo.sql");
+  assert.match(undo, /drop column if exists approval;/);
+});
+
+test("the dashboard shows the decision once there is one, else the work status in plain words", () => {
+  const t = (status, approval) => S.signupStatusOf({ status, approval }).text;
+  assert.equal(t("done", "approved"), "Approved");
+  assert.equal(t("new", "approved"), "Approved", "the decision wins over the work status");
+  assert.equal(t("contacted", "not_approved"), "Not approved");
+  assert.equal(t("done", "pending"), "Reviewed. Waiting for the final decision.");
+  assert.equal(t("new", undefined), "Received. Waiting for our team to review it.");
+  assert.equal(t("weird", "weird"), "Received. Waiting for our team to review it.");
+  assert.equal(S.asApproval("approved"), "approved");
+  assert.equal(S.asApproval("yes"), "pending");
+  assert.ok(!Object.values(S.SIGNUP_STATUS).some((s) => /Reviewed by our team\.$/.test(s.text)));
+  // Only the four role sign-ups get a decision in the inbox.
+  assert.ok(S.isRoleSignup("affiliate", {}));
+  assert.ok(S.isRoleSignup("fulfillment-waitlist", { role: "Both" }));
+  assert.ok(!S.isRoleSignup("fulfillment-waitlist", { role: "Business owner" }));
+  assert.ok(!S.isRoleSignup("contact", {}));
+});
+
+test("Form inbox: admins set the decision; it is stamped with who and when, and only admins can do it", async () => {
+  const act = await read("src/app/admin/actions.ts");
+  const fn = act.slice(act.indexOf("export async function setSubmissionStatus"), act.indexOf("export async function setRealEstateStatus"));
+  assert.match(fn, /adminContext\(\["super_admin", "admin"\]\)/);
+  assert.match(fn, /APPROVALS as string\[\]\)\.includes\(approval\)/);
+  assert.match(fn, /approval_by: approval === "pending" \? null : ctx\.user\.id/);
+  const page = await read("src/app/admin/submissions/page.tsx");
+  assert.match(page, /name="approval"/);
+  assert.match(page, /isRoleSignup\(r\.type, r\.data\)/);
+  assert.doesNotMatch(page, /<button[^>]*name=/, "no named submit buttons next to the id field");
 });
 
 test("details shown back are only the member's own answers, cut to a safe length", () => {
