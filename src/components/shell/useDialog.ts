@@ -56,7 +56,7 @@ export function useDialog({ open, setOpen, panel, key }: { open: boolean; setOpe
       if (to) setTimeout(() => router.push(to), 0);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key === "Escape") { if (e.defaultPrevented) return; e.preventDefault(); close(); return; } // e.g. the menu search box cleared its words first
       if (e.key !== "Tab" || !panel.current) return;
       const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
       if (!items.length) return;
