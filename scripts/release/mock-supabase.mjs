@@ -42,8 +42,22 @@ export const PERSONAS = {
   brand: { businesses: 1 },
   multi: { roles: ["chapter_leader", "finance", "chapter_tester"], partner: { status: "accredited", categories: ["supplier", "toll_manufacturer"] }, businesses: 2 },
 };
+/**
+ * Role dashboards (1 Dec 2026): sample members who SIGNED UP through a Get Involved form (no role). signups = their own
+ * rows in the form inbox (submissions), as the service-role read returns them. Kept apart from PERSONAS so the Phase 5
+ * check keeps its exact list. "brand_hub": a business owner who also signed up as a hub operator.
+ */
+export const SIGNUP_PERSONAS = {
+  hub: { signups: [{ type: "fulfillment-waitlist", status: "new", data: { role: "Fulfillment hub operator (I have space, staff or riders)", business: "Sample Bodega", space_type: "Bodega or stock room", city: "Pasig" } }] },
+  volunteer: { signups: [{ type: "professional-services", status: "contacted", data: { service: "Bookkeeping", work_setup: "Remote / online", city: "Quezon City" } }] },
+  speaker: { signups: [{ type: "resource-speaker", status: "done", data: { topics: "Food costing and pricing for carinderias", format: "Either", city: "Makati" } },
+    { type: "speaker-mentor-waitlist", status: "new", data: { role: "Both", topics: "Online selling" } }] },
+  affiliate: { signups: [{ type: "affiliate", status: "new", data: { channels: "Facebook and TikTok", city: "Cebu City" } }] },
+  brand_hub: { businesses: 1, signups: [{ type: "fulfillment", status: "new", data: { business: "Sample Foods", capability: "Pack and deliver in Pampanga" } }] },
+};
 const personaId = (k) => `00000000-0000-4000-8000-${Buffer.from(k).toString("hex").padStart(12, "0").slice(-12)}`;
-const PERSONA_BY_ID = Object.fromEntries(Object.entries(PERSONAS).map(([k, v]) => [personaId(k), { key: k, ...v }]));
+const EVERYONE = { ...PERSONAS, ...SIGNUP_PERSONAS };
+const PERSONA_BY_ID = Object.fromEntries(Object.entries(EVERYONE).map(([k, v]) => [personaId(k), { key: k, ...v }]));
 const personaUser = (k) => ({ ...SAMPLE_USER, id: personaId(k), email: `${k}@example.test`, user_metadata: { full_name: `Sample ${k}` } });
 const MOD_LEVEL = (roles) => (roles.includes("super_admin") ? 3 : roles.includes("admin") ? 2 : roles.includes("chapter_leader") ? 1 : 0);
 
@@ -56,7 +70,7 @@ const jwt = (payload) => `${b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }))
  */
 export function sessionCookie(port, kind = "sample") {
   const ended = kind === "ended";
-  const user = kind === "bare" ? BARE_USER : ended ? { ...SAMPLE_USER, id: ENDED_SUB } : PERSONAS[kind] ? personaUser(kind) : SAMPLE_USER;
+  const user = kind === "bare" ? BARE_USER : ended ? { ...SAMPLE_USER, id: ENDED_SUB } : EVERYONE[kind] ? personaUser(kind) : SAMPLE_USER;
   const exp = Math.floor(Date.now() / 1000) + (ended ? -3600 : 24 * 3600);
   const session = { access_token: jwt({ sub: user.id, role: "authenticated", aud: "authenticated", exp, email: user.email }), refresh_token: ended ? "ended-refresh" : "sample-refresh", token_type: "bearer", expires_in: 86400, expires_at: exp, user };
   return { name: "sb-127-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: `http://127.0.0.1:${port}` };
@@ -93,6 +107,8 @@ export function startMock(port) {
           : table === "roles" && about ? (about.roles ?? []).filter((r) => !u.searchParams.get("role") || u.searchParams.get("role") === `eq.${r}`).map((role) => ({ role, user_id: personaId(about.key), chapter_id: null }))
           : table === "partner_profiles" && about?.partner && u.searchParams.get("user_id") ? [{ ...about.partner, user_id: personaId(about.key), legal_name: "Sample Partner Inc." }]
           : table === "businesses" && about?.businesses && u.searchParams.get("owner_id") ? Array.from({ length: about.businesses }, (_, i) => ({ id: `b${i}` }))
+          : table === "submissions" && about?.signups && /^eq\./.test(u.searchParams.get("user_id") || "")
+            ? about.signups.map((x, i) => ({ id: `s-${about.key}-${i}`, created_at: `2026-11-2${i}T02:00:00Z`, ...x }))
           : [];
         const range = { "content-range": rows.length ? `0-${rows.length - 1}/${rows.length}` : "*/0" };
         if (req.method === "HEAD") return send(200, undefined, range);
