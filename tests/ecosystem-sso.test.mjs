@@ -67,9 +67,10 @@ test("per-site keys: each site's own key, and the old shared key only until it i
   assert.ok(hub.isV2("marketplaceph") && hub.isV2("negosyodepot") && !hub.isV2("flamepos"));
 });
 
-test("Manager's Pizza moves to one-time tickets (v2) without breaking today's sign-in", async () => {
-  assert.ok(hub.isV2("managerspizza"), "Manager's Pizza can use tickets");
-  assert.ok(hub.acceptsV1("managerspizza"), "its old token sign-in keeps working until the new one is live");
+test("Manager's Pizza uses one-time tickets (v2) only; the old token sign-in is off", async () => {
+  assert.ok(hub.isV2("managerspizza"), "Manager's Pizza uses tickets");
+  assert.ok(!hub.acceptsV1("managerspizza"), "old token-in-the-address sign-in refused (owner GO 6 Dec 2026)");
+  assert.equal(hub.CLIENTS.managerspizza.v1Changeover, undefined);
   assert.equal(hub.CLIENTS.managerspizza.badges, false, "no badge notices to a site without badges");
   const authorize = await route("sso/authorize/route.ts");
   // Old-style request (no state, no nonce) from a changeover site: old path. Any state or nonce: full v2 rules.

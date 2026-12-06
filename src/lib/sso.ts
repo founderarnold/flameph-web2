@@ -17,7 +17,7 @@ export const HUB = "flameph";
  * `v2`: the site uses one-time tickets bound to the visitor's browser (Phase 10A) instead of tokens in the address.
  * `v1Changeover`: while a site moves to v2, its old token-in-the-address sign-in still works for requests that don't
  *   carry the v2 check (state + nonce), so nothing breaks whichever side goes live first. Remove once the site's v2
- *   sign-in is live (Manager's Pizza, Dec 2026).
+ *   sign-in is live. (Used for Manager's Pizza 6 Dec 2026; removed the same day on the owner's GO.)
  * `badges: false`: the site shows no cross-site badges, so it gets no badge notices.
  */
 type Client = { callback: string; origins: string[]; secretEnv?: string; legacySecret?: boolean; v2?: boolean; v1Changeover?: boolean; badges?: false };
@@ -40,7 +40,7 @@ export const CLIENTS: Record<string, Client> = {
   managerspizza: {
     callback: "https://www.managerspizza.com/auth/flame",
     origins: ["https://www.managerspizza.com", "https://managerspizza.com"],
-    secretEnv: "SSO_SECRET_MANAGERSPIZZA", v2: true, v1Changeover: true, badges: false,
+    secretEnv: "SSO_SECRET_MANAGERSPIZZA", v2: true, badges: false,
   },
   flamephpages: {
     callback: "https://pages.flameph.org/auth/flame",
