@@ -127,7 +127,7 @@ export async function sessionActive(admin: SupabaseClient, userId: string, since
  * If a notice is lost, the sites' own 10-minute re-check still removes the badge.
  */
 export async function notifySites(admin: SupabaseClient, userId: string | null, purpose: "consent_off_notice" | "switch_change") {
-  await Promise.all(V2_CLIENTS.map(async (client) => {
+  await Promise.all(V2_CLIENTS.filter((c) => CLIENTS[c].badges !== false).map(async (client) => {
     let sub = "*";
     if (userId) {
       const { data } = await admin.from("ecosystem_links").select("sub").eq("client", client).eq("user_id", userId).maybeSingle();

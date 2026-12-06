@@ -38,18 +38,36 @@ export const TOP_LEVEL = ["/workspace", "/workspace/inbox", "/group-order", "/fu
 /** For signed-in members these public addresses show the member version (same URL; visitors keep the public page). */
 export const MEMBER_REWRITES: Record<string, string> = { "/fulfillment": "/m/fulfillment", "/pos": "/m/pos", "/bizconsult-ai": "/m/ai", "/academy": "/m/academy", "/volunteering": "/m/volunteering" };
 
-/** The member tab a page belongs to. Inbox is checked before Workspace (its address is inside /workspace). */
+/** Pages that start something from the Create (+) sheet: the Create tab lights up on them. */
+export const CREATE_PAGES = ["/new-post", "/group-order/new", "/requests/new"];
+const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
+
+/**
+ * The member tab a page belongs to (Phase 8: active-tab highlighting covers the pages behind each tab, not only the tab's
+ * own address). Inbox: the inbox and Messages. Create: the pages the Create sheet opens. Workspace: My FLAME Workspace,
+ * Account, Requests & Quotes and Transaction Records. Anything else (the feed's own sub-pages, Group Order, public pages)
+ * lights no tab.
+ */
 export const activeTab = (pathname: string) => {
   if (pathname === FEED) return TABS[0];
-  if (pathname === "/workspace/inbox") return TABS[3];
-  if (pathname === "/new-post") return TABS[2];
-  if (pathname === "/workspace" || pathname.startsWith("/workspace/")) return TABS[1];
+  if (pathname === "/workspace/inbox" || under(pathname, "/messages")) return TABS[3];
+  if (CREATE_PAGES.includes(pathname)) return TABS[2];
+  if (["/workspace", "/account", "/requests", "/records"].some((b) => under(pathname, b))) return TABS[1];
   return null;
 };
 
+/** Visitor tabs and the other pages that belong to each (Phase 8). */
+const VISITOR_PAGES: Partial<Record<TabKey, string[]>> = {
+  explore: ["/explore", "/start", "/search"],
+  join: ["/join", "/login"],
+  tools: ["/benefits", "/business-calculators", "/calculators"],
+};
+
 /** The visitor tab a page belongs to. */
-export const activeVisitorTab = (pathname: string) =>
-  VISITOR_TABS.find((t) => t.href && (t.href === "/" ? pathname === "/" : pathname === t.href || pathname.startsWith(`${t.href}/`))) ?? null;
+export const activeVisitorTab = (pathname: string) => {
+  if (pathname === "/") return VISITOR_TABS[0];
+  return VISITOR_TABS.find((t) => VISITOR_PAGES[t.key]?.some((b) => under(pathname, b))) ?? null;
+};
 
 /** Kinds of finished action the feed can scroll to and confirm. */
 export type FeedDone = "posted" | "post-held" | "post-deleted" | "commented" | "comment-held" | "group-order-started" | "group-order-joined" | "group-order-left" | "deal-confirmed" | "profile" | "consents" | "onboarded";

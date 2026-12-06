@@ -10,10 +10,11 @@ const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const toUrl = (js) => `data:text/javascript;base64,${Buffer.from(js).toString("base64")}`;
 const compile = (src) => toUrl(ts.transpileModule(src.replace(/^import "server-only";$/m, ""), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText);
 
-const MKT_KEY = "m".repeat(40), ND_KEY = "n".repeat(40), OLD_KEY = "o".repeat(40);
+const MKT_KEY = "m".repeat(40), ND_KEY = "n".repeat(40), OLD_KEY = "o".repeat(40), MP_KEY = "p".repeat(40);
 process.env.SSO_SECRET = OLD_KEY;
 process.env.SSO_SECRET_MARKETPLACEPH = MKT_KEY;
 process.env.SSO_SECRET_NEGOSYODEPOT = ND_KEY;
+process.env.SSO_SECRET_MANAGERSPIZZA = MP_KEY;
 
 const hub = await import(compile(await read("src/lib/sso.ts")));
 const sql = await read("supabase/migrations/0025_ecosystem_sso_badges.sql");
@@ -66,6 +67,23 @@ test("per-site keys: each site's own key, and the old shared key only until it i
   assert.ok(hub.isV2("marketplaceph") && hub.isV2("negosyodepot") && !hub.isV2("flamepos"));
 });
 
+test("Manager's Pizza moves to one-time tickets (v2) without breaking today's sign-in", async () => {
+  assert.ok(hub.isV2("managerspizza"), "Manager's Pizza can use tickets");
+  assert.ok(hub.acceptsV1("managerspizza"), "its old token sign-in keeps working until the new one is live");
+  assert.equal(hub.CLIENTS.managerspizza.badges, false, "no badge notices to a site without badges");
+  const authorize = await route("sso/authorize/route.ts");
+  // Old-style request (no state, no nonce) from a changeover site: old path. Any state or nonce: full v2 rules.
+  assert.match(authorize, /const v2 = isV2\(client\) && !\(acceptsV1\(client\) && !state && !nonce\);/);
+  const lib = await read("src/lib/ecosystem-sso.ts");
+  assert.match(lib, /V2_CLIENTS\.filter\(\(c\) => CLIENTS\[c\]\.badges !== false\)/);
+  // A site's tickets and signed calls use its own key: Manager's Pizza's key can't pass as MarketplacePH.
+  const now = Math.floor(Date.now() / 1000);
+  const body = Buffer.from(JSON.stringify({ iss: "managerspizza", aud: "flameph", typ: "sso-token", iat: now, exp: now + 60, jti: "m".repeat(20) })).toString("base64url");
+  const t = `v1.${body}.${require_hmac(MP_KEY, `sso-token.${body}`)}`;
+  assert.ok(hub.verifySiteMessage("managerspizza", "sso-token", t));
+  assert.equal(hub.verifySiteMessage("marketplaceph", "sso-token", t), null);
+});
+
 import { createHmac } from "node:crypto";
 function require_hmac(key, data) { return createHmac("sha256", key).update(data).digest("base64url"); }
 
@@ -91,7 +109,10 @@ test("sign-in to the hub from a site needs the same browser on both sides (no lo
   const step1 = await route("sso/establish/route.ts");
   assert.match(step1, /res\.cookies\.set\(EST_COOKIE, h/);
   assert.match(step1, /\/auth\/flame\/push\/confirm/);
-  assert.match(step1, /!isV2\(c\) && token && verifyToken/); // the old token door is closed for Phase 10A sites
+  assert.match(step1, /acceptsV1\(c\) && token && verifyToken/); // the old token door is closed for Phase 10A sites
+  // acceptsV1: only sites that are not on v2, or are still moving to it (Manager's Pizza), take old tokens.
+  assert.ok(!hub.acceptsV1("marketplaceph") && !hub.acceptsV1("negosyodepot"));
+  assert.ok(hub.acceptsV1("flamepos") && hub.acceptsV1("flamephpages"));
   const finish = await route("sso/establish/finish/route.ts");
   assert.match(finish, /!same\(cookie, h\)/);
   assert.match(finish, /same\(peek\.browser_hash, sha256\(proof\)\)/);
@@ -208,4 +229,45 @@ test("sign-in steps wait long enough for the hub (a 4-second limit wasted ticket
   assert.match(await txt("negosyodepot", "app/api/me/route.ts"), /since: session\.since \}, 4000\)/);
   // The hub answers the swap faster: the independent lookups run together.
   assert.match(await route("api/sso/token/route.ts"), /await Promise\.all\(\[\s*switchOn\(admin, "sso"\),\s*admin\.auth\.admin\.getUserById\(ticket\.user_id\),\s*linkSub\(admin, client, ticket\.user_id\),\s*\]\)/);
+});
+
+const haveMP = existsSync(sibling("managerspizza", "lib/flame-core.ts"));
+test("Manager's Pizza site: one-time tickets with the browser check, its own key, logout everywhere", { skip: !haveMP && "managerspizza repository not next to this one" }, async () => {
+  const mp = await site("managerspizza", "lib/flame-core.ts");
+  // Site -> hub, signed with the site's own key (SSO_SECRET_MANAGERSPIZZA, the same name on both sides).
+  const t = mp.signSiteCall("sso-token", { code: "c".repeat(43) });
+  assert.ok(hub.verifySiteMessage("managerspizza", "sso-token", t));
+  assert.equal(hub.verifySiteMessage("marketplaceph", "sso-token", t), null);
+  assert.equal(hub.verifySiteMessage("managerspizza", "logout", t), null, "a call for one purpose can't be used for another");
+  // Browser binding and the link cookie.
+  assert.deepEqual(mp.checkState("STATE.NONCE", "STATE"), { nonce: "NONCE" });
+  assert.equal(mp.checkState("STATE.NONCE", "ATTACKER"), null);
+  const link = mp.signLink({ sub: "s", uid: "u", since: 1, chk: 1 });
+  assert.equal(mp.readLink(link)?.sub, "s");
+  assert.equal(mp.readLink(link.replace(/^[^.]+/, Buffer.from(JSON.stringify({ sub: "x", uid: "u", since: 1, chk: 1 })).toString("base64url"))), null);
+  // Return addresses stay on Manager's Pizza.
+  assert.equal(mp.safePath("//evil.example/x"), "/");
+  assert.equal(mp.sitePath("https://evil.example/x", "https://www.managerspizza.com"), "/");
+  assert.equal(mp.sitePath("https://managerspizza.com/shop?a=1", "https://www.managerspizza.com"), "/shop?a=1");
+  const txt = (p) => readFile(sibling("managerspizza", p), "utf8");
+  const start = await txt("app/auth/flame/start/route.ts");
+  assert.match(start, /&state=\$\{state\}&nonce=\$\{nonce\}/);
+  assert.match(start, /AUTH_COOKIE, `\$\{state\}\.\$\{nonce\}`/);
+  const cb = await txt("app/auth/flame/route.ts");
+  assert.match(cb, /checkState\(/);
+  assert.match(cb, /nonceMatches\(/);
+  assert.match(cb, /hubCall<Who>\("\/api\/sso\/token", "sso-token", \{ code \}\)/);
+  assert.doesNotMatch(cb, /verifyToken/, "no token in the address any more");
+  assert.match(await txt("app/auth/flame/push/route.ts"), /\/api\/sso\/establish-ticket/);
+  assert.match(await txt("app/auth/flame/push/confirm/route.ts"), /\/sso\/establish\/finish/);
+  // No page links straight to the hub any more: always through /auth/flame/start.
+  for (const f of ["middleware.ts", "app/login/page.tsx", "app/register/page.tsx", "components/auth/FlameButton.tsx"])
+    assert.doesNotMatch(await txt(f), /\/sso\/authorize/, f);
+  const mw = await txt("middleware.ts");
+  assert.match(mw, /\/api\/sso\/status/);
+  assert.match(mw, /since: link\.since \}, 4000\)/);
+  const out = await txt("app/actions/auth.ts");
+  assert.match(out, /hubCall\("\/api\/sso\/logout", "sso-logout"/);
+  assert.match(out, /signSiteCall\("logout", \{\}\)/);
+  assert.equal(typeof mp.signToken, "undefined", "the old token signer is gone");
 });

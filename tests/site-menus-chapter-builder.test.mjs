@@ -21,14 +21,14 @@ test("one header for everyone: site menus from 768px up, for visitors and member
 test("one five-tab phone bar for everyone, hidden from 768px up", async () => {
   const bar = await read("src/components/shell/MemberTabsNav.tsx");
   const shell = await read("src/lib/member-shell.ts");
-  assert.equal((bar.match(/md:hidden/g) ?? []).length, 2);
+  assert.equal((bar.match(/md:hidden/g) ?? []).length, 1); // one shared frame for both bars (Phase 8)
   assert.doesNotMatch(bar, /lg:hidden/);
   // Visitors: Home, Explore, Join Free, Free Tools, and Menu opens the phone menu (owner, 28 Nov 2026).
   assert.match(shell, /key: "explore", href: "\/explore", label: "Explore"/);
   assert.match(shell, /key: "join", href: "\/join", label: "Join Free"/);
   assert.match(shell, /key: "tools", href: "\/benefits", label: "Free Tools"/);
   assert.match(bar, /<MobileMenu lang=\{menu\.lang\} signedIn=\{!!member\}/);
-  assert.match(await read("src/components/Footer.tsx"), /pb-24 md:pb-0/);
+  assert.match(await read("src/components/Footer.tsx"), /pb-\[calc\(var\(--bottom-bar\)\+2\.5rem\)\] md:pb-0/);
 });
 
 test("Chapter Builder form: members only, on the page and in the API", async () => {

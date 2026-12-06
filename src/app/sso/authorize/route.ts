@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { CLIENTS, HUB, allowedReturn, isV2, signToken, ssoEnabled } from "@/lib/sso";
+import { CLIENTS, HUB, acceptsV1, allowedReturn, isV2, signToken, ssoEnabled } from "@/lib/sso";
 import { issueTicket, switchOn, validNonce } from "@/lib/ecosystem-sso";
 
 /**
@@ -30,9 +30,10 @@ export async function GET(req: NextRequest) {
   const back = allowedReturn(client, sp.get("return"));
   if (!ssoEnabled(client) || !back) return new NextResponse("Unknown site", { status: 400 });
 
-  const v2 = isV2(client);
   const state = sp.get("state");
   const nonce = sp.get("nonce");
+  // A site moving to v2 (Manager's Pizza) may still send old-style requests until its new sign-in is live.
+  const v2 = isV2(client) && !(acceptsV1(client) && !state && !nonce);
   if (v2 && (!validNonce(state) || !validNonce(nonce))) return new NextResponse("Missing sign-in check", { status: 400 });
 
   const callback = new URL(CLIENTS[client].callback);

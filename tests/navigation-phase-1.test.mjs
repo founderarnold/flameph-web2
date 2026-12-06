@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 // Navigation Phase 1 (owner GO 28 Nov 2026): the phone menu, the new bottom bar, Create, menu search and the platform switcher.
 import assert from "node:assert/strict";
 import { readFile, access } from "node:fs/promises";
@@ -63,7 +64,8 @@ test("every menu, Create and workspace link opens a real page (or an allow-liste
         const host = new URL(h).hostname.replace(/^www\./, "");
         if (host === "marketplaceph.com" || host === "negosyodepot.com") assert.notEqual(E.viaGo(h), h, `${h} must be on the /go/ allow-list`);
         else assert.ok(["managerspizza.com", "pages.flameph.org"].includes(host), h);
-      } else assert.ok(routes.has(path(h)) || REDIRECTS.includes(path(h)), `${link.label}: ${h} is not a page`);
+      } else if (h.startsWith("/sso/authorize?client=flamephpages&")) assert.ok(existsSync(new URL("../src/app/sso/authorize/route.ts", import.meta.url)), h); // Pages builder, signed in
+      else assert.ok(routes.has(path(h)) || REDIRECTS.includes(path(h)), `${link.label}: ${h} is not a page`);
     }
   }
   for (const r of M.roleLinks({ roles: ["super_admin", "chapter_tester", "finance"], accredited: true })) assert.ok(routes.has(path(r.href)), r.href);

@@ -15,8 +15,12 @@ export const HUB = "flameph";
  * `secretEnv`: a site that has its own shared secret instead of SSO_SECRET (the same value is set in both projects).
  * `legacySecret`: until the site's own secret is set, the old shared SSO_SECRET still works (Phase 10A changeover).
  * `v2`: the site uses one-time tickets bound to the visitor's browser (Phase 10A) instead of tokens in the address.
+ * `v1Changeover`: while a site moves to v2, its old token-in-the-address sign-in still works for requests that don't
+ *   carry the v2 check (state + nonce), so nothing breaks whichever side goes live first. Remove once the site's v2
+ *   sign-in is live (Manager's Pizza, Dec 2026).
+ * `badges: false`: the site shows no cross-site badges, so it gets no badge notices.
  */
-type Client = { callback: string; origins: string[]; secretEnv?: string; legacySecret?: boolean; v2?: boolean };
+type Client = { callback: string; origins: string[]; secretEnv?: string; legacySecret?: boolean; v2?: boolean; v1Changeover?: boolean; badges?: false };
 export const CLIENTS: Record<string, Client> = {
   flamepos: {
     callback: "https://pos.flameph.org/auth/flame",
@@ -36,7 +40,7 @@ export const CLIENTS: Record<string, Client> = {
   managerspizza: {
     callback: "https://www.managerspizza.com/auth/flame",
     origins: ["https://www.managerspizza.com", "https://managerspizza.com"],
-    secretEnv: "SSO_SECRET_MANAGERSPIZZA",
+    secretEnv: "SSO_SECRET_MANAGERSPIZZA", v2: true, v1Changeover: true, badges: false,
   },
   flamephpages: {
     callback: "https://pages.flameph.org/auth/flame",
@@ -56,6 +60,8 @@ const secret = (client?: string) => {
   return strong(process.env[c.secretEnv]) ?? (c.legacySecret ? strong(process.env.SSO_SECRET) : null);
 };
 export const isV2 = (client: string) => !!CLIENTS[client]?.v2;
+/** The site still accepts the old token-in-the-address sign-in (only during its move to v2). */
+export const acceptsV1 = (client: string) => !!CLIENTS[client] && (!CLIENTS[client].v2 || !!CLIENTS[client].v1Changeover);
 export const ssoEnabled = (client?: string) => secret(client) !== null;
 /** The site at the other end of a token: the audience when the hub signs, the issuer when a site signs. */
 const peer = (c: { iss?: string; aud: string }) => (c.aud === HUB ? c.iss : c.aud);
