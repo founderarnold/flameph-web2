@@ -6,26 +6,30 @@ import { roleLinks, type MenuMember } from "@/lib/mobile-menu";
 import { recordsWaiting } from "@/lib/records-server";
 import { mySignups } from "@/lib/role-signups-server";
 import { signupKeys } from "@/lib/role-signups";
+import { shellFacts, type ShellFacts } from "@/lib/member-shell-cache";
 
 /** The signed-in member for the shell, once per request (the layout and the page share it). */
 export const shellSession = cache(getSession);
+
+// Each reader below runs once per request even when the layout and the page both ask (navigation Phase 9: the Home page
+// asked for latestFeedAt a second time).
 
 /**
  * Unread member-to-member messages (top-bar Messages icon). Before the 0021 database update there are no messages yet,
  * so this is 0 and leads keep their own count on the Inbox icon.
  */
-export async function unreadMessages(): Promise<number> {
+export const unreadMessages = cache(async (): Promise<number> => {
   const { supabase, user } = await shellSession();
   if (!supabase || !user) return 0;
   const { data, error } = await supabase.rpc("unread_direct_messages");
   return error ? 0 : Number(data) || 0;
-}
+});
 
 /**
  * Business inbox count (top-bar Inbox icon): new leads and quote requests, Friend requests waiting for an answer, and
  * member requests and transaction records waiting for this member (0 before the 0022 update).
  */
-export async function inboxCount(): Promise<number> {
+export const inboxCount = cache(async (): Promise<number> => {
   const { supabase, user } = await shellSession();
   if (!supabase || !user) return 0;
   const [leads, requests, records] = await Promise.all([
@@ -34,12 +38,12 @@ export async function inboxCount(): Promise<number> {
     recordsWaiting(supabase, user.id),
   ]);
   return (leads.count ?? 0) + (requests.error ? 0 : requests.count ?? 0) + records;
-}
+});
 
 type Stamp = { created_at?: string | null; published_at?: string | null };
 
 /** Time of the newest item in the feed. The Home button shows a dot when it is newer than what this phone last saw. */
-export async function latestFeedAt(): Promise<string | null> {
+export const latestFeedAt = cache(async (): Promise<string | null> => {
   const { supabase, user } = await shellSession();
   const [opps, deals, posts, member] = await Promise.all([
     list<Stamp>({ table: "opportunities", select: "created_at", filters: { published: true }, order: "created_at", limit: 1 }),
@@ -53,16 +57,11 @@ export async function latestFeedAt(): Promise<string | null> {
   const newest = ((member as { data: Stamp[] | null }).data ?? [])[0]?.created_at;
   const times = [opps[0]?.created_at, deals[0]?.created_at, posts[0]?.published_at, newest].filter(Boolean).map((t) => new Date(t as string).getTime()).filter((n) => !Number.isNaN(n));
   return times.length ? new Date(Math.max(...times)).toISOString() : null;
-}
+});
 
-/**
- * What the phone menu shows about the member: name, photo, tier, what is verified, and the dashboards their roles open
- * (My Workspaces). Five small reads, made with the page (in parallel with the counts above), so opening the menu needs no database call.
- * Missing profile details never break the menu (mobile menu Phase 4, 1 Dec 2026): the name falls back to the email,
- * the photo to initials, the tier to Free, and the menu offers "Finish your profile". Nothing here writes anything.
- */
-export async function menuMember(): Promise<MenuMember | null> {
-  const { supabase, user, roles } = await shellSession();
+/** The same facts read with the member's own session, as before Phase 9: used when the server key is missing (a local copy). */
+async function factsFromSession(): Promise<ShellFacts | null> {
+  const { supabase, user } = await shellSession();
   if (!supabase || !user) return null;
   const [profile, partner, vetted, owned, signups] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_path, tier, email_verified_at").eq("id", user.id).maybeSingle(),
@@ -70,24 +69,42 @@ export async function menuMember(): Promise<MenuMember | null> {
     supabase.rpc("is_vetted", { uid: user.id }),
     // My Workspaces (Phase 5): MSME brand owners own at least one business. RLS lets a member count only their own rows.
     supabase.from("businesses").select("id", { count: "exact", head: true }).eq("owner_id", user.id),
-    // Role dashboards (1 Dec 2026): the member's own sign-ups as fulfillment hub operator, volunteer professional,
-    // resource speaker or affiliate (existing Get Involved forms). Never fails the menu.
     mySignups(user.id, user.email ?? null, !!user.email_confirmed_at).catch(() => []),
   ]);
-  const p = (profile.data ?? {}) as { full_name?: string | null; avatar_path?: string | null; tier?: string | null; email_verified_at?: string | null };
+  return {
+    profile: (profile.data ?? null) as ShellFacts["profile"],
+    partner: (partner.error ? null : partner.data ?? null) as ShellFacts["partner"],
+    ownsBusiness: !owned.error && (owned.count ?? 0) > 0,
+    vetted: !vetted.error && vetted.data === true,
+    signups: signupKeys(signups),
+  };
+}
+
+/**
+ * What the phone menu shows about the member: name, photo, tier, what is verified, and the dashboards their roles open
+ * (My Workspaces). Made with the page (in parallel with the counts above), so opening the menu needs no database call.
+ * Navigation Phase 9: the slow-changing facts come from a 60-second store per member (src/lib/member-shell-cache.ts),
+ * so most pages make no read for them at all; roles still come fresh from the sign-in check on every page.
+ * Missing profile details never break the menu (mobile menu Phase 4, 1 Dec 2026): the name falls back to the email,
+ * the photo to initials, the tier to Free, and the menu offers "Finish your profile". Nothing here writes anything.
+ */
+export const menuMember = cache(async (): Promise<MenuMember | null> => {
+  const { supabase, user, roles } = await shellSession();
+  if (!supabase || !user) return null;
+  const facts = (await shellFacts(user.id, user.email ?? null, !!user.email_confirmed_at)) ?? (await factsFromSession());
+  if (!facts) return null;
+  const p = facts.profile ?? {} as Partial<NonNullable<ShellFacts["profile"]>>;
   const tier = (p.tier || "free").replace(/^\w/, (c) => c.toUpperCase());
-  const pp = (partner.error ? null : partner.data) as { status?: string; categories?: string[] | null } | null;
-  const accredited = pp?.status === "accredited";
-  const categories = accredited ? pp?.categories ?? [] : [];
-  const ownsBusiness = !owned.error && (owned.count ?? 0) > 0;
+  const accredited = facts.partner?.status === "accredited";
+  const categories = accredited ? facts.partner?.categories ?? [] : [];
   const name = p.full_name?.trim();
   return {
     name: name || (user.email ?? "Member").split("@")[0],
     avatar: p.avatar_path ? mediaUrl(p.avatar_path) ?? null : null,
     tier,
     staff: isStaffRole(roles),
-    roleLinks: roleLinks({ roles, accredited, categories, ownsBusiness, signups: signupKeys(signups) }),
-    verified: !vetted.error && vetted.data === true ? "business" : p.email_verified_at ? "email" : null,
-    profileIncomplete: !profile.data || !name || !p.avatar_path,
+    roleLinks: roleLinks({ roles, accredited, categories, ownsBusiness: facts.ownsBusiness, signups: facts.signups }),
+    verified: facts.vetted ? "business" : p.email_verified_at ? "email" : null,
+    profileIncomplete: !facts.profile || !name || !p.avatar_path,
   };
-}
+});

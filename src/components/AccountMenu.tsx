@@ -39,7 +39,7 @@ export function AccountMenu({ label, workspaces = [] }: { label: string; workspa
         <ul className="card max-h-[calc(100dvh-90px)] w-64 overflow-y-auto p-2 shadow-lg">
           {APP_LINKS.map((it) => (
             <li key={it.href}>
-              <Link href={it.href} aria-current={isActive(p, it.href) ? "page" : undefined} onClick={() => setOpen(false)}
+              <Link prefetch={false} href={it.href} aria-current={isActive(p, it.href) ? "page" : undefined} onClick={() => setOpen(false)}
                 className={`flex min-h-11 items-center rounded-lg px-3 py-2 text-[15px] font-semibold hover:bg-bg-soft ${isActive(p, it.href) ? "bg-primary-soft text-primary" : ""}`}>{it.label}</Link>
             </li>
           ))}
@@ -50,7 +50,7 @@ export function AccountMenu({ label, workspaces = [] }: { label: string; workspa
             <li className="px-3 pb-1 pt-2 text-xs font-bold uppercase text-muted" id="menu-account-workspaces">My Workspaces</li>
             {workspaces.map((it) => (
               <li key={it.href} data-workspace={it.href}>
-                <Link href={it.href} aria-current={isActive(p, it.href) ? "page" : undefined} onClick={() => setOpen(false)}
+                <Link prefetch={false} href={it.href} aria-current={isActive(p, it.href) ? "page" : undefined} onClick={() => setOpen(false)}
                   className={`flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 text-[15px] hover:bg-bg-soft ${isActive(p, it.href) ? "bg-primary-soft font-semibold text-primary" : ""}`}>
                   <span>{it.label}</span>{it.forWho && <span className="text-xs text-muted">{it.forWho}</span>}
                 </Link>
@@ -60,7 +60,7 @@ export function AccountMenu({ label, workspaces = [] }: { label: string; workspa
           <li aria-hidden className="my-1 border-t border-line" />
           {MEMBER_LINKS.map((it) => (
             <li key={it.href}>
-              <Link href={it.href} aria-current={isActive(p, it.href) ? "page" : undefined} onClick={() => setOpen(false)}
+              <Link prefetch={false} href={it.href} aria-current={isActive(p, it.href) ? "page" : undefined} onClick={() => setOpen(false)}
                 className={`flex min-h-11 items-center rounded-lg px-3 py-2 text-[15px] hover:bg-bg-soft ${isActive(p, it.href) ? "bg-primary-soft font-semibold text-primary" : ""}`}>{it.label}</Link>
             </li>
           ))}

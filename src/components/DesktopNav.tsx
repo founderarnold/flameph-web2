@@ -46,7 +46,7 @@ export function DesktopNav({ groups, lang }: { groups: NavGroup[]; lang: Lang })
                           {it.label} <span aria-label="opens in a new tab">↗</span>
                         </a>
                       ) : (
-                        <Link href={viaGo(it.href, it.label)} className="flex min-h-11 items-center rounded-lg px-3 py-2 text-[15px] hover:bg-bg-soft" onClick={() => setOpen(null)}>
+                        <Link prefetch={false} href={viaGo(it.href, it.label)} className="flex min-h-11 items-center rounded-lg px-3 py-2 text-[15px] hover:bg-bg-soft" onClick={() => setOpen(null)}>
                           {it.label}
                         </Link>
                       )}

@@ -30,7 +30,7 @@ export async function Header({ member }: { member?: HeaderMember }) {
         {member ? (
           <>
             <div className="md:hidden">
-              <Suspense fallback={<Link href="/home" className="inline-flex min-h-11 items-center px-2 font-display text-lg font-extrabold">Home</Link>}>
+              <Suspense fallback={<Link prefetch={false} href="/home" className="inline-flex min-h-11 items-center px-2 font-display text-lg font-extrabold">Home</Link>}>
                 <HomeButton latest={member.latest} />
               </Suspense>
             </div>
@@ -47,13 +47,13 @@ export async function Header({ member }: { member?: HeaderMember }) {
           <EcosystemSwitcher signedIn={!!member} />
           {member ? (
             <>
-              <Link href="/messages" data-shell="messages" aria-label={member.unread ? `Messages, ${member.unread} unread` : "Messages"}
+              <Link prefetch={false} href="/messages" data-shell="messages" aria-label={member.unread ? `Messages, ${member.unread} unread` : "Messages"}
                 className="btn btn-ghost relative h-11 w-11 p-0">
                 <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11H8l-4 4z" /></svg>
                 {member.unread > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5"><CountBadge count={member.unread} label="unread messages" /></span>}
               </Link>
               {/* Computers only: on phones the Inbox tab on the bottom bar shows the same count (Phase 2, owner GO 29 Nov 2026). */}
-              <Link href="/workspace/inbox" data-shell="inbox" aria-label={member.inbox ? `Business inbox, ${member.inbox} new` : "Business inbox"}
+              <Link prefetch={false} href="/workspace/inbox" data-shell="inbox" aria-label={member.inbox ? `Business inbox, ${member.inbox} new` : "Business inbox"}
                 className="btn btn-ghost relative hidden h-11 w-11 p-0 md:inline-flex">
                 <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 13l2.5-8h11L20 13v6H4z" /><path d="M4 13h5l1 2h4l1-2h5" /></svg>
                 {member.inbox > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5"><CountBadge count={member.inbox} label="new in your inbox" /></span>}
@@ -62,8 +62,8 @@ export async function Header({ member }: { member?: HeaderMember }) {
             </>
           ) : (
             <>
-              <Link href="/login" className="btn btn-ghost hidden px-2 text-sm md:inline-flex lg:px-4">{t.login}</Link>
-              <Link href="/join" className="btn btn-flame px-3 text-sm lg:px-4">{t.joinFree}</Link>
+              <Link prefetch={false} href="/login" className="btn btn-ghost hidden px-2 text-sm md:inline-flex lg:px-4">{t.login}</Link>
+              <Link prefetch={false} href="/join" className="btn btn-flame px-3 text-sm lg:px-4">{t.joinFree}</Link>
             </>
           )}
         </div>

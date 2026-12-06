@@ -3,6 +3,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { AFTER_SIGN_IN, safeNext } from "@/lib/safe-next";
 import { choicesFrom } from "@/lib/policy";
 import { getConsents, recordConsents } from "@/lib/consents";
+import { refreshMemberShell } from "@/lib/member-shell-cache";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -45,6 +46,7 @@ export async function GET(req: Request) {
       }
     }
   }
+  refreshMemberShell(data.user.id); // a fresh sign-in (e.g. a just-confirmed email) shows in the menu at once
   const res = NextResponse.redirect(new URL(`/auth/continue?next=${encodeURIComponent(next)}`, req.url));
   res.cookies.set("fl_next", "", { path: "/", maxAge: 0 });
   return res;

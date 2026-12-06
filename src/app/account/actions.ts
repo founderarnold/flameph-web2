@@ -2,6 +2,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { refreshMemberShell } from "@/lib/member-shell-cache";
 import { sendEmail, NOTIFY_TO } from "@/lib/email";
 import { feedResult } from "@/lib/member-shell";
 import { courseKey } from "@/lib/academy";
@@ -25,6 +26,7 @@ export async function saveProfile(fd: FormData) {
     city,
     business_stage: STAGES.includes(stage) ? stage : null,
   }).eq("id", user.id);
+  refreshMemberShell(user.id); // the menu shows the new name on the next page
   revalidateTag("stats");
   revalidatePath("/account");
   redirect(feedResult("profile"));

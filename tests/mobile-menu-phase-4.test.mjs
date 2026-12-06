@@ -15,6 +15,7 @@ const M = await load("src/lib/mobile-menu.ts");
 const minisites = await load("src/lib/minisites.ts");
 const body = await read("src/components/MobileMenuBody.tsx");
 const data = await read("src/lib/member-shell-data.ts");
+const cacheFile = await read("src/lib/member-shell-cache.ts");
 const layout = await read("src/app/layout.tsx");
 const bar = await read("src/components/shell/MemberTabsNav.tsx");
 
@@ -55,14 +56,17 @@ test("missing profile details: initials when no photo or a broken photo, email n
   assert.match(body, /onError=\{\(\) => setBroken\(true\)\}/);
   assert.match(body, /member\.profileIncomplete && \(/);
   assert.match(data, /name: name \|\| \(user\.email \?\? "Member"\)\.split\("@"\)\[0\]/);
-  assert.match(data, /profileIncomplete: !profile\.data \|\| !name \|\| !p\.avatar_path/);
+  assert.match(data, /profileIncomplete: !facts\.profile \|\| !name \|\| !p\.avatar_path/);
   assert.match(data, /\(p\.tier \|\| "free"\)/);
 });
 
 test("verified status is read only: existing columns and the existing is_vetted check; nothing is written", () => {
   assert.match(data, /select\("full_name, avatar_path, tier, email_verified_at"\)/);
   assert.match(data, /supabase\.rpc\("is_vetted", \{ uid: user\.id \}\)/);
-  const fn = data.slice(data.indexOf("export async function menuMember"));
+  // Phase 9: the same rule as is_vetted() in the 60-second store (a verified, approved business of their own).
+  assert.match(cacheFile, /vetted: rows\.some\(\(b\) => b\.verified === true && b\.verification_status === "approved"\)/);
+  const fn = data.slice(data.indexOf("async function factsFromSession"));
+  assert.doesNotMatch(cacheFile, /\.(insert|update|upsert|delete)\(/);
   assert.doesNotMatch(fn, /\.(insert|update|upsert|delete)\(/);
   assert.doesNotMatch(fn, /auth\.(signOut|updateUser|admin)/);
 });

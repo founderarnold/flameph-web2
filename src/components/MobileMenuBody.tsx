@@ -40,7 +40,7 @@ function MemberPhoto({ name, src }: { name: string; src: string | null }) {
 function VerifiedMark({ verified, linkClick }: { verified: "business" | "email" | null; linkClick: Click }) {
   if (verified === "business") return <span data-member-verified="business" className="inline-flex items-center gap-1 font-semibold text-ok"><span aria-hidden>✓</span>Verified business</span>;
   if (verified === "email") return <span data-member-verified="email" className="inline-flex items-center gap-1 font-semibold text-ok"><span aria-hidden>✓</span>Email confirmed</span>;
-  return <Link href="/account" onClick={linkClick("/account")} data-member-verified="none" className="font-semibold text-primary underline">Not verified yet</Link>;
+  return <Link prefetch={false} href="/account" onClick={linkClick("/account")} data-member-verified="none" className="font-semibold text-primary underline">Not verified yet</Link>;
 }
 
 /** Log Out: the existing /auth/logout (ends the session here, on every device and on the other FLAME PH sites).
@@ -113,7 +113,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
   const toggle = (k: string) => setOpenKey((cur) => (cur === k ? null : k));
 
   /** One menu row. Internal pages (and /go/ links to MarketplacePH and NegosyoDepot) close the menu first. */
-  const row = (link: MenuLink, sub?: string, prefetch?: false) => {
+  const row = (link: MenuLink, sub?: string) => {
     const target = hrefFor(link, signedIn);
     const href = link.external ? viaGo(target, link.label) : target;
     const newTab = link.newTab || /^https?:/.test(href);
@@ -135,7 +135,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
     );
     return newTab
       ? <a href={href} target="_blank" rel="noopener" className={cls}>{body}</a>
-      : <Link href={href} onClick={linkClick(href)} prefetch={prefetch} aria-current={on ? "page" : undefined} className={cls}>{body}</Link>;
+      : <Link prefetch={false} href={href} onClick={linkClick(href)} aria-current={on ? "page" : undefined} className={cls}>{body}</Link>;
   };
 
   /** A level-1 row that opens its level-2 links. */
@@ -190,24 +190,25 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
             </div>
           </div>
           {member.profileIncomplete && (
-            <Link href="/account/profile" onClick={linkClick("/account/profile")} data-finish-profile className="mt-2 flex min-h-12 items-center rounded-lg bg-bg-soft px-3 text-sm font-semibold text-primary">
+            <Link prefetch={false} href="/account/profile" onClick={linkClick("/account/profile")} data-finish-profile className="mt-2 flex min-h-12 items-center rounded-lg bg-bg-soft px-3 text-sm font-semibold text-primary">
               Finish your profile: add your name and photo →
             </Link>
           )}
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <Link href="/workspace" onClick={linkClick("/workspace")} className="btn btn-primary min-h-12 px-1 text-[13px] leading-tight">My FLAME Workspace</Link>
-            <Link href="/account/profile" onClick={linkClick("/account/profile")} className="btn btn-outline min-h-12 px-1 text-[13px] leading-tight">My Profile</Link>
-            <Link href="/account/settings" onClick={linkClick("/account/settings")} className="btn btn-outline min-h-12 px-1 text-[13px] leading-tight">Account settings</Link>
+          {/* Folding phones closed (below 320px): one button per row, so no label is squeezed (Phase 9). */}
+          <div className="mt-3 grid grid-cols-1 gap-2 min-[320px]:grid-cols-3">
+            <Link prefetch={false} href="/workspace" onClick={linkClick("/workspace")} className="btn btn-primary min-h-12 px-1 text-[13px] leading-tight">My FLAME Workspace</Link>
+            <Link prefetch={false} href="/account/profile" onClick={linkClick("/account/profile")} className="btn btn-outline min-h-12 px-1 text-[13px] leading-tight">My Profile</Link>
+            <Link prefetch={false} href="/account/settings" onClick={linkClick("/account/settings")} className="btn btn-outline min-h-12 px-1 text-[13px] leading-tight">Account settings</Link>
           </div>
         </section>
-          <ul role="list" aria-label="Your shortcuts" data-member-shortcuts className="mt-2 grid grid-cols-4 gap-1">
+          <ul role="list" aria-label="Your shortcuts" data-member-shortcuts className="mt-2 grid grid-cols-3 gap-1 min-[320px]:grid-cols-4">
             {MEMBER_SHORTCUTS.map((s) => {
               const href = s.external ? viaGo(s.href, s.label) : s.href;
               const Icon = ICONS[s.icon ?? "chart"];
               const count = s.href === "/messages" ? member.unread ?? 0 : 0;
               return (
                 <li key={s.label}>
-                  <Link href={href} onClick={linkClick(href)} data-member-shortcut aria-label={count ? `${s.label}, ${count} unread` : undefined}
+                  <Link prefetch={false} href={href} onClick={linkClick(href)} data-member-shortcut aria-label={count ? `${s.label}, ${count} unread` : undefined}
                     className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border border-line px-0 py-1.5 text-center text-[11px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere] hover:border-primary min-[360px]:text-xs">
                     <span aria-hidden className="text-primary"><Icon /></span>
                     <span aria-hidden={count ? true : undefined}>{s.label}</span>
@@ -228,13 +229,13 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
           <div className="grid grid-cols-2 gap-2">
             {sessionEnded ? (
               <>
-                <Link href={loginHref} onClick={linkClick(loginHref)} className="btn btn-flame min-h-12">{labels.login}</Link>
-                <Link href="/join" onClick={linkClick("/join")} className="btn btn-outline min-h-12">Join for Free</Link>
+                <Link prefetch={false} href={loginHref} onClick={linkClick(loginHref)} className="btn btn-flame min-h-12">{labels.login}</Link>
+                <Link prefetch={false} href="/join" onClick={linkClick("/join")} className="btn btn-outline min-h-12">Join for Free</Link>
               </>
             ) : (
               <>
-                <Link href="/join" onClick={linkClick("/join")} className="btn btn-flame min-h-12">Join for Free</Link>
-                <Link href={loginHref} onClick={linkClick(loginHref)} className="btn btn-outline min-h-12">{labels.login}</Link>
+                <Link prefetch={false} href="/join" onClick={linkClick("/join")} className="btn btn-flame min-h-12">Join for Free</Link>
+                <Link prefetch={false} href={loginHref} onClick={linkClick(loginHref)} className="btn btn-outline min-h-12">{labels.login}</Link>
               </>
             )}
           </div>
@@ -274,7 +275,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
               {results.map((r) => (
                 <li key={`${r.href}|${r.label}`} data-result={r.href}>
                   {row({ label: r.label, href: r.href, external: r.external, newTab: r.newTab, status: r.status },
-                    `${r.parent}${r.alsoIn.length ? ` · also in ${r.alsoIn[0]}` : ""}`, false)}
+                    `${r.parent}${r.alsoIn.length ? ` · also in ${r.alsoIn[0]}` : ""}`)}
                 </li>
               ))}
             </ul>
@@ -297,7 +298,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
               const Icon = SHORTCUT_ICONS[i];
               return (
                 <li key={s.label}>
-                  <Link href={href} onClick={linkClick(href)} data-shortcut className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-line px-1 py-2 text-center text-[13px] font-bold leading-tight hover:border-primary">
+                  <Link prefetch={false} href={href} onClick={linkClick(href)} data-shortcut className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-line px-1 py-2 text-center text-[13px] font-bold leading-tight hover:border-primary">
                     <span aria-hidden className="text-primary"><Icon /></span>{s.label}
                   </Link>
                 </li>
@@ -349,7 +350,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
                 const href = hrefFor(HOME_LINK, signedIn);
                 const on = pathname === href;
                 return (
-                  <Link href={href} onClick={linkClick(href)} aria-current={on ? "page" : undefined} data-menu-home
+                  <Link prefetch={false} href={href} onClick={linkClick(href)} aria-current={on ? "page" : undefined} data-menu-home
                     className={`flex min-h-12 w-full items-center gap-3 py-2 text-base font-bold ${on ? "text-primary" : ""}`}>
                     <span aria-hidden className="text-primary"><I.IconHome /></span>{HOME_LINK.label}
                   </Link>

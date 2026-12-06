@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { refreshMemberShell } from "@/lib/member-shell-cache";
 import { EXTRA_FIELDS } from "@/lib/listing";
 import { regionOf } from "@/content/ph-regions";
 import { SIGNED_OUT_MESSAGE, friendlyDbError } from "@/lib/db-errors";
@@ -102,6 +103,7 @@ export async function saveBusinessListing(input: Record<string, unknown>, opts: 
   const r = await checkListingAfterSave(String(res.data.id));
   const review: ListingReview | undefined = r ? { outcome: r.outcome, emailNotConfirmed: r.codes.includes("email_not_verified") } : undefined;
   if (r && r.outcome !== "skip" && r.outcome !== "error") { revalidateTag("directory"); revalidateTag("content"); revalidatePath("/directory"); }
+  refreshMemberShell(user.id); // a first listing adds My Business Pages to My Workspaces
   revalidatePath("/account/business");
   revalidatePath("/account");
   return { ok: true, id: String(res.data.id), slug: String(res.data.slug), partial, review };

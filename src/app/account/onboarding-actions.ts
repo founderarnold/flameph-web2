@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { refreshMemberShell } from "@/lib/member-shell-cache";
 import { isIndustry, subsOf } from "@/lib/industries";
 import { validPlace } from "@/lib/ph-towns";
 import { regionOf } from "@/content/ph-regions";
@@ -117,6 +118,7 @@ export async function saveOnboardingProfile(fd: FormData) {
   const type = s(fd.get("member_type"));
   if (isMemberType(type)) await supabase.from("profiles").update({ member_type: type }).eq("id", user.id);
   await supabase.from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("id", user.id).is("onboarded_at", null);
+  refreshMemberShell(user.id);
   revalidatePath("/home");
   revalidatePath("/account", "layout");
   after("profile");
@@ -172,6 +174,6 @@ export async function saveAvatar(path: string | null): Promise<{ ok: boolean }> 
   const clean = path ? s(path, 300) : "";
   if (clean && !new RegExp(`^${user.id}/avatar-[A-Za-z0-9_.-]+$`).test(clean)) return { ok: false };
   const { error } = await supabase.from("profiles").update({ avatar_path: clean || null }).eq("id", user.id);
-  if (!error) { revalidatePath("/account/profile"); revalidatePath("/members", "layout"); }
+  if (!error) { refreshMemberShell(user.id); revalidatePath("/account/profile"); revalidatePath("/members", "layout"); }
   return { ok: !error };
 }

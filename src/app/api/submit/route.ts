@@ -5,6 +5,7 @@ import { sendEmail, NOTIFY_TO, PARTNER_CC, REAL_ESTATE_NOTIFY_TO } from "@/lib/e
 import { clientIpHash } from "@/lib/request";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
+import { refreshMemberShell } from "@/lib/member-shell-cache";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function POST(req: Request) {
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
     data: { ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
   });
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
+  refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page
 
   if (def.type === "event-registration" && eventId && email) {
     await admin.from("event_registrations").insert({ event_id: eventId, user_id: userId, full_name: name, email, mobile: mobile ?? null, city: clean.city ?? null });
