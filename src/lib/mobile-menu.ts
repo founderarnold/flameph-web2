@@ -307,18 +307,45 @@ export function desktopMenus() {
   });
 }
 
-/** The ecosystem platforms. "One account" is said only where sign-in with FLAME PH is in place (MarketplacePH, NegosyoDepot). */
-export type Platform = { key: string; name: string; text: string; href: string; logo: string; here?: boolean; sharedSignIn?: boolean; newTab?: boolean };
+/**
+ * The ecosystem platforms (platform switcher, Phase 7, owner 1 Dec 2026): name, the owner's one-line description, the
+ * site's own app icon (copied from each site's repository), and how signing in there really works today:
+ *   hub        FLAMEPH.org: where the FLAME PH account lives.
+ *   sso        NegosyoDepot: single sign-on. No separate account; it uses the FLAME PH account itself.
+ *   sso-linked MarketplacePH: single sign-on, and the first time it also makes its own linked MarketplacePH account
+ *              automatically (name and verified email). Signing in on MarketplacePH also signs in here (and makes a
+ *              FLAME PH account automatically if there was none).
+ *   own        Manager's Pizza: its own sign-up and account. Not promoted as "one account" (owner decision D5, 28 Nov).
+ * "One account" is said only for the sso and sso-linked sites. Change these lines only after re-checking the sites.
+ */
+export type PlatformAccount = "hub" | "sso" | "sso-linked" | "own";
+export type Platform = { key: string; name: string; text: string; href: string; logo: string; account: PlatformAccount; here?: boolean; sharedSignIn?: boolean; newTab?: boolean };
 export const PLATFORMS: Platform[] = [
-  { key: "flameph", name: "FLAMEPH.org", text: "MSME community, membership, business tools, learning and chapters.", href: "/", logo: "/brand/flameph-icon-160.webp", here: true },
-  { key: "marketplaceph", name: "MarketplacePH.com", text: "Online selling, product discovery, customers, jobs and hiring.", href: "https://www.marketplaceph.com/", logo: "/ecosystem/marketplaceph-logo.png", sharedSignIn: true },
-  { key: "negosyodepot", name: "NegosyoDepot.com", text: "B2B products and services, suppliers, business packages and distribution opportunities.", href: "https://www.negosyodepot.com/", logo: "/ecosystem/negosyodepot-logo.png", sharedSignIn: true },
-  { key: "managerspizza", name: "ManagersPizza.com", text: "Pizza business, management, distribution and related business opportunities.", href: "https://www.managerspizza.com", logo: "/ecosystem/managers-pizza-logo.png", newTab: true },
+  { key: "flameph", name: "FLAMEPH.org", text: "Community, membership, business tools and learning.", href: "/", logo: "/ecosystem/icons/flameph.webp", account: "hub", here: true },
+  { key: "marketplaceph", name: "MarketplacePH.com", text: "Online selling, customers, jobs and hiring.", href: "https://www.marketplaceph.com/", logo: "/ecosystem/icons/marketplaceph.webp", account: "sso-linked", sharedSignIn: true },
+  { key: "negosyodepot", name: "NegosyoDepot.com", text: "B2B products, suppliers and business packages.", href: "https://www.negosyodepot.com/", logo: "/ecosystem/icons/negosyodepot.webp", account: "sso", sharedSignIn: true },
+  { key: "managerspizza", name: "ManagersPizza.com", text: "Pizza business and management opportunities.", href: "https://www.managerspizza.com", logo: "/ecosystem/icons/managerspizza.webp", account: "own", newTab: true },
 ];
+
+/**
+ * What a member or visitor should expect about their account on each platform, in plain words. `signedIn` undefined:
+ * a page that does not know (the footer), so the line fits both.
+ */
+export function platformAccountNote(account: PlatformAccount, signedIn?: boolean): string {
+  if (account === "hub") return signedIn ? "You are signed in here." : "Your FLAME PH account lives here.";
+  if (account === "sso") return signedIn ? "Opens signed in. Uses your FLAME PH account, no separate account." : "Log in with your FLAME PH account. No separate account.";
+  if (account === "sso-linked") return signedIn
+    ? "Opens signed in. The first time, a linked MarketplacePH account is made for you."
+    : "Log in with your FLAME PH account. A linked MarketplacePH account is made the first time.";
+  return "Separate site with its own sign-up and account.";
+}
+
+/** The one line above the platform list. Says exactly which sites share the FLAME PH sign-in. */
+export const PLATFORMS_INTRO = "One FLAME PH sign-in works on FLAMEPH.org, MarketplacePH and NegosyoDepot. ManagersPizza.com has its own sign-up.";
 
 /** The platforms as menu rows (for search and the link tests). The phone menu draws them with their logos. */
 export const PLATFORM_LINKS: MenuLink[] = PLATFORMS.filter((p) => !p.here).map((p) => ({
-  label: p.name, href: p.href, description: p.text, icon: "globe", keywords: `${p.key} ecosystem platform`, desk: false,
+  label: p.name, href: p.href, description: p.text, icon: "globe", keywords: `${p.key} ecosystem platform switch site`, desk: false,
   ...(p.newTab ? { external: true, newTab: true } : { external: true }),
 }));
 
