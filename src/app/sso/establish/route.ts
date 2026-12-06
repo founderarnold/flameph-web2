@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { CLIENTS, HUB, allowedReturn, isV2, signInByEmail, verifyToken } from "@/lib/sso";
+import { CLIENTS, HUB, acceptsV1, allowedReturn, isV2, signInByEmail, verifyToken } from "@/lib/sso";
 import { EST_COOKIE, newCode, peekTicket } from "@/lib/ecosystem-sso";
 
 
@@ -14,7 +14,7 @@ const headers = { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" 
  *   the site's /auth/flame/push/confirm, which checks that the same browser started the sign-in there, then sends them on
  *   to /sso/establish/finish. A ticket link sent to someone else's browser fails at the site's check.
  *
- * Older sites (none of the Phase 10A sites): GET /sso/establish?token=<signed by that site>&next=…  as before.
+ * Older sites (and Manager's Pizza during its move to v2): GET /sso/establish?token=<signed by that site>&next=…  as before.
  */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
   }
 
   const token = sp.get("token") ?? "";
-  const issuer = Object.keys(CLIENTS).find((c) => !isV2(c) && token && verifyToken(token, { iss: c, aud: HUB }));
+  const issuer = Object.keys(CLIENTS).find((c) => acceptsV1(c) && token && verifyToken(token, { iss: c, aud: HUB }));
   const back = issuer ? allowedReturn(issuer, sp.get("next")) : null;
   if (!issuer || !back) return NextResponse.redirect(new URL("/", req.url));
 
