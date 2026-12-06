@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { FEED, TABS, TOP_LEVEL, VISITOR_TABS, activeTab, activeVisitorTab, type Tab } from "@/lib/member-shell";
 import { TabIcon } from "./TabIcon";
 import { CreateSheet } from "./CreateSheet";
+import { scrollBehavior } from "./motion";
 import { MobileMenu, type MenuLabels, type MenuMember } from "@/components/MobileMenu";
 import { CountBadge } from "@/components/ui";
 import type { Lang } from "@/lib/i18n";
@@ -42,7 +43,7 @@ function useTabClick() {
   return (href: string) => (e: React.MouseEvent) => {
     if (current?.href !== href) return;
     e.preventDefault();
-    if (href === FEED && pathname === FEED) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (href === FEED && pathname === FEED) window.scrollTo({ top: 0, behavior: scrollBehavior() });
     else router.push(FEED);
   };
 }
@@ -157,7 +158,7 @@ function MemberBar({ menu, member }: { menu: BarMenu; member: { inbox: number; m
           const inbox = t.key === "inbox" ? member.inbox : 0;
           return (
             <li key={t.key} className="min-w-0">
-              <Link href={href} onClick={onTab(href)} aria-current={active ? "page" : undefined} data-tab={t.key}
+              <Link href={href} prefetch={false} onClick={onTab(href)} aria-current={active ? "page" : undefined} data-tab={t.key}
                 aria-label={inbox ? `${t.label}, ${inbox} new` : undefined} className={tabClass(active)}>
                 <TabIcon k={t.key} />
                 {inbox > 0 && <span aria-hidden className="absolute left-1/2 top-1 ml-1.5"><CountBadge count={inbox} label="new in your inbox" /></span>}
@@ -180,7 +181,7 @@ function VisitorBar({ menu, sessionEnded }: { menu: BarMenu; sessionEnded: boole
           const active = current?.key === t.key;
           return (
             <li key={t.key} className="min-w-0">
-              <Link href={t.href!} aria-current={active ? "page" : undefined} data-tab={t.key} className={tabClass(active)}>
+              <Link href={t.href!} prefetch={false} aria-current={active ? "page" : undefined} data-tab={t.key} className={tabClass(active)}>
                 <TabIcon k={t.key} />
                 <span data-tab-label>{t.label}</span>
               </Link>

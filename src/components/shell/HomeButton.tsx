@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { FEED } from "@/lib/member-shell";
 import { UnseenDot } from "@/components/ui";
 import { SEEN_EVENT, hasUnseen, readSeen } from "./feed-seen";
+import { scrollBehavior } from "./motion";
 
 /** FLAME PH mark + the word "Home", as one labelled button. From anywhere it returns to the feed; on the feed it scrolls back to the top. */
 export function HomeButton({ latest }: { latest: string | null }) {
@@ -23,11 +24,12 @@ export function HomeButton({ latest }: { latest: string | null }) {
   return (
     <Link
       href={FEED}
+      prefetch={false}
       data-shell="home"
       aria-current={onFeed ? "page" : undefined}
       aria-label={unseen ? "Home, new posts" : "Home"}
       onClick={(e) => {
-        if (onFeed && !search.toString()) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+        if (onFeed && !search.toString()) { e.preventDefault(); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }
       }}
       className="relative -ml-2 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-2 font-display text-lg font-extrabold text-fg hover:bg-bg-soft"
     >

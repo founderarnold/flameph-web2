@@ -130,7 +130,7 @@ test("no database call when the menu opens; member data comes with the page", as
   assert.doesNotMatch(menuFile, /supabase|fetch\(/i);
   assert.doesNotMatch(dialog, /supabase|fetch\(/i);
   const data = await read("src/lib/member-shell-data.ts");
-  assert.match(data, /export async function menuMember\(\)/);
+  assert.match(data, /export const menuMember = cache\(async \(\)/);
   assert.match(await read("src/app/layout.tsx"), /Promise\.all\(\[unreadMessages\(\), inboxCount\(\), latestFeedAt\(\), menuMember\(\)\]\)/);
 });
 

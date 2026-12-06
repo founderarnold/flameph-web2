@@ -44,7 +44,7 @@ export async function Footer() {
                   {it.external && viaGo(it.href, it.label) === it.href ? (
                     <a href={it.href} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-[15px] text-muted hover:text-fg hover:underline lg:min-h-9">{it.label} ↗</a>
                   ) : (
-                    <Link href={viaGo(it.href, it.label)} className="inline-flex min-h-11 items-center text-[15px] text-muted hover:text-fg hover:underline lg:min-h-9">{it.label}</Link>
+                    <Link prefetch={false} href={viaGo(it.href, it.label)} className="inline-flex min-h-11 items-center text-[15px] text-muted hover:text-fg hover:underline lg:min-h-9">{it.label}</Link>
                   )}
                 </li>
               ))}
@@ -56,7 +56,7 @@ export async function Footer() {
         <div className="container-x space-y-3 py-8 text-sm text-muted">
           <ul className="flex flex-wrap gap-x-5 gap-y-1">
             {LEGAL_LINKS.map((l) => (
-              <li key={l.href}><Link href={l.href} className="inline-flex min-h-11 items-center font-semibold text-fg hover:underline">{l.label}</Link></li>
+              <li key={l.href}><Link prefetch={false} href={l.href} className="inline-flex min-h-11 items-center font-semibold text-fg hover:underline">{l.label}</Link></li>
             ))}
           </ul>
           <p>{REGISTRATION_LINE.replace(ORG.emailPrimary, "")}<a className="underline" href={`mailto:${ORG.emailPrimary}`}>{ORG.emailPrimary}</a></p>

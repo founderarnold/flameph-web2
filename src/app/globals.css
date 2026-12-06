@@ -122,6 +122,9 @@ a { text-underline-offset: 3px; }
   .btn-primary:hover { filter: brightness(1.12); }
   .btn-flame { background: var(--flame-strong); color: #fff; }
   .btn-flame:hover { filter: brightness(1.08); }
+  /* Navigation Phase 9 (WCAG 1.4.3): in dark mode the flame button is a light orange, so white words on it were hard to
+     read (2:1). They use the dark "on flame" colour there (11:1). Light mode is unchanged. */
+  @media (prefers-color-scheme: dark) { .btn-flame { color: var(--on-flame); } }
   .btn-outline { border: 2px solid var(--primary); color: var(--primary); background: transparent; }
   .btn-outline:hover { background: var(--primary-soft); }
   .btn-ghost { color: var(--fg); }

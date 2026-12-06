@@ -90,7 +90,12 @@ test("the menu never grants anything: no database write and no role change in th
     assert.doesNotMatch(src, /\.(insert|update|upsert|delete)\(|\.rpc\(|from\("roles"\)/, f);
   }
   const data = await read("src/lib/member-shell-data.ts");
-  const menuFn = data.slice(data.indexOf("export async function menuMember"));
+  const menuFn = data.slice(data.indexOf("async function factsFromSession"));
+  // Phase 9: the 60-second store reads the same rows with the server key, only for this member.
+  const cacheFile = await read("src/lib/member-shell-cache.ts");
+  assert.doesNotMatch(cacheFile, /\.(insert|update|upsert|delete)\(/, "the store only reads");
+  assert.match(cacheFile, /from\("partner_profiles"\)\.select\("status, categories"\)\.eq\("user_id", userId\)/);
+  assert.match(cacheFile, /from\("businesses"\)\.select\("verified, verification_status"\)\.eq\("owner_id", userId\)/);
   assert.doesNotMatch(menuFn, /\.(insert|update|upsert|delete)\(/, "menuMember only reads");
   assert.match(menuFn, /from\("partner_profiles"\)\.select\("status, categories"\)\.eq\("user_id", user\.id\)/);
   assert.match(menuFn, /from\("businesses"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("owner_id", user\.id\)/);

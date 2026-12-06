@@ -77,9 +77,13 @@ export function sessionCookie(port, kind = "sample") {
   return { name: "sb-127-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: `http://127.0.0.1:${port}` };
 }
 
+/** Every call the local copy makes to this stand-in (Phase 9 counts the database calls per page). Clear it with CALLS.length = 0. */
+export const CALLS = [];
+
 export function startMock(port) {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x");
+    CALLS.push({ method: req.method, path: u.pathname, query: u.search, at: Date.now() });
     const send = (code, body, headers = {}) => { res.writeHead(code, { "content-type": "application/json", ...headers }); res.end(body === undefined ? "" : JSON.stringify(body)); };
     let raw = ""; req.on("data", (c) => (raw += c));
     req.on("end", () => {
@@ -104,7 +108,9 @@ export function startMock(port) {
         const single = (req.headers.accept || "").includes("vnd.pgrst.object");
         // The persona a query is about: a user_id / owner_id filter (the service-role client has no user), else the signed-in one.
         const about = PERSONA_BY_ID[(u.searchParams.get("user_id") || u.searchParams.get("owner_id") || "").replace(/^eq\./, "")] ?? PERSONA_BY_ID[sub];
-        const rows = table === "profiles" && sub !== BARE_USER.id ? [PERSONA_BY_ID[sub] ? { ...SAMPLE_PROFILE, id: sub, full_name: `Sample ${PERSONA_BY_ID[sub].key}` } : SAMPLE_PROFILE]
+        // Profiles: the member's own row; the server-key read (no signed-in user, Phase 9) names the member with id=eq.<id>.
+        const pid = (u.searchParams.get("id") || "").replace(/^eq\./, "") || sub;
+        const rows = table === "profiles" && pid !== BARE_USER.id ? [PERSONA_BY_ID[pid] ? { ...SAMPLE_PROFILE, id: pid, full_name: `Sample ${PERSONA_BY_ID[pid].key}` } : SAMPLE_PROFILE]
           : table === "roles" && about ? (about.roles ?? []).filter((r) => !u.searchParams.get("role") || u.searchParams.get("role") === `eq.${r}`).map((role) => ({ role, user_id: personaId(about.key), chapter_id: null }))
           : table === "partner_profiles" && about?.partner && u.searchParams.get("user_id") ? [{ ...about.partner, user_id: personaId(about.key), legal_name: "Sample Partner Inc." }]
           : table === "businesses" && about?.businesses && u.searchParams.get("owner_id") ? Array.from({ length: about.businesses }, (_, i) => ({ id: `b${i}` }))

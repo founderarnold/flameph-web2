@@ -9,7 +9,7 @@ import { PlatformList } from "./PlatformList";
  */
 export function EcosystemFooter({ here = "flameph" }: { here?: AppKey }) {
   return (
-    <section aria-labelledby="eco-h" data-here={here} className="border-b border-line bg-white">
+    <section aria-labelledby="eco-h" data-here={here} className="border-b border-line bg-bg">
       <div className="container-x py-6">
         <h2 id="eco-h" className="font-display text-base font-extrabold text-primary">One FLAME PH ecosystem</h2>
         <PlatformList columns />
