@@ -288,7 +288,7 @@ export async function BusinessProfile({ business, review, basePath, note }: { bu
       {bar.length > 0 && (
         <>
           <div aria-hidden className="h-16 lg:hidden" />
-          <nav aria-label={`Contact ${b.name}`} className="fixed inset-x-0 z-30 border-t border-line bg-bg/95 px-3 py-2 backdrop-blur lg:hidden" style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom))" }}>
+          <nav aria-label={`Contact ${b.name}`} className="fixed inset-x-0 bottom-[var(--bottom-bar)] z-30 border-t border-line bg-bg/95 px-3 py-2 backdrop-blur lg:hidden">
             <div className={`grid gap-2 ${bar.length === 3 ? "grid-cols-3" : bar.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
               {bar.map((x, i) => (
                 <a key={x.label} {...(x.label === "Inquire" ? {} : { "data-track": true })} href={x.href} {...(x.external ? { target: "_blank", rel: "noopener" } : {})} className={`btn min-h-11 ${i === 0 ? "btn-primary" : "btn-outline"}`}>{x.label}</a>

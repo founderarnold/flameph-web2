@@ -102,7 +102,7 @@ test("the phone menu draws the sections from the shared list, in the shared orde
 
 test("metadata on every link is from the allowed values (access, tiers, roles, status, icon)", () => {
   const all = [...M.allMenuLinks().map((x) => x.link), ...M.ROLE_LINKS];
-  const icons = new Set(M.TOP_MENU.map((t) => t.icon).concat(["chart", "id", "map", "home"]));
+  const icons = new Set(M.TOP_MENU.map((t) => t.icon).concat(["chart", "id", "map", "home", "box"]));
   for (const l of all) {
     assert.ok(["public", "member", "restricted"].includes(l.access ?? "public"), `${l.label}: access`);
     assert.ok(["Live", "Beta", "Coming soon"].includes(l.status ?? "Live"), `${l.label}: status`);
@@ -127,6 +127,7 @@ test("route mapping: every internal menu link opens a real page, and its access 
     for (const [h, signedInOnly] of [[link.href, false], [link.memberHref, true]]) {
       if (!h || /^https?:/.test(h)) continue;
       if (h === "/directory") continue; // redirects to the directory on pages.flameph.org (next.config)
+      if (h.startsWith("/sso/authorize?client=flamephpages&")) continue; // the Pages builder, signed in (route handler; tests/navigation-phase-8)
       const g = await guardOf(h);
       assert.ok(g, `${section} > ${link.label}: ${h} is not a page`);
       const want = signedInOnly ? "member" : link.access ?? "public";

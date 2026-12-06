@@ -30,6 +30,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Phase 8: lets the phone report its safe areas (home indicator, notch, rounded corners) so the bottom bar, the menu and
+  // the Create sheet sit clear of them; without it iPhones report 0 and the tab labels can sit on the home indicator.
+  viewportFit: "cover",
   themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0e121a" }],
 };
 

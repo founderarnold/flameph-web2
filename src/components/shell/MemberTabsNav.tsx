@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { FEED, TABS, TOP_LEVEL, VISITOR_TABS, activeTab, activeVisitorTab, type Tab } from "@/lib/member-shell";
 import { TabIcon } from "./TabIcon";
 import { CreateSheet } from "./CreateSheet";
@@ -47,8 +47,66 @@ function useTabClick() {
   };
 }
 
+/** Text fields that bring up the phone's keyboard (not buttons, checkboxes, pickers or file inputs). */
+const TYPING = /^(text|search|email|tel|url|password|number)$/;
+const typesText = (el: Element | null) =>
+  el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable) || (el instanceof HTMLInputElement && TYPING.test(el.type) && !el.readOnly);
+
+/**
+ * True while the on-screen keyboard is up for a text field on a touch screen. The bar then slides out of the way, so it
+ * never sits on top of the field being typed in or rides above the keyboard (Android browsers that shrink the page do
+ * that). It comes back when the keyboard goes away or the field loses focus. A field that is only focused (a form that
+ * focuses itself on load, with no keyboard shown) keeps the bar. Mouse and physical keyboard (pointer: fine) keep it too.
+ * The keyboard is detected by the visible area shrinking well below the tallest height seen at this width (works for
+ * both kinds of phone browser: those that shrink only the visible area, and those that shrink the whole page).
+ */
+export function useTyping() {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const touch = window.matchMedia("(pointer: coarse)");
+    const vv = window.visualViewport;
+    let width = window.innerWidth, tallest = Math.max(window.innerHeight, vv?.height ?? 0);
+    const update = () => {
+      if (window.innerWidth !== width) { width = window.innerWidth; tallest = 0; } // turned sideways: measure again
+      const seen = vv ? vv.height : window.innerHeight;
+      const keyboard = vv ? seen < tallest - 120 : true; // no visualViewport (old browsers): a focused field is enough
+      tallest = Math.max(tallest, window.innerHeight, seen);
+      setTyping(touch.matches && typesText(document.activeElement) && keyboard);
+    };
+    // focusout fires before the next field's focusin; wait a tick so moving between fields doesn't flash the bar.
+    const later = () => window.setTimeout(update, 0);
+    update();
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", later);
+    vv?.addEventListener("resize", update);
+    window.addEventListener("resize", update);
+    return () => {
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", later);
+      vv?.removeEventListener("resize", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  return typing;
+}
+
+/**
+ * The bar's frame: fixed to the bottom on phones, clear of the home indicator and of the rounded corners and notch in
+ * landscape (safe areas), and hidden while typing (see useTyping). `inert` keeps the hidden bar out of reach.
+ */
+function Bar({ label, visitor, children }: { label: string; visitor?: boolean; children: React.ReactNode }) {
+  const typing = useTyping();
+  return (
+    <nav aria-label={label} data-shell="bottom-bar" data-visitor={visitor || undefined} data-typing={typing || undefined} inert={typing || undefined}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur transition-transform duration-150 motion-reduce:transition-none md:hidden ${typing ? "translate-y-full" : ""}`}
+      style={{ paddingBottom: "env(safe-area-inset-bottom)", paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
+      <ul className="grid grid-cols-5">{children}</ul>
+    </nav>
+  );
+}
+
 const tabClass = (active: boolean) =>
-  `relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold leading-tight tracking-tight whitespace-nowrap min-[360px]:text-xs ${active ? "text-primary" : "text-muted"}`;
+  `relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold leading-tight tracking-tight whitespace-nowrap min-[360px]:text-xs ${active ? "text-primary before:absolute before:inset-x-3 before:top-0 before:h-[3px] before:rounded-b-full before:bg-primary" : "text-muted"}`;
 
 export type BarMenu = { lang: Lang; labels: MenuLabels };
 
@@ -79,8 +137,7 @@ function MemberBar({ menu, member }: { menu: BarMenu; member: { inbox: number; m
   useBackToFeed();
   const current = activeTab(pathname);
   return (
-    <nav aria-label="Member tabs" data-shell="bottom-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <ul className="grid grid-cols-5">
+    <Bar label="Member tabs">
         {TABS.map((t) => {
           const active = current?.key === t.key;
           if (t.key === "menu") return <li key={t.key} className="min-w-0"><MenuTab menu={menu} member={member.menu} t={t} /></li>;
@@ -88,7 +145,7 @@ function MemberBar({ menu, member }: { menu: BarMenu; member: { inbox: number; m
             return (
               <li key={t.key} className="min-w-0">
                 <CreateSheet trigger={(open, isOpen) => (
-                  <button type="button" onClick={open} aria-expanded={isOpen} aria-controls="create-sheet" aria-haspopup="dialog" data-tab={t.key} className={tabClass(active || isOpen)}>
+                  <button type="button" onClick={open} aria-expanded={isOpen} aria-controls="create-sheet" aria-haspopup="dialog" data-tab={t.key} data-active={active || undefined} className={tabClass(active || isOpen)}>
                     <span className="-my-[5px] flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white"><TabIcon k={t.key} /></span>
                     <span data-tab-label>{t.label}</span>
                   </button>
@@ -109,8 +166,7 @@ function MemberBar({ menu, member }: { menu: BarMenu; member: { inbox: number; m
             </li>
           );
         })}
-      </ul>
-    </nav>
+    </Bar>
   );
 }
 
@@ -118,8 +174,7 @@ function VisitorBar({ menu, sessionEnded }: { menu: BarMenu; sessionEnded: boole
   const pathname = usePathname();
   const current = activeVisitorTab(pathname);
   return (
-    <nav aria-label="Quick links" data-shell="bottom-bar" data-visitor className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <ul className="grid grid-cols-5">
+    <Bar label="Quick links" visitor>
         {VISITOR_TABS.map((t) => {
           if (t.key === "menu") return <li key={t.key} className="min-w-0"><MenuTab menu={menu} member={null} t={t} sessionEnded={sessionEnded} /></li>;
           const active = current?.key === t.key;
@@ -132,7 +187,6 @@ function VisitorBar({ menu, sessionEnded }: { menu: BarMenu; sessionEnded: boole
             </li>
           );
         })}
-      </ul>
-    </nav>
+    </Bar>
   );
 }

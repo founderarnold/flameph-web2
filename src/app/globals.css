@@ -92,8 +92,18 @@
   --font-display: var(--font-heading), var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
-html { -webkit-text-size-adjust: 100%; }
+/*
+ * Phone bottom bar (navigation Phase 8). --bottom-bar is the room it takes: 56px tabs + 1px border + the home-indicator
+ * safe area. Page content, the footer, sticky contact bars and "scroll this field into view" all keep clear of it.
+ * From 768px the bar is hidden and the room is 0.
+ */
+:root { --bottom-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { :root { --bottom-bar: 0px; } }
+html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(var(--bottom-bar) + 0.75rem); }
 body {
+  /* Landscape iPhones: keep content out of the notch and rounded corners (viewport-fit=cover). */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   background: var(--bg);
   color: var(--fg);
   font-size: 16px;

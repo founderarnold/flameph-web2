@@ -349,15 +349,24 @@ export const PLATFORM_LINKS: MenuLink[] = PLATFORMS.filter((p) => !p.here).map((
   ...(p.newTab ? { external: true, newTab: true } : { external: true }),
 }));
 
-/** The Create (+) sheet: existing pages only. Each page checks sign-in and permissions itself. */
-export const CREATE_ACTIONS: (MenuLink & { text: string })[] = [
-  { label: "Post a Community Update", text: "Share news, photos or a question with members.", href: "/new-post" },
-  { label: "Start a Group Order", text: "Gather members who need the same item and ask for a bulk price.", href: "/group-order/new" },
-  { label: "Request Professional Assistance", text: "Ask a member for a quote or a service.", href: "/requests/new" },
-  { label: "Create or Edit Your Business Page & Listing", text: "Your free directory listing and mini-website.", href: "/account/business" },
-  { label: "Post a Product on MarketplacePH", text: "List a product for sale.", href: "https://www.marketplaceph.com/sell/new", external: true },
-  { label: "Post a Job on MarketplacePH", text: "Reach applicants for your business.", href: "https://www.marketplaceph.com/jobs/post", external: true },
-].map((a) => ({ ...a, description: a.text, who: "member" as const, access: "member" as const }));
+/**
+ * The Create (+) sheet (navigation Phase 8, owner 6 Dec 2026): the six actions the owner listed, in the owner's order,
+ * then Start a Group Order (kept so group ordering stays one tap away). Existing pages only; nothing is rebuilt here.
+ * Each page checks sign-in and permissions itself, so the sheet never offers a page the member can't use: MarketplacePH
+ * checks seller and employer details, the Pages builder and flameph.org pages check the FLAME PH account.
+ * Products and jobs open MarketplacePH (not copied here); the business page opens the existing mini-website builder,
+ * already signed in: the same address as builderHref("/build") in src/lib/minisites.ts (written out because the build
+ * scripts read this file on its own; a test checks the two match).
+ */
+export const CREATE_ACTIONS: (MenuLink & { text: string })[] = ([
+  { label: "Post a Product", text: "List a product for sale on MarketplacePH.", href: "https://www.marketplaceph.com/sell/new", external: true, icon: "box", keywords: "sell product listing benta marketplace" },
+  { label: "Create a Business Page", text: "Make your free mini-website with call and Messenger buttons.", href: "/sso/authorize?client=flamephpages&return=https%3A%2F%2Fpages.flameph.org%2Fbuild", icon: "globe", keywords: "mini-website landing page website" },
+  { label: "Post a Community Update", text: "Share news, photos or a question with members.", href: "/new-post", icon: "chat", keywords: "post feed share update" },
+  { label: "Request Professional Assistance", text: "Ask a member for a quote or a service.", href: "/requests/new", icon: "hands", keywords: "quote service professional help" },
+  { label: "Post a Job", text: "Reach applicants for your business on MarketplacePH Jobs.", href: "https://www.marketplaceph.com/jobs/post", external: true, icon: "briefcase", keywords: "hiring trabaho job vacancy" },
+  { label: "Create a Business Listing", text: "Your free listing in the FLAME PH Business Directory.", href: "/account/business", icon: "store", keywords: "directory listing negosyo" },
+  { label: "Start a Group Order", text: "Gather members who need the same item and ask for a bulk price.", href: "/group-order/new", icon: "users", keywords: "group order bulk tipid buy together" },
+] as (MenuLink & { text: string })[]).map((a) => ({ ...a, description: a.text, who: "member" as const, access: "member" as const }));
 
 /** What the phone menu shows about a signed-in member. Comes from data the page already loads (no query when the menu opens). */
 export type MenuMember = {
