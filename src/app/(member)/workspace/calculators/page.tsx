@@ -12,8 +12,12 @@ export const metadata = { title: "Business calculators" };
  * The 15 business calculators inside Workspace. The same picker and the same calculator pages as
  * /business-calculators (kept as it is), so every result is identical; only the frame around them is the member app.
  */
-export default async function WorkspaceCalculators() {
-  await requireUser("/workspace/calculators");
+export default async function WorkspaceCalculators({ searchParams }: { searchParams: Promise<{ calc?: string }> }) {
+  // Navigation Phase 10: a calculator link (More page, menu search) keeps its calculator through the sign-in step.
+  const { calc } = await searchParams;
+  const known = typeof calc === "string" && CALCULATORS.some((c) => c.id === calc);
+  if (known) await requireUser(`/workspace/calculators?calc=${encodeURIComponent(calc)}`);
+  else await requireUser("/workspace/calculators");
   const lang = await getLang();
   return (
     <TabShell title="Business calculators" fil="Libreng calculators para sa negosyo"
