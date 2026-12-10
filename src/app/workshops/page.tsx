@@ -9,7 +9,7 @@ import { meta } from "@/lib/meta";
 
 export const metadata = meta("Educational Workshops", "Hands-on workshops for MSMEs, aspiring entrepreneurs, LGUs, barangays and schools.", "/workshops");
 
-export default async function Page({ searchParams }: { searchParams: Promise<SeatResult & { attend?: string; region?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<SeatResult & { attend?: string; region?: string; look?: string }> }) {
   const sp = await searchParams;
   const { upcoming, past } = await eventsByType(["workshop"]);
   return (

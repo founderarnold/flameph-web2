@@ -6,8 +6,8 @@ import type { PilotCity } from "@/lib/workshops";
  * Region, then province, then city or municipality, for the pilot regions only. Sends the official city code ("city").
  * The page passes the city list (from src/lib/workshops.ts on the server), so the full national list stays off the phone.
  */
-export function PilotCityPicker({ cities: all, regions, start, idPrefix = "wk" }: {
-  cities: PilotCity[]; regions: readonly { code: string; label: string }[]; start?: string | null; idPrefix?: string;
+export function PilotCityPicker({ cities: all, regions, start, idPrefix = "wk", name = "city" }: {
+  cities: PilotCity[]; regions: readonly { code: string; label: string }[]; start?: string | null; idPrefix?: string; name?: string;
 }) {
   const first = all.find((c) => c.code === start);
   const [region, setRegion] = useState<string>(first?.region ?? "");
@@ -36,7 +36,7 @@ export function PilotCityPicker({ cities: all, regions, start, idPrefix = "wk" }
       </div>
       <div>
         <label htmlFor={`${idPrefix}-city`} className="label">City or municipality <span className="text-flame-strong" aria-hidden>*</span></label>
-        <select id={`${idPrefix}-city`} name="city" className="input" required disabled={!prov} value={city} onChange={(e) => setCity(e.target.value)}>
+        <select id={`${idPrefix}-city`} name={name} className="input" required disabled={!prov} value={city} onChange={(e) => setCity(e.target.value)}>
           <option value="">Choose…</option>
           {cities.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
         </select>
