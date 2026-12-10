@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -19,8 +19,8 @@ export const CLIENTS: Record<string, Client> = {
     origins: ["https://pos.flameph.org"],
     secretEnv: "SSO_SECRET_FLAMEPOS",
   },
-  marketplaceph: { callback: "https://www.marketplaceph.com/auth/flame", origins: ["https://www.marketplaceph.com", "https://marketplaceph.com"] },
-  negosyodepot: { callback: "https://www.negosyodepot.com/auth/flame", origins: ["https://www.negosyodepot.com", "https://negosyodepot.com"] },
+  marketplaceph: { callback: "https://www.marketplaceph.com/auth/flame", origins: ["https://www.marketplaceph.com", "https://marketplaceph.com"], secretEnv: "SSO_SECRET_MARKETPLACEPH" },
+  negosyodepot: { callback: "https://www.negosyodepot.com/auth/flame", origins: ["https://www.negosyodepot.com", "https://negosyodepot.com"], secretEnv: "SSO_SECRET_NEGOSYODEPOT" },
   managerspizza: {
     callback: "https://www.managerspizza.com/auth/flame",
     origins: ["https://www.managerspizza.com", "https://managerspizza.com"],
@@ -38,7 +38,7 @@ export type SsoClaims = { iss: string; aud: string; email: string; name?: string
 /** The secret shared with one site (its own, or SSO_SECRET). */
 const secret = (client?: string) => {
   const env = (client && CLIENTS[client]?.secretEnv) || "SSO_SECRET";
-  const s = process.env[env];
+  const s = process.env[env] ?? process.env.SSO_SECRET;
   return s && s.length >= 32 ? s : null; // refuse to run with a missing or weak secret
 };
 export const ssoEnabled = (client?: string) => secret(client) !== null;
@@ -47,6 +47,53 @@ const peer = (c: { iss?: string; aud: string }) => (c.aud === HUB ? c.iss : c.au
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 const mac = (key: string, data: string) => createHmac("sha256", key).update(data).digest();
+export const randomToken = (bytes = 24) => randomBytes(bytes).toString("base64url");
+export const tokenHash = (value: string) => createHash("sha256").update(value).digest("hex");
+
+type SiteCall = Record<string, unknown> & { iss: string; aud: string; typ: string; jti: string; iat: number; exp: number };
+
+export function verifySiteCall(client: string, purpose: string, token: string): SiteCall | null {
+  const key = secret(client);
+  const [version, body, signature] = token.split(".");
+  if (!key || version !== "v1" || !body || !signature) return null;
+  const expected = mac(key, `${purpose}.${body}`);
+  const supplied = Buffer.from(signature, "base64url");
+  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(body, "base64url").toString()) as SiteCall;
+    const now = Math.floor(Date.now() / 1000);
+    if (claims.iss !== client || claims.aud !== HUB || claims.typ !== purpose || !CLIENTS[client]) return null;
+    if (!Number.isSafeInteger(claims.iat) || !Number.isSafeInteger(claims.exp) || claims.exp <= now || claims.iat > now + 30 || claims.exp - claims.iat > 300) return null;
+    if (typeof claims.jti !== "string" || claims.jti.length < 16 || claims.jti.length > 200) return null;
+    return claims;
+  } catch { return null; }
+}
+
+export async function consumeSiteCall(admin: SupabaseClient, claims: SiteCall) {
+  const inserted = await admin.from("ecosystem_sso_replay").insert({
+    jti: claims.jti,
+    client_id: claims.iss,
+    purpose: claims.typ,
+    expires_at: new Date(claims.exp * 1000).toISOString(),
+  });
+  return !inserted.error;
+}
+
+export async function createAuthorizationCode(admin: SupabaseClient, userId: string, client: string, redirectUri: string, nonce: string) {
+  const identity = await admin.from("ecosystem_sso_subjects").upsert({
+    user_id: userId,
+    revoked_at: null,
+    session_started_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "user_id", ignoreDuplicates: false }).select("subject").single();
+  if (identity.error || !identity.data?.subject) return null;
+  const code = randomToken(32);
+  const saved = await admin.from("ecosystem_sso_codes").insert({
+    code_hash: tokenHash(code), user_id: userId, client_id: client,
+    redirect_uri: redirectUri, nonce, expires_at: new Date(Date.now() + 120_000).toISOString(),
+  });
+  return saved.error ? null : code;
+}
 
 export function signToken(c: Omit<SsoClaims, "iat" | "exp">, ttlSeconds = 120): string {
   const key = secret(peer(c));
