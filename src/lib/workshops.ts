@@ -54,6 +54,7 @@ export const WORKSHOP_ERRORS: Record<string, string> = {
   not_allowed: "This city is outside your chapter.",
   not_found: "This event is not open for registration.",
   closed: "Registration for this event is closed.",
+  preview_copy: "This is a preview copy of the site, so no notice was sent. Notices go out only from www.flameph.org.",
 };
 export const workshopError = (message: string | undefined | null) => {
   const key = Object.keys(WORKSHOP_ERRORS).find((k) => message?.includes(k));
@@ -68,3 +69,15 @@ export function signUpToRegister(path: string, eventId: string) {
   const back = `${path}${path.includes("?") ? "&" : "?"}register=${eventId}#event-${eventId}`;
   return { join: `/join?next=${encodeURIComponent(back)}`, login: `/login?next=${encodeURIComponent(back)}` };
 }
+
+/** One row of the public count (workshop_counts in 0045). Cities with no verified sign-ups have no row. */
+export type CityCount = { city_code: string; signups: number };
+
+/** The public number for one city: 0 when nobody (verified) has signed up there yet. */
+export const cityCount = (counts: CityCount[], code: string) => counts.find((c) => c.city_code === code)?.signups ?? 0;
+
+/** Verified sign-ups per pilot region, every region listed, 0 included. */
+export const regionTotals = (counts: CityCount[]) => PILOT_REGIONS.map((r) => ({
+  ...r,
+  signups: counts.reduce((n, c) => n + (pilotCity(c.city_code)?.region === r.code ? c.signups : 0), 0),
+}));

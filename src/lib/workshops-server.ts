@@ -10,9 +10,17 @@ import { pilotCity, PROGRAM_NAME } from "@/lib/workshops";
 
 type NoticeKind = "manual" | "auto" | "session";
 
+/**
+ * Real members are only ever told from the live site. Preview builds (every pull request) and local runs may share the
+ * live database, so there the notice is recorded as usual but nobody is messaged (Phase 3 rule).
+ */
+export const canMessageMembers = (env: Record<string, string | undefined> = process.env) =>
+  env.VERCEL_ENV ? env.VERCEL_ENV === "production" : env.NODE_ENV === "production" && env.WORKSHOP_SEND_LOCAL === "1";
+
 const BATCH = 10;   // members told at a time, so one notice to a few hundred people stays gentle on email and push
 
 async function deliver(userIds: string[], send: (id: string) => Promise<unknown>) {
+  if (!canMessageMembers()) { console.info(`[workshops] preview build: ${userIds.length} notice(s) not sent`); return; }
   for (let i = 0; i < userIds.length; i += BATCH) await Promise.all(userIds.slice(i, i + BATCH).map(send));
 }
 
@@ -20,7 +28,7 @@ async function deliver(userIds: string[], send: (id: string) => Promise<unknown>
 export async function sendWorkshopNotice(noticeId: number, kind: NoticeKind, cityCode: string,
   session?: { slug: string; title: string; when: string; venue: string } | null): Promise<number> {
   const admin = createAdminClient();
-  if (!admin) return 0;
+  if (!admin || !canMessageMembers()) return 0;
   try {
     const { data } = await admin.rpc("workshop_notice_recipients", { p_notice: noticeId });
     const ids = ((data ?? []) as unknown[]).map((v) => (typeof v === "string" ? v : String((v as Record<string, unknown>)?.workshop_notice_recipients ?? ""))).filter(Boolean);
@@ -54,7 +62,7 @@ export async function sendWorkshopNotice(noticeId: number, kind: NoticeKind, cit
 /** When a city passes the review number: tell its coordinators (admins and the chapter leaders whose chapter covers it). */
 export async function alertCoordinators(cityCode: string, signups: number) {
   const admin = createAdminClient();
-  if (!admin) return;
+  if (!admin || !canMessageMembers()) return;
   try {
     const { data } = await admin.rpc("workshop_city_coordinators", { p_city: cityCode });
     const ids = ((data ?? []) as unknown[]).map((v) => (typeof v === "string" ? v : String((v as Record<string, unknown>)?.workshop_city_coordinators ?? ""))).filter(Boolean);
@@ -70,6 +78,7 @@ export async function alertCoordinators(cityCode: string, signups: number) {
 
 /** A seat freed up and the first person on the waitlist got it. */
 export async function tellPromoted(userId: string, event: { title: string; slug: string | null }) {
+  if (!canMessageMembers()) return;
   await notify(userId, "workshops", {
     title: "You have a seat now",
     body: `A seat opened up in ${event.title} and it is yours. If you can no longer come, please cancel so the next person gets it.`,

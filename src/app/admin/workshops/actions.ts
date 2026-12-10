@@ -4,7 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { PROGRAM_KEY, WORKSHOP_ERRORS, pilotCity } from "@/lib/workshops";
-import { sendWorkshopNotice } from "@/lib/workshops-server";
+import { canMessageMembers, sendWorkshopNotice } from "@/lib/workshops-server";
 
 // Admin > Workshop demand (0045). Admins and chapter leaders. The database checks who may act on which city (a chapter
 // leader: their own chapter's cities), the 15 / 25 numbers and "once a week"; these call it with the coordinator's
@@ -23,6 +23,8 @@ export async function notifyCity(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin", "chapter_leader"]);
   const city = s(fd.get("city"), 10);
   if (!pilotCity(city)) redirect("/admin/workshops?err=bad_input");
+  // A preview copy of the site never messages real members (and does not use up the city's weekly notice).
+  if (!canMessageMembers()) redirect(`/admin/workshops?err=preview_copy&city=${city}#city-${city}`);
   const { data, error } = await ctx.supabase.rpc("workshop_notify_manual", { p_city: city, p_program: PROGRAM_KEY });
   if (error || !data) redirect(`/admin/workshops?err=${errKey(error?.message ?? "")}&city=${city}#city-${city}`);
   // If a session is already open there, the notice points to it; otherwise it says a workshop is being planned.
@@ -49,7 +51,7 @@ export async function openSession(fd: FormData) {
   const { data, error } = await ctx.supabase.rpc("workshop_open_session", {
     p_city: city, p_starts: starts, p_ends: ends, p_session: s(fd.get("session"), 10), p_venue: s(fd.get("venue")),
     p_capacity: Number.isInteger(capacity) ? capacity : null, p_title: s(fd.get("title"), 160), p_description: s(fd.get("description"), 4000) || null,
-    p_notify: fd.get("notify") === "on", p_program: PROGRAM_KEY,
+    p_notify: fd.get("notify") === "on" && canMessageMembers(), p_program: PROGRAM_KEY,
   });
   if (error || !data) redirect(`/admin/workshops?err=${errKey(error?.message ?? "")}&city=${city}#city-${city}`);
   const res = data as { event_id: string; notice: number | null };
