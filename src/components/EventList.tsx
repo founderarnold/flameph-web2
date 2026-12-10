@@ -1,11 +1,23 @@
+import Link from "next/link";
 import { EmptyState } from "./ui";
-import { EventRegister } from "./EventRegister";
+import { EventSeat, type SeatResult } from "./EventSeat";
 import { mediaUrl, type EventRow } from "@/lib/content";
-import { FORMS } from "@/lib/forms";
+import { seatView } from "@/lib/event-seats-server";
 
 const dt = (s: string) => new Date(s).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "full", timeStyle: "short" });
 
-export function EventList({ upcoming, past, emptyCta }: { upcoming: EventRow[]; past: EventRow[]; emptyCta: { href: string; label: string } }) {
+/**
+ * Upcoming and past events. Registering needs a FLAME PH account (0045): visitors sign up first and come back to this
+ * page (path) with registration ready to finish; members get a seat, or a waitlist place when the event is full.
+ */
+export async function EventList({ upcoming, past, emptyCta, path, result }: {
+  upcoming: EventRow[]; past: EventRow[]; emptyCta: { href: string; label: string };
+  /** This page's address, where sign-up and the seat buttons bring the member back. */
+  path: string;
+  /** The page's search params: ?register= after sign-up, ?ev=&seat= or &err= after a seat action. */
+  result?: SeatResult;
+}) {
+  const view = await seatView(upcoming.filter((e) => e.registration_open).map((e) => e.id));
   return (
     <div className="space-y-10">
       <div>
@@ -15,13 +27,13 @@ export function EventList({ upcoming, past, emptyCta }: { upcoming: EventRow[]; 
             <EmptyState title="No upcoming events yet." text="Request a free workshop for your barangay or LGU." cta={emptyCta} />
           ) : (
             upcoming.map((e) => (
-              <article key={e.id} className="card p-5">
+              <article key={e.id} id={`event-${e.id}`} className="card scroll-mt-24 p-5">
                 <p className="text-sm font-bold uppercase text-flame-strong">{e.type}</p>
-                <h3 className="mt-1 text-xl font-bold">{e.title}</h3>
+                <h3 className="mt-1 text-xl font-bold">{e.slug && (e.type === "workshop" || e.type === "training") ? <Link href={`/workshops/${e.slug}`} className="hover:underline">{e.title}</Link> : e.title}</h3>
                 <p className="mt-1 text-muted">{dt(e.starts_at)}</p>
                 <p className="text-muted">{[e.venue, e.city, e.province].filter(Boolean).join(", ") || (e.online_url ? "Online" : "")}</p>
                 {e.description && <p className="mt-3 whitespace-pre-line">{e.description}</p>}
-                {e.registration_open && <EventRegister def={FORMS["event-registration"]} eventId={e.id} title={e.title} />}
+                {e.registration_open && <EventSeat event={e} path={path} view={view} result={result} />}
               </article>
             ))
           )}

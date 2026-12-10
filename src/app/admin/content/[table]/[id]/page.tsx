@@ -5,6 +5,7 @@ import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
 import { saveRow, deleteRow } from "@/app/admin/actions";
 import { mediaUrl } from "@/lib/content";
 import { Notice } from "@/components/ui";
+import { PILOT_CITIES } from "@/lib/workshops";
 
 const toLocal = (iso: unknown) => {
   if (!iso) return "";
@@ -17,9 +18,11 @@ export default async function Edit({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const cfg = getAdminTable(table);
   if (!cfg) notFound();
-  const { db, onlyChapterLeader } = await adminContext(cfg.roles);
+  const { db, onlyChapterLeader, chapterIds } = await adminContext(cfg.roles);
   const row: Record<string, unknown> = id === "new" ? { status: table === "chapters" ? "forming" : table === "events" ? "scheduled" : undefined, registration_open: true, published: false } : ((await db.from(table).select("*").eq(PK[table] ?? "id", id).single()).data ?? {});
   if (id !== "new" && !row[PK[table] ?? "id"]) notFound();
+  // A chapter leader opens only their own chapter and its events (the list shows only those; this closes direct links).
+  if (onlyChapterLeader && id !== "new" && !(table === "chapters" ? chapterIds.includes(id) : chapterIds.includes(String(row.chapter_id ?? "")))) notFound();
 
   const signed = async (path: unknown) => (path ? (await db.storage.from("private-docs").createSignedUrl(String(path), 600)).data?.signedUrl : null);
   const privateLinks: Record<string, string | null | undefined> = {};
@@ -106,6 +109,17 @@ function FieldInput({ f, value, privateLink }: { f: AdminField; value: unknown; 
           <input id={id} name={f.name} type="file" accept="image/*" multiple className="block min-h-11" />{help}
         </div>
       );
+    case "pilotCity": {
+      const provinces = [...new Set(PILOT_CITIES.map((c) => c.province))];
+      return (
+        <div>{label}
+          <select id={id} name={f.name} defaultValue={String(value ?? "")} className="input">
+            <option value="">— None (whole province) —</option>
+            {provinces.map((p) => <optgroup key={p} label={p}>{PILOT_CITIES.filter((c) => c.province === p).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</optgroup>)}
+          </select>{help}
+        </div>
+      );
+    }
     default:
       return <div>{label}<input id={id} name={f.name} type={f.type === "url" ? "url" : "text"} defaultValue={String(value ?? "")} required={f.required} className="input" />{help}</div>;
   }

@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { friendlyDbError } from "@/lib/db-errors";
 import { adminContext } from "@/lib/admin/guard";
+import { pilotSettings } from "@/lib/workshops";
 import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
 import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
 import { autoReviewWaiting } from "@/lib/listing-auto-review";
@@ -77,8 +78,12 @@ export async function saveRow(fd: FormData) {
   // Chapter leaders may only touch their own chapter and its events.
   if (ctx.onlyChapterLeader) {
     if (tableName === "chapters" && (id === "new" || !ctx.chapterIds.includes(id))) redirect("/admin?denied=1");
+    // The chapter's location decides which cities its leader coordinates (0045), so a leader cannot change it.
+    if (tableName === "chapters") for (const k of ["region", "province", "city", "city_code"]) delete row[k];
     if (tableName === "events") {
-      const chapterId = existing?.chapter_id ?? ctx.chapterIds[0];
+      // An existing event must already belong to one of their chapters (an event with no chapter is national: admins
+      // and editors only). A new one goes under their chapter. Same rule in the database (0045 events_leader_* policies).
+      const chapterId = existing ? existing.chapter_id : ctx.chapterIds[0];
       if (!chapterId || !ctx.chapterIds.includes(chapterId)) redirect("/admin?denied=1");
       row.chapter_id = chapterId;
     }
@@ -339,4 +344,19 @@ export async function saveEcosystemSwitches(fd: FormData) {
   await ecosystemLog(ctx.db, "flameph", ctx.user.id, "switch_change", [], "ok", `badges=${value.badges} sso=${value.sso}`);
   if (!value.badges && (before?.value as { badges?: boolean } | undefined)?.badges !== false) await notifySites(ctx.db, null, "switch_change");
   redirect("/admin/settings?switches=1");
+}
+
+/** Workshop Pilot switch and numbers (0045). Public row (the Workshops page reads it); the database reads it too. */
+export async function saveWorkshopPilot(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const whole = (k: string, d: number, min: number) => { const v = Math.round(Number(fd.get(k))); return Number.isFinite(v) && v >= min && v <= 1000 ? v : d; };
+  const { data: before } = await ctx.db.from("settings").select("value").eq("key", "workshop_pilot").maybeSingle();
+  const old = pilotSettings(before?.value);
+  const review = whole("review_threshold", old.review_threshold, 2);
+  const value = { ...old, enabled: fd.get("enabled") === "on", review_threshold: review, manual_min: Math.min(whole("manual_min", old.manual_min, 1), review) };
+  await ctx.db.from("settings").upsert({ key: "workshop_pilot", value, is_public: true, updated_at: new Date().toISOString() });
+  await ctx.audit("workshop_pilot_settings", "settings", "workshop_pilot", { before: before?.value ?? null, after: value });
+  revalidateTag("settings");
+  revalidatePath("/workshops");
+  redirect("/admin/settings?pilot=1#workshop-pilot");
 }

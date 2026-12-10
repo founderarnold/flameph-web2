@@ -41,6 +41,9 @@ export type EventRow = {
   id: string; type: string; title: string; description: string | null; starts_at: string; ends_at: string | null;
   venue: string | null; city: string | null; province: string | null; online_url: string | null; status: string;
   capacity: number | null; registration_open: boolean; chapter_id?: string | null; attendance_actual: number | null; photos: string[];
+  slug?: string | null;
+  /** Workshop Pilot (0045): the program, the official city code and AM / PM / whole day. */
+  program_key?: string | null; city_code?: string | null; session?: string | null;
 };
 
 export async function eventsByType(types: string[]) {
