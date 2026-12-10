@@ -15,6 +15,8 @@ export type Settings = {
   hero_image?: string | null;
   /** Workshop Pilot switch and numbers (0045). Off until an admin turns it on in Admin > Settings. */
   workshop_pilot?: { enabled?: boolean; review_threshold?: number; manual_min?: number; regions?: string[]; program_name?: string };
+  /** Sponsors, kiosks and ad placements switches (0046). All off; read with sponsorFlags() in src/lib/sponsor-flags.ts. */
+  sponsor_pilot?: unknown;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
