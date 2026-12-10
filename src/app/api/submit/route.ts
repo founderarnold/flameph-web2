@@ -68,8 +68,9 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page
 
-  if (def.type === "event-registration" && eventId && email) {
-    await admin.from("event_registrations").insert({ event_id: eventId, user_id: userId, full_name: name, email, mobile: mobile ?? null, city: clean.city ?? null });
+  if (def.type === "event-registration" && eventId && supabase) {
+    // Same seat rules as the event cards: verified account, no double booking, waitlist when full (0045).
+    await supabase.rpc("event_take_seat", { p_event: eventId });
   }
 
   const lines = Object.entries(clean).map(([k, v]) => `${k}: ${v}`).join("\n");

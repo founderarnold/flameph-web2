@@ -18,7 +18,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [{ data: p }, { data: biz }, { data: regs }, { count: aiCount }, { data: verificationData }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
     supabase.from("businesses").select("*").eq("owner_id", user.id).limit(1).maybeSingle(),
-    supabase.from("event_registrations").select("id, created_at, events(title, starts_at, city)").eq("user_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("event_registrations").select("id, created_at, status, events(title, starts_at, city, slug, type)").eq("user_id", user.id).neq("status", "cancelled").order("created_at", { ascending: false }),
     supabase.from("ai_conversations").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     supabase.rpc("account_verification_status"),
   ]);
@@ -152,8 +152,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {regs && regs.length > 0 ? (
               <ul className="mt-2 space-y-1">
                 {regs.map((r) => {
-                  const e = (Array.isArray(r.events) ? r.events[0] : r.events) as { title: string; starts_at: string; city: string | null } | null;
-                  return <li key={r.id}>{e?.title} <span className="text-sm text-muted">· {e && new Date(e.starts_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}</span></li>;
+                  const e = (Array.isArray(r.events) ? r.events[0] : r.events) as { title: string; starts_at: string; city: string | null; slug: string | null; type: string } | null;
+                  const page = e?.slug && (e.type === "workshop" || e.type === "training") ? `/workshops/${e.slug}` : null;
+                  return <li key={r.id}>{page ? <Link href={page} className="underline">{e?.title}</Link> : e?.title} <span className="text-sm text-muted">· {e && new Date(e.starts_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}{r.status === "waitlisted" ? " · on the waitlist" : ""}</span></li>;
                 })}
               </ul>
             ) : <p className="mt-1 text-muted">None yet. <Link href="/workshops" className="underline">See events</Link></p>}

@@ -220,7 +220,9 @@ export const FORMS: Record<string, FormDef> = {
     success: "Salamat! We'll contact you to plan the workshop.",
   },
   "event-registration": {
-    type: "event-registration", title: "Register for this event",
+    // Members only since 0045: registering needs a verified account (seats and waitlist). Event cards no longer show
+    // this form; they send visitors to sign up and give members a one-press seat (src/components/EventSeat.tsx).
+    type: "event-registration", title: "Register for this event", membersOnly: true,
     fields: [name, email, mobile, city, { name: "business", label: "Business name (if any)" }],
     success: "You're registered! We'll email you the details.",
   },

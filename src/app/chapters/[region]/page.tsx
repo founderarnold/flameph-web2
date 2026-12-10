@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHero, Section, EmptyState } from "@/components/ui";
 import { EventList } from "@/components/EventList";
+import type { SeatResult } from "@/components/EventSeat";
 import { JoinLeave } from "@/components/people/JoinLeave";
 import { list, type EventRow } from "@/lib/content";
 import { meta } from "@/lib/meta";
@@ -20,8 +21,9 @@ export async function generateMetadata({ params }: { params: Promise<{ region: s
 const STATUS: Record<string, string> = { active: "Active", forming: "Forming", inactive: "Inactive" };
 
 /** One region's chapters and events (NCR, Calabarzon, Central Luzon). Same data and admin editing as /chapters and the events pages. */
-export default async function RegionPage({ params }: { params: Promise<{ region: string }> }) {
+export default async function RegionPage({ params, searchParams }: { params: Promise<{ region: string }>; searchParams: Promise<SeatResult> }) {
   const r = regionBySlug((await params).region);
+  const result = await searchParams;
   if (!r) notFound();
   const back = `/chapters/${r.slug}`;
   const [allChapters, allEvents, session] = await Promise.all([
@@ -90,7 +92,7 @@ export default async function RegionPage({ params }: { params: Promise<{ region:
       </Section>
 
       <Section title={`Events in ${r.name}`}>
-        <EventList upcoming={upcoming} past={past} emptyCta={{ href: "/workshops#request", label: "Request a free workshop" }} />
+        <EventList upcoming={upcoming} past={past} emptyCta={{ href: "/workshops#request", label: "Request a free workshop" }} path={back} result={result} />
         <p className="mt-6 text-sm text-muted">Online events for everyone are on <Link href="/trainings-webinars" className="font-semibold text-mph underline">Trainings and webinars</Link>.</p>
       </Section>
     </>

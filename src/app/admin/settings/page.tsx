@@ -1,10 +1,11 @@
 import { POLICY_VERSION } from "@/lib/policy";
 import { adminContext } from "@/lib/admin/guard";
-import { saveEcosystemSwitches, saveSettings } from "../actions";
+import { saveEcosystemSwitches, saveSettings, saveWorkshopPilot } from "../actions";
+import { pilotSettings } from "@/lib/workshops";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
 import { Notice } from "@/components/ui";
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string; pilot?: string }> }) {
   const sp = await searchParams;
   const { db } = await adminContext(["super_admin", "admin"]);
   const { data } = await db.from("settings").select("key,value");
@@ -12,6 +13,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const n = (label: string, name: string, v: number | undefined) => <div><label className="label" htmlFor={name}>{label}</label><input id={name} name={name} type="number" min={0} step="any" defaultValue={v ?? ""} className="input" /></div>;
   const t = (label: string, name: string, v?: string | null, type = "text") => <div><label className="label" htmlFor={name}>{label}</label><input id={name} name={name} type={type} defaultValue={v ?? ""} className="input" /></div>;
   const eco = ((data ?? []).find((r) => r.key === "ecosystem")?.value ?? {}) as { badges?: boolean; sso?: boolean };
+  const pilot = pilotSettings((data ?? []).find((r) => r.key === "workshop_pilot")?.value);
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-primary">Settings</h1>
@@ -25,6 +27,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <label className="flex items-start gap-3"><input type="checkbox" name="badges" defaultChecked={eco.badges === true} className="mt-1 h-5 w-5" />
           <span><strong>Badges on the other sites (consent 3).</strong> <span className="text-sm text-muted">Off: no badge is shared with anyone, and both sites drop all badges within 10 minutes. The flameph.org badge is not affected.</span></span></label>
         <button className="btn btn-primary">Save switches</button>
+      </form>
+      {sp.pilot && <Notice tone="ok">Workshop pilot saved. The Workshops page updates within 5 minutes.</Notice>}
+      <form action={saveWorkshopPilot} id="workshop-pilot" className="card scroll-mt-24 space-y-3 p-5" aria-labelledby="pilot-h">
+        <h2 id="pilot-h" className="font-bold">Workshop pilot (I want to attend)</h2>
+        <p className="text-sm text-muted">Shows &quot;I want to attend&quot; and the sign-ups per city on /workshops, for NCR, CALABARZON and Central Luzon. Off: the form and counts are hidden; nothing already saved is lost.</p>
+        <label className="flex items-start gap-3"><input type="checkbox" name="enabled" defaultChecked={pilot.enabled} className="mt-1 h-5 w-5" /><span><strong>Pilot on</strong></span></label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className="label" htmlFor="review_threshold">Review number: members are told automatically and the city is flagged</label><input id="review_threshold" name="review_threshold" type="number" min={2} max={1000} defaultValue={pilot.review_threshold} className="input" /></div>
+          <div><label className="label" htmlFor="manual_min">Coordinators may send a notice by hand from</label><input id="manual_min" name="manual_min" type="number" min={1} max={1000} defaultValue={pilot.manual_min} className="input" /></div>
+        </div>
+        <button className="btn btn-primary">Save workshop pilot</button>
       </form>
       <form action={saveSettings} className="space-y-6">
         <fieldset className="card space-y-3 p-5"><legend className="px-1 font-bold">Official social media (leave empty to hide)</legend>

@@ -3,7 +3,9 @@ import type { Role } from "@/lib/auth";
 export type AdminField = {
   name: string;
   label: string;
-  type: "text" | "textarea" | "number" | "date" | "datetime" | "bool" | "select" | "image" | "images" | "privateFile" | "links" | "benefits" | "url" | "tags";
+  type: "text" | "textarea" | "number" | "date" | "datetime" | "bool" | "select" | "image" | "images" | "privateFile" | "links" | "benefits" | "url" | "tags"
+    /** A city or municipality of the Workshop Pilot regions; saves its official PSGC code (0045). */
+    | "pilotCity";
   options?: string[];
   required?: boolean;
   help?: string;
@@ -164,6 +166,7 @@ export const ADMIN_TABLES: AdminTable[] = [
     fields: [
       { name: "name", label: "Chapter name", type: "text", required: true },
       { name: "region", label: "Region", type: "text" }, { name: "province", label: "Province", type: "text" }, { name: "city", label: "City / Municipality", type: "text" },
+      { name: "city_code", label: "Workshop area (official city)", type: "pilotCity", help: "Decides which cities this chapter's leader coordinates in Workshop demand. Leave empty for a province chapter (with City empty): its leader then covers every city in the province. Only admins and editors can change the location fields." },
       { name: "leader_name", label: "Leader name", type: "text" }, { name: "description", label: "Description", type: "textarea" },
       { name: "contact_url", label: "Contact link (Facebook group, etc.)", type: "url" },
       { name: "status", label: "Status", type: "select", options: ["forming", "active", "inactive"], required: true },
