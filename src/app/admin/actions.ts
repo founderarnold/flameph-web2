@@ -1,6 +1,8 @@
 "use server";
 import { log as ecosystemLog, notifySites } from "@/lib/ecosystem-sso";
+import { after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { runSeatJobs } from "@/lib/workshops-server";
 import { redirect } from "next/navigation";
 import { friendlyDbError } from "@/lib/db-errors";
 import { adminContext } from "@/lib/admin/guard";
@@ -93,6 +95,9 @@ export async function saveRow(fd: FormData) {
   if (res.error) redirect(`/admin/content/${tableName}/${id}?error=${encodeURIComponent(friendlyDbError(res.error, "this item"))}`);
   const newId = String((res.data as unknown as Record<string, unknown>)[pk]);
   await ctx.audit(id === "new" ? "create" : "update", tableName, newId, { fields: Object.keys(row) });
+  // Events (0048): a moved or cancelled session is recorded by the database; tell the people registered now, and
+  // offer any new seats to the waitlist. Same steps as Admin > Workshop demand and the hourly job.
+  if (tableName === "events" && id !== "new") after(() => runSeatJobs());
   revalidateTag("content"); revalidateTag("stats");
   revalidatePath("/", "layout");
   redirect(`/admin/content/${tableName}?saved=1`);
@@ -353,7 +358,10 @@ export async function saveWorkshopPilot(fd: FormData) {
   const { data: before } = await ctx.db.from("settings").select("value").eq("key", "workshop_pilot").maybeSingle();
   const old = pilotSettings(before?.value);
   const review = whole("review_threshold", old.review_threshold, 2);
-  const value = { ...old, enabled: fd.get("enabled") === "on", review_threshold: review, manual_min: Math.min(whole("manual_min", old.manual_min, 1), review) };
+  const offerHours = Math.round(Number(fd.get("offer_hours")));
+  const value = { ...old, enabled: fd.get("enabled") === "on", review_threshold: review, manual_min: Math.min(whole("manual_min", old.manual_min, 1), review),
+    // 0048: hours the next person on a waitlist has to confirm a freed seat (0 = give it at once). QR check-in stays off.
+    offer_hours: Number.isFinite(offerHours) && offerHours >= 0 && offerHours <= 168 ? offerHours : old.offer_hours, qr_attendance: false };
   await ctx.db.from("settings").upsert({ key: "workshop_pilot", value, is_public: true, updated_at: new Date().toISOString() });
   await ctx.audit("workshop_pilot_settings", "settings", "workshop_pilot", { before: before?.value ?? null, after: value });
   revalidateTag("settings");

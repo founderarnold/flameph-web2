@@ -5,8 +5,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-next";
 import { PROGRAM_KEY, SESSION_PREFS, WORKSHOP_ERRORS, pilotCity } from "@/lib/workshops";
-import { alertCoordinators, sendWorkshopNotice, tellPromoted } from "@/lib/workshops-server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { alertCoordinators, runSeatJobs, sendWorkshopNotice } from "@/lib/workshops-server";
 
 // Workshop Pilot member actions (0045). Every rule (verified account, pilot cities, one row per city, seat limits,
 // waitlist order) is enforced by the database; these only pass the member's choice on and send any notice that is due.
@@ -58,6 +57,7 @@ export async function takeSeat(fd: FormData) {
   const { data, error } = await supabase.rpc("event_take_seat", { p_event: eventId });
   if (error) redirect(back(path, { ev: eventId, err: errorKey(error.message) }, `event-${eventId}`));
   const res = data as { status: string; position: number | null };
+  after(() => runSeatJobs());   // taking a seat may have ended offers that ran out and moved them on
   revalidatePath(path.split("?")[0]);
   redirect(back(path, { ev: eventId, seat: res.status, ...(res.position ? { pos: String(res.position) } : {}) }, `event-${eventId}`));
 }
@@ -67,17 +67,29 @@ export async function cancelSeat(fd: FormData) {
   const path = safeNext(s(fd.get("path"), 300), "/workshops");
   if (!eventId) redirect(path);
   const { supabase } = await requireUser(path);
-  const { data: promoted, error } = await supabase.rpc("event_cancel_seat", { p_event: eventId });
+  const { error } = await supabase.rpc("event_cancel_seat", { p_event: eventId });
   if (error) redirect(back(path, { ev: eventId, err: errorKey(error.message) }, `event-${eventId}`));
-  if (typeof promoted === "string" && uuid(promoted)) {
-    after(async () => {
-      const admin = createAdminClient();
-      const { data: ev } = admin ? await admin.from("events").select("title, slug, type").eq("id", eventId).maybeSingle() : { data: null };
-      await tellPromoted(promoted, { title: ev?.title ?? "your event", slug: ev && ["workshop", "training"].includes(ev.type) ? ev.slug : null });
-    });
-  }
+  // The freed seat is offered to the next eligible person on the waitlist (0048); tell them now.
+  after(() => runSeatJobs());
   revalidatePath(path.split("?")[0]);
   redirect(back(path, { ev: eventId, seat: "cancelled" }, `event-${eventId}`));
+}
+
+/** Answer a seat offer: yes = confirmed seat; no = the offer moves to the next person in line (0048). */
+export async function respondOffer(fd: FormData) {
+  const eventId = uuid(s(fd.get("event"), 40));
+  const path = safeNext(s(fd.get("path"), 300), "/workshops");
+  if (!eventId) redirect(path);
+  const accept = fd.get("answer") === "yes";
+  const { supabase } = await requireUser(`${path}#event-${eventId}`);
+  const { error } = await supabase.rpc("event_offer_respond", { p_event: eventId, p_accept: accept });
+  if (error) {
+    after(() => runSeatJobs());
+    redirect(back(path, { ev: eventId, err: errorKey(error.message) }, `event-${eventId}`));
+  }
+  after(() => runSeatJobs());
+  revalidatePath(path.split("?")[0]);
+  redirect(back(path, { ev: eventId, seat: accept ? "confirmed" : "declined" }, `event-${eventId}`));
 }
 
 /** The database refusal as a short key for the page (shown in plain words from WORKSHOP_ERRORS). */
