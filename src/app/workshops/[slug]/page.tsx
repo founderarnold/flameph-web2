@@ -5,20 +5,17 @@ import { EventSeat, type SeatResult } from "@/components/EventSeat";
 import { list, type EventRow } from "@/lib/content";
 import { seatView } from "@/lib/event-seats-server";
 import { meta } from "@/lib/meta";
-import { SESSION_LABEL } from "@/lib/workshops";
+import { SESSION_LABEL, googleCalendarUrl, sessionWhen } from "@/lib/workshops";
 
 // One workshop or training session (0045): date, AM / PM, venue, seats and the register / waitlist button.
 // Same events rows the admin Events editor and Admin > Workshop demand create; published sessions only.
+// Phase 4 (0048): "Add to my calendar" (file + Google link) from the same row, and an "updated" note after a
+// reschedule, so the page, the calendar, the reminder and the change notice always show the same details.
 
 const find = async (slug: string) =>
   (await list<EventRow & { published: boolean }>({ table: "events", filters: { slug, type: ["workshop", "training"] }, limit: 1 }))[0] ?? null;
 
-const when = (e: EventRow) => {
-  const opts = { timeZone: "Asia/Manila", dateStyle: "full", timeStyle: "short" } as const;
-  const start = new Date(e.starts_at).toLocaleString("en-PH", opts);
-  const end = e.ends_at ? new Date(e.ends_at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", timeStyle: "short" }) : null;
-  return end ? `${start} to ${end}` : start;
-};
+const when = (e: EventRow) => sessionWhen(e.starts_at, e.ends_at);
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const e = await find((await params).slug);
@@ -46,6 +43,16 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
               {place && <div><dt className="text-sm font-bold uppercase text-muted">Where</dt><dd className="mt-1">{place}</dd></div>}
               {e.capacity != null && <div><dt className="text-sm font-bold uppercase text-muted">Seats</dt><dd className="mt-1">{e.capacity}</dd></div>}
             </dl>
+            {e.status === "cancelled" && <p className="rounded-xl bg-warn-soft p-3 font-semibold text-warn">This session has been cancelled. Everyone registered was told. See other dates on the Workshops page.</p>}
+            {e.status === "scheduled" && (e.schedule_version ?? 0) > 0 && e.rescheduled_at && (
+              <p className="rounded-xl bg-warn-soft p-3 text-sm font-semibold">Updated {new Date(e.rescheduled_at).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}: the date, time or venue above is the latest. Everyone registered was told.</p>
+            )}
+            {open && (
+              <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                <a href={`${path}/calendar`} className="font-semibold text-primary underline" download>Add to my calendar (.ics)</a>
+                <a href={googleCalendarUrl({ ...e, slug })} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Add to Google Calendar</a>
+              </p>
+            )}
             {e.description && <p className="whitespace-pre-line text-[15px] leading-7">{e.description}</p>}
             <p className="text-sm text-muted">Free for participants. Bring a notebook; a phone helps for the AI tools part but is not required.</p>
           </div>
