@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Notice, PageHero, Section } from "@/components/ui";
 import { History, OfferTerms, StatusSteps, Summary, offerState, type Detail } from "@/components/sponsors/SponsorParts";
 import { requireUser } from "@/lib/auth";
+import { getSettings } from "@/lib/settings";
+import { sponsorFlags } from "@/lib/sponsor-flags";
 import { SPONSOR_MONEY_NOTICE, sponsorError } from "@/lib/sponsors";
 import { answerOffer, withdrawApplication } from "../../actions";
 
@@ -29,6 +31,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const x = data as Detail;
   const open = x.offers[0] && x.can.answer ? x.offers[0] : null;
   const accepted = x.offers.find((o) => o.accepted_at && !o.withdrawn_at) ?? null;
+  // Phase 6: a confirmed sponsor makes their sponsor card from their public listing (only while the builder is on).
+  const cardLink = x.application.mine && (x.application.status === "confirmed" || x.application.status === "delivered")
+    && sponsorFlags((await getSettings()).sponsor_pilot).campaigns;
   return (
     <>
       <PageHero fil="Sponsor an Event" title={x.event?.title ?? "Notify me when an event opens in my area"} intro={x.business.name} />
@@ -38,6 +43,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {sp.done && DONE[sp.done] && <Notice tone="ok">{DONE[sp.done]}</Notice>}
             {sp.err && <Notice tone="danger">{sponsorError(sp.err)}</Notice>}
             <div className="card p-5"><h2 className="mb-3 text-lg font-extrabold">Where your application is</h2><StatusSteps status={x.application.status} /></div>
+            {cardLink && (
+              <div className="card p-5"><h2 className="text-lg font-extrabold">Your sponsor card</h2>
+                <p className="mt-1 text-[15px]">Make the card that shows in the places and dates of your offer, from your public listing. The FLAME PH team approves it first.</p>
+                <p className="mt-3"><Link href={`/account/campaigns/new?kind=workshop_sponsor&application=${x.application.id}`} className="btn btn-primary btn-sm">Make my sponsor card</Link>
+                  {" "}<Link href="/account/campaigns" className="btn btn-outline btn-sm">My campaigns</Link></p></div>
+            )}
 
             {open && (
               <div id="offer" className="card scroll-mt-24 border-2 border-flame p-5">

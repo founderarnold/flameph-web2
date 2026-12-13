@@ -34,6 +34,7 @@ export const DELIVERABLE_CHANNELS = {
   event_meet_sponsors: "FLAMEPH.org event page: Meet the Sponsors",
   home_sponsor_spotlight: "FLAMEPH.org homepage: Workshop Sponsor Spotlight",
   chapter_locality: "FLAMEPH.org chapter / city page",
+  events_list_block: "FLAMEPH.org Workshops / Events & Expos list",
   kiosk: "Kiosk at the event",
   facebook: "FLAME PH Facebook",
   negosyo_tv: "Negosyo TV on YouTube",
