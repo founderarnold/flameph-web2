@@ -4,6 +4,8 @@ import { SubmissionForm } from "@/components/SubmissionForm";
 import { Faq } from "@/components/Faq";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
+import { getSettings } from "@/lib/settings";
+import { sponsorFlags } from "@/lib/sponsor-flags";
 
 export const metadata = meta("Join as Partner or Sponsor a Workshop", "LGUs, agencies, companies, schools and NGOs can partner with FLAME PH or sponsor a free entrepreneurship workshop.", "/get-involved/workshop-partner");
 
@@ -22,7 +24,9 @@ const FAQ = [
   { q: "Can we choose the location and audience?", a: "Yes. Tell us the area and group you want to help, and we will plan the workshop around them." },
 ];
 
-export default function Page() {
+export default async function Page() {
+  // Workshop Pilot Phase 5: local businesses wanting a kiosk or a local sponsorship go to Sponsor an Event (switch on only).
+  const sponsorsOpen = sponsorFlags((await getSettings()).sponsor_pilot).sponsor_onboarding;
   return (
     <>
       <PageHero status="live" fil="Makipag-partner o mag-sponsor" title="Join as Partner or Sponsor a Workshop" path="/get-involved/workshop-partner"
@@ -41,6 +45,7 @@ export default function Page() {
           <div className="space-y-4">
             <Faq items={FAQ} />
             <p className="text-sm text-muted">Already have a date and venue? <Link href="/workshops/request" className="font-semibold text-primary underline">Request a workshop</Link> instead.</p>
+            {sponsorsOpen && <p className="text-sm text-muted">A local business that wants a kiosk, or to sponsor one workshop in your city? <Link href="/get-involved/sponsor-event#events" className="font-semibold text-primary underline">Sponsor an Event</Link> shows the open events and kiosks.</p>}
           </div>
         </div>
       </Section>
