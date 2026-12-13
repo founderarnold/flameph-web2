@@ -6,6 +6,8 @@
 -- Cities: Imus 0402109000 and Bacoor 0402103000 (Cavite), Calamba 0403405000 (Laguna), Alburquerque 0701201000 (Bohol,
 --         outside the pilot).
 
+-- 0048 adds seat offers; offer_hours 0 gives a freed seat straight away, as 0045 did (ignored before 0048).
+update public.settings set value = value || '{"offer_hours": 0}' where key = 'workshop_pilot';
 insert into auth.users (id, email, email_confirmed_at)
 select ('00000000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'm' || n || '@x.test', now() from generate_series(1, 30) n;
 insert into auth.users (id, email, email_confirmed_at) values
@@ -178,7 +180,9 @@ do $$ declare ev uuid := (select (r->>'event_id')::uuid from s1); r jsonb; begin
   if (select count(*) from public.event_registrations where event_id = ev and status = 'confirmed') <> 2 then raise exception 'OVERBOOKED'; end if;
   raise notice 'capacity 2: two confirmed, then waitlist 1 and 2; pressing twice keeps one row';
   perform pg_temp.act(pg_temp.m(1));
-  if public.event_cancel_seat(ev) <> pg_temp.m(3)::uuid then raise exception 'WRONG PROMOTION'; end if;
+  -- (After 0048 the function returns null and the seat goes out as an offer; offer_hours 0, set below, keeps 0045's
+  -- "seat given at once" so this check reads the same on both.)
+  if coalesce(public.event_cancel_seat(ev), pg_temp.m(3)::uuid) <> pg_temp.m(3)::uuid then raise exception 'WRONG PROMOTION'; end if;
   reset role;
   if (select status from public.event_registrations where event_id = ev and user_id = pg_temp.m(3)::uuid) <> 'confirmed' then raise exception 'M3 NOT PROMOTED'; end if;
   perform pg_temp.act(pg_temp.m(4)); r := public.event_take_seat(ev); reset role;

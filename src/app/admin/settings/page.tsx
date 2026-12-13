@@ -36,6 +36,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className="label" htmlFor="review_threshold">Review number: members are told automatically and the city is flagged</label><input id="review_threshold" name="review_threshold" type="number" min={2} max={1000} defaultValue={pilot.review_threshold} className="input" /></div>
           <div><label className="label" htmlFor="manual_min">Coordinators may send a notice by hand from</label><input id="manual_min" name="manual_min" type="number" min={1} max={1000} defaultValue={pilot.manual_min} className="input" /></div>
+          <div><label className="label" htmlFor="offer_hours">Hours to confirm a seat offered from the waitlist (0 = give the seat at once)</label><input id="offer_hours" name="offer_hours" type="number" min={0} max={168} defaultValue={pilot.offer_hours} className="input" /></div>
+          <div><span className="label">QR check-in at the venue</span><p className="text-sm text-muted">Off. Planned for a later phase.</p></div>
         </div>
         <button className="btn btn-primary">Save workshop pilot</button>
       </form>

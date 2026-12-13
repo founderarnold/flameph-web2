@@ -44,6 +44,8 @@ export type EventRow = {
   slug?: string | null;
   /** Workshop Pilot (0045): the program, the official city code and AM / PM / whole day. */
   program_key?: string | null; city_code?: string | null; session?: string | null;
+  /** Phase 4 (0048): raised on every reschedule (calendar SEQUENCE, reminders); when it last changed. */
+  schedule_version?: number | null; rescheduled_at?: string | null; updated_at?: string | null;
 };
 
 export async function eventsByType(types: string[]) {

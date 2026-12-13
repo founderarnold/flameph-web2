@@ -4,42 +4,45 @@ import { Notice } from "@/components/ui";
 import { ScrollIntoView } from "@/components/ScrollIntoView";
 import { getSettings } from "@/lib/settings";
 import { notifyCity, openSession } from "./actions";
-import { PILOT_REGIONS, PROGRAM_KEY, PROGRAM_NAME, SESSION_LABEL, pilotCity, pilotSettings, workshopError } from "@/lib/workshops";
+import { PILOT_REGIONS, PROGRAM_KEY, PROGRAM_NAME, SESSION_LABEL, demandTotals, pilotCity, pilotSettings, scopeLine, workshopError, type DemandRow, type ScopeRow } from "@/lib/workshops";
 
-type Demand = {
-  city_code: string; city: string; province: string | null; region_code: string; signups: number; am: number; pm: number; either: number;
-  confirmed: number; waitlisted: number; needing_seat: number; upcoming_sessions: number; flagged: boolean;
-  last_notice_kind: string | null; last_notice_at: string | null; auto_sent: boolean;
-};
+type Demand = DemandRow;
 type Session = { id: string; slug: string | null; title: string; starts_at: string; session: string | null; venue: string | null; capacity: number | null; city_code: string | null };
 
 const NOTICE: Record<string, string> = { manual: "sent by hand", auto: "sent automatically (passed the review number)", session: "session opened" };
 const dt = (s: string) => new Date(s).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
 
 /**
- * Admin > Workshop demand (Workshop Pilot, 0045). Admins see every pilot city; a chapter leader sees only the cities of
- * their own chapter. Verified sign-ups by AM / PM / Either, people still needing a seat, confirmed seats and waitlist,
- * then: send a notice by hand (from 15), or open a session. Nothing is ever published automatically.
+ * Admin > Workshop demand (Workshop Pilot, 0045; Phase 4 0048). Coordinator view by scope: admins are national; a
+ * chapter leader sees the cities of their chapter's city, province (Metro Manila for NCR) or region. Separate totals:
+ * verified sign-ups (AM / PM / Either), people still needing a seat, confirmed seats, open seat offers, waitlist.
+ * Then: send a notice by hand (from 15), or open a session. Nothing is ever created or published automatically.
  */
 export default async function WorkshopDemand({ searchParams }: { searchParams: Promise<{ region?: string; city?: string; err?: string; sent?: string; opened?: string; notified?: string }> }) {
   const sp = await searchParams;
   const ctx = await adminContext(["super_admin", "admin", "chapter_leader"]);
   const pilot = pilotSettings((await getSettings()).workshop_pilot);
   const region = PILOT_REGIONS.some((r) => r.code === sp.region) ? sp.region! : null;
-  const [{ data: demandRows, error }, { data: sessionRows }] = await Promise.all([
+  const [{ data: demandRows, error }, { data: sessionRows }, { data: scopeRows }] = await Promise.all([
     ctx.supabase.rpc("workshop_demand", { p_program: PROGRAM_KEY, p_region: region }),
     ctx.supabase.from("events").select("id, slug, title, starts_at, session, venue, capacity, city_code").eq("program_key", PROGRAM_KEY)
       .eq("status", "scheduled").gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(100),
+    ctx.supabase.rpc("workshop_my_scope"),
   ]);
   const rows = (demandRows ?? []) as Demand[];
-  const sessions = (sessionRows ?? []) as Session[];
+  // Sessions in this coordinator's cities only (a chapter leader may read other events, but acts on their area).
+  const inScope = new Set(rows.map((r) => r.city_code));
+  const sessions = ((sessionRows ?? []) as Session[]).filter((e) => ctx.isAdmin || (e.city_code && inScope.has(e.city_code)));
+  const totals = demandTotals(rows);
+  const scope = scopeLine((scopeRows ?? []) as ScopeRow[]);
   const tomorrow = new Date(Date.now() + 8 * 3600_000 + 86400000).toISOString().slice(0, 10);
   const noScope = ctx.onlyChapterLeader && rows.length === 0;
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-extrabold text-primary">Workshop demand</h1>
-        <p className="mt-1 text-muted">{pilot.program_name ?? PROGRAM_NAME}. {ctx.isAdmin ? "All pilot cities." : "The cities of your chapter."}</p>
+        <p className="mt-1 text-muted">{pilot.program_name ?? PROGRAM_NAME}.</p>
+        <p className="mt-1 font-semibold">Your area: {scope}</p>
       </div>
       {!pilot.enabled && <Notice tone="info">The pilot is off, so the public &quot;I want to attend&quot; form is hidden. {ctx.isAdmin ? <>Turn it on in <Link href="/admin/settings#workshop-pilot" className="underline">Settings</Link>.</> : "An admin turns it on."}</Notice>}
       <Notice tone="info">
@@ -54,6 +57,19 @@ export default async function WorkshopDemand({ searchParams }: { searchParams: P
       {sp.opened && <Notice tone="ok">Session opened and published{sp.notified === "1" ? "; members signed up there are being told" : ""}. <Link className="underline" href={`/workshops/${sp.opened}`}>View the public page</Link>.</Notice>}
       {noScope && <Notice>No city is linked to your chapter yet, or nobody there has signed up. An admin sets your chapter&apos;s city (or province) in Content &gt; Chapters.</Notice>}
       {error && <Notice tone="danger">Could not load the numbers. If the 0045 database update has not been applied yet, this page stays empty.</Notice>}
+
+      <section aria-labelledby="totals-h" className="card p-4">
+        <h2 id="totals-h" className="font-bold">{region ? PILOT_REGIONS.find((r) => r.code === region)?.label : "Your area"}: totals ({totals.cities} {totals.cities === 1 ? "city" : "cities"} with sign-ups or sessions)</h2>
+        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div><dt className="text-xs font-bold uppercase text-muted">Verified sign-ups</dt><dd className="text-2xl font-extrabold">{totals.signups}</dd></div>
+          <div><dt className="text-xs font-bold uppercase text-muted">AM / PM / Either</dt><dd className="text-2xl font-extrabold">{totals.am} / {totals.pm} / {totals.either}</dd></div>
+          <div><dt className="text-xs font-bold uppercase text-muted">Still need a seat</dt><dd className="text-2xl font-extrabold">{totals.needing_seat}</dd></div>
+          <div><dt className="text-xs font-bold uppercase text-muted">Confirmed seats</dt><dd className="text-2xl font-extrabold">{totals.confirmed}</dd></div>
+          <div><dt className="text-xs font-bold uppercase text-muted">Seat offers open</dt><dd className="text-2xl font-extrabold">{totals.offered}</dd></div>
+          <div><dt className="text-xs font-bold uppercase text-muted">Waitlist</dt><dd className="text-2xl font-extrabold">{totals.waitlisted}</dd></div>
+        </dl>
+        <p className="mt-2 text-sm text-muted">{totals.flagged} {totals.flagged === 1 ? "city is" : "cities are"} at {pilot.review_threshold}+ and flagged for review. A member may sign up in up to 3 cities, so sign-ups across cities can include the same person. QR check-in at the venue is off (later phase).</p>
+      </section>
 
       <nav aria-label="Filter by region" className="flex flex-wrap gap-2">
         <Link href="/admin/workshops" aria-current={!region ? "page" : undefined} className={`btn min-h-11 text-sm ${!region ? "btn-primary" : "btn-outline"}`}>All</Link>
@@ -71,10 +87,11 @@ export default async function WorkshopDemand({ searchParams }: { searchParams: P
                   <h2 className="text-lg font-bold">{label}</h2>
                   {d.flagged && <span className="rounded-full bg-warn-soft px-3 py-1 text-sm font-bold text-warn">Ready for review ({pilot.review_threshold}+)</span>}
                 </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[15px] sm:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[15px] sm:grid-cols-5">
                   <div><dt className="text-xs font-bold uppercase text-muted">Verified sign-ups</dt><dd className="text-xl font-extrabold">{d.signups}</dd></div>
                   <div><dt className="text-xs font-bold uppercase text-muted">Still need a seat</dt><dd className="text-xl font-extrabold">{d.needing_seat}</dd></div>
                   <div><dt className="text-xs font-bold uppercase text-muted">Confirmed seats</dt><dd className="text-xl font-extrabold">{d.confirmed}</dd></div>
+                  <div><dt className="text-xs font-bold uppercase text-muted">Offers open</dt><dd className="text-xl font-extrabold">{d.offered ?? 0}</dd></div>
                   <div><dt className="text-xs font-bold uppercase text-muted">Waitlist</dt><dd className="text-xl font-extrabold">{d.waitlisted}</dd></div>
                 </dl>
                 <p className="text-sm text-muted">Prefers AM {d.am} · PM {d.pm} · Either {d.either} · Upcoming sessions {d.upcoming_sessions}
@@ -125,7 +142,7 @@ export default async function WorkshopDemand({ searchParams }: { searchParams: P
             {sessions.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                 <span><span className="font-semibold">{e.title}</span><span className="block text-sm text-muted">{dt(e.starts_at)} · {SESSION_LABEL[e.session ?? ""] ?? ""} · {e.venue} · {pilotCity(e.city_code)?.label} · {e.capacity ?? "no limit"} seats</span></span>
-                <span className="flex gap-3 text-sm">{e.slug && <Link className="font-semibold text-mph underline" href={`/workshops/${e.slug}`}>Public page</Link>}<Link className="font-semibold text-mph underline" href={`/admin/content/events/${e.id}`}>Edit</Link></span>
+                <span className="flex gap-3 text-sm"><Link className="font-semibold text-mph underline" href={`/admin/workshops/sessions/${e.id}`}>Seats and changes</Link>{e.slug && <Link className="font-semibold text-mph underline" href={`/workshops/${e.slug}`}>Public page</Link>}{ctx.isAdmin && <Link className="font-semibold text-mph underline" href={`/admin/content/events/${e.id}`}>All details</Link>}</span>
               </li>
             ))}
           </ul>

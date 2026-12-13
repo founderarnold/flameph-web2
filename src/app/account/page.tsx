@@ -154,7 +154,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 {regs.map((r) => {
                   const e = (Array.isArray(r.events) ? r.events[0] : r.events) as { title: string; starts_at: string; city: string | null; slug: string | null; type: string } | null;
                   const page = e?.slug && (e.type === "workshop" || e.type === "training") ? `/workshops/${e.slug}` : null;
-                  return <li key={r.id}>{page ? <Link href={page} className="underline">{e?.title}</Link> : e?.title} <span className="text-sm text-muted">· {e && new Date(e.starts_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}{r.status === "waitlisted" ? " · on the waitlist" : ""}</span></li>;
+                  return <li key={r.id}>{page ? <Link href={page} className="underline">{e?.title}</Link> : e?.title} <span className="text-sm text-muted">· {e && new Date(e.starts_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}{r.status === "waitlisted" ? " · on the waitlist" : r.status === "offered" ? " · a seat is waiting for your answer" : ""}</span></li>;
                 })}
               </ul>
             ) : <p className="mt-1 text-muted">None yet. <Link href="/workshops" className="underline">See events</Link></p>}

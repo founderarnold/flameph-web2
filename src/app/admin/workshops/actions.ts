@@ -4,7 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { PROGRAM_KEY, WORKSHOP_ERRORS, pilotCity } from "@/lib/workshops";
-import { canMessageMembers, sendWorkshopNotice } from "@/lib/workshops-server";
+import { canMessageMembers, runSeatJobs, sendWorkshopNotice } from "@/lib/workshops-server";
 
 // Admin > Workshop demand (0045). Admins and chapter leaders. The database checks who may act on which city (a chapter
 // leader: their own chapter's cities), the 15 / 25 numbers and "once a week"; these call it with the coordinator's
@@ -64,4 +64,29 @@ export async function openSession(fd: FormData) {
   revalidatePath("/workshops");
   revalidatePath("/admin/workshops");
   redirect(`/admin/workshops?opened=${encodeURIComponent(ev?.slug ?? "")}&notified=${res.notice ? 1 : 0}&city=${city}#city-${city}`);
+}
+
+/**
+ * Change a session (Phase 4, 0048): date and times, AM / PM / whole day, venue, seats. The database checks the
+ * coordinator's area, records the change once (new schedule version) and offers any new seats to the waitlist;
+ * then everyone holding a seat, offer or waitlist place is told, and reminders follow the new date.
+ */
+export async function updateSession(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin", "chapter_leader"]);
+  const id = s(fd.get("event"), 40);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/admin/workshops?err=bad_input");
+  const cancel = fd.get("cancel") === "yes";
+  const date = s(fd.get("date"), 10);
+  const capacity = Number(s(fd.get("capacity"), 6));
+  const { error } = await ctx.supabase.rpc("workshop_update_session", {
+    p_event: id, p_starts: cancel ? null : manila(date, s(fd.get("start"), 5)), p_ends: cancel ? null : manila(date, s(fd.get("end"), 5)),
+    p_session: cancel ? null : s(fd.get("session"), 10), p_venue: cancel ? null : s(fd.get("venue")),
+    p_capacity: cancel ? null : Number.isInteger(capacity) ? capacity : null, p_cancel: cancel,
+  });
+  if (error) redirect(`/admin/workshops/sessions/${id}?err=${errKey(error.message)}`);
+  after(() => runSeatJobs());
+  revalidateTag("content");
+  revalidatePath("/workshops");
+  revalidatePath("/admin/workshops");
+  redirect(`/admin/workshops/sessions/${id}?${cancel ? "cancelled" : "updated"}=1`);
 }
