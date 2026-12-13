@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { viaGo } from "@/lib/ecosystem";
 import { Logo } from "./Logo";
 import { NewsletterForm } from "./NewsletterForm";
+import { EcosystemFooter } from "./EcosystemFooter";
 import { NAV, LEGAL_LINKS } from "@/lib/nav";
 import { ORG, PURPOSE, REGISTRATION_LINE, TAGLINES } from "@/lib/site";
 import { getDict, getLang } from "@/lib/i18n";
@@ -11,7 +13,8 @@ export async function Footer() {
   const socials = Object.entries(settings.social_links ?? {}).filter(([, url]) => typeof url === "string" && url.startsWith("http"));
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-16 border-t border-line bg-bg-soft pb-24 lg:pb-0">
+    <footer className="mt-16 border-t border-line bg-bg-soft pb-[calc(var(--bottom-bar)+2.5rem)] md:pb-0">
+      <EcosystemFooter here="flameph" />
       <div className="container-x grid gap-10 py-12 lg:grid-cols-[1.2fr_1fr]">
         <div>
           <div className="inline-block rounded-xl bg-white p-3"><Logo height={48} className="h-12 w-auto" /></div>
@@ -38,10 +41,10 @@ export async function Footer() {
             <ul className="mt-2 space-y-0.5">
               {g.items.map((it) => (
                 <li key={`${it.label}-${it.href}`}>
-                  {it.external ? (
+                  {it.external && viaGo(it.href, it.label) === it.href ? (
                     <a href={it.href} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-[15px] text-muted hover:text-fg hover:underline lg:min-h-9">{it.label} ↗</a>
                   ) : (
-                    <Link href={it.href} className="inline-flex min-h-11 items-center text-[15px] text-muted hover:text-fg hover:underline lg:min-h-9">{it.label}</Link>
+                    <Link prefetch={false} href={viaGo(it.href, it.label)} className="inline-flex min-h-11 items-center text-[15px] text-muted hover:text-fg hover:underline lg:min-h-9">{it.label}</Link>
                   )}
                 </li>
               ))}
@@ -53,7 +56,7 @@ export async function Footer() {
         <div className="container-x space-y-3 py-8 text-sm text-muted">
           <ul className="flex flex-wrap gap-x-5 gap-y-1">
             {LEGAL_LINKS.map((l) => (
-              <li key={l.href}><Link href={l.href} className="inline-flex min-h-11 items-center font-semibold text-fg hover:underline">{l.label}</Link></li>
+              <li key={l.href}><Link prefetch={false} href={l.href} className="inline-flex min-h-11 items-center font-semibold text-fg hover:underline">{l.label}</Link></li>
             ))}
           </ul>
           <p>{REGISTRATION_LINE.replace(ORG.emailPrimary, "")}<a className="underline" href={`mailto:${ORG.emailPrimary}`}>{ORG.emailPrimary}</a></p>

@@ -12,9 +12,11 @@ test("chapters are consolidated under Explore", () => {
   assert.equal(nav.some((group) => group.key === "chapters"), false);
   const explore = nav.find((group) => group.key === "explore");
   assert.ok(explore);
-  for (const label of ["Find a Chapter", "Featured Chapters", "Become a Chapter Leader", "Chapter Activities & Events"]) {
+  for (const label of ["Find a Chapter", "Featured Chapters", "Become a Chapter Leader", "Negosyo News"]) {
     assert.ok(explore.items.some((item) => item.label === label), `${label} should be under Explore`);
   }
+  // Phase 2 (owner GO 29 Nov 2026): "Chapter Activities & Events" opened the same page as Negosyo News, so it is listed once.
+  assert.equal(explore.items.filter((item) => item.href === "/news").length, 1);
 });
 
 test("benefit labels use the consolidated names", () => {
@@ -25,7 +27,7 @@ test("benefit labels use the consolidated names", () => {
 });
 
 test("header uses expandable site search instead of language toggle", () => {
-  assert.match(header, /<SiteSearch\s*\/>/);
+  assert.match(header, /<SiteSearch audience=\{\{ signedIn: !!member, staff: !!member\?\.staff \}\} \/>/);
   assert.doesNotMatch(header, /LangToggle/);
   assert.match(search, /aria-label="Search FLAME PH"/);
   assert.match(search, /action="\/search"/);

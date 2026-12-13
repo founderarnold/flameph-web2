@@ -1,9 +1,16 @@
 "use server";
+import { log as ecosystemLog, notifySites } from "@/lib/ecosystem-sso";
+import { after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { runSeatJobs } from "@/lib/workshops-server";
 import { redirect } from "next/navigation";
+import { friendlyDbError } from "@/lib/db-errors";
 import { adminContext } from "@/lib/admin/guard";
+import { pilotSettings } from "@/lib/workshops";
 import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
 import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
+import { autoReviewWaiting } from "@/lib/listing-auto-review";
+import { APPROVALS } from "@/lib/role-signups";
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").slice(0, 60);
 
@@ -73,17 +80,24 @@ export async function saveRow(fd: FormData) {
   // Chapter leaders may only touch their own chapter and its events.
   if (ctx.onlyChapterLeader) {
     if (tableName === "chapters" && (id === "new" || !ctx.chapterIds.includes(id))) redirect("/admin?denied=1");
+    // The chapter's location decides which cities its leader coordinates (0045), so a leader cannot change it.
+    if (tableName === "chapters") for (const k of ["region", "province", "city", "city_code"]) delete row[k];
     if (tableName === "events") {
-      const chapterId = existing?.chapter_id ?? ctx.chapterIds[0];
+      // An existing event must already belong to one of their chapters (an event with no chapter is national: admins
+      // and editors only). A new one goes under their chapter. Same rule in the database (0045 events_leader_* policies).
+      const chapterId = existing ? existing.chapter_id : ctx.chapterIds[0];
       if (!chapterId || !ctx.chapterIds.includes(chapterId)) redirect("/admin?denied=1");
       row.chapter_id = chapterId;
     }
   }
 
   const res = id === "new" ? await ctx.db.from(tableName).insert(row).select(pk).single() : await ctx.db.from(tableName).update(row).eq(pk, id).select(pk).single();
-  if (res.error) redirect(`/admin/content/${tableName}/${id}?error=${encodeURIComponent(res.error.message)}`);
+  if (res.error) redirect(`/admin/content/${tableName}/${id}?error=${encodeURIComponent(friendlyDbError(res.error, "this item"))}`);
   const newId = String((res.data as unknown as Record<string, unknown>)[pk]);
   await ctx.audit(id === "new" ? "create" : "update", tableName, newId, { fields: Object.keys(row) });
+  // Events (0048): a moved or cancelled session is recorded by the database; tell the people registered now, and
+  // offer any new seats to the waitlist. Same steps as Admin > Workshop demand and the hourly job.
+  if (tableName === "events" && id !== "new") after(() => runSeatJobs());
   revalidateTag("content"); revalidateTag("stats");
   revalidatePath("/", "layout");
   redirect(`/admin/content/${tableName}?saved=1`);
@@ -105,8 +119,15 @@ export async function setSubmissionStatus(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
   const id = String(fd.get("id")); const status = String(fd.get("status"));
   if (!["new", "contacted", "done"].includes(status)) return;
-  await ctx.db.from("submissions").update({ status, notes: String(fd.get("notes") ?? "") || null }).eq("id", id);
-  await ctx.audit("submission_status", "submissions", id, { status });
+  const patch: Record<string, unknown> = { status, notes: String(fd.get("notes") ?? "") || null };
+  // Approved / Not approved (role sign-ups only, migration 0044). Stamped with who and when only when it changes.
+  const approval = fd.get("approval");
+  if (typeof approval === "string" && (APPROVALS as string[]).includes(approval) && approval !== String(fd.get("approval_was") ?? "")) {
+    Object.assign(patch, { approval, approval_at: approval === "pending" ? null : new Date().toISOString(), approval_by: approval === "pending" ? null : ctx.user.id });
+  }
+  const { error } = await ctx.db.from("submissions").update(patch).eq("id", id);
+  if (error) return;
+  await ctx.audit("submission_status", "submissions", id, { status, ...("approval" in patch ? { approval: patch.approval } : {}) });
   revalidatePath("/admin/submissions");
 }
 
@@ -125,89 +146,140 @@ export async function setRealEstateStatus(fd: FormData) {
   redirect(`/admin/real-estate/${section}?saved=1`);
 }
 
-export async function verifyBusiness(fd: FormData) {
-  const ctx = await adminContext(["super_admin", "admin"]);
-  const id = String(fd.get("id")); const decision = String(fd.get("decision"));
-  const note = String(fd.get("note") ?? "") || null;
-  const patch = decision === "approve" ? { verified: true, verification_status: "approved", verification_note: note }
-    : decision === "reject" ? { verified: false, verification_status: "rejected", verification_note: note }
-    : decision === "unpublish" ? { published: false } : null;
-  if (!patch) return;
-  await ctx.db.from("businesses").update(patch).eq("id", id);
-  await ctx.audit(`business_${decision}`, "businesses", id, { note });
-  revalidateTag("content"); revalidateTag("stats");
+/**
+ * The listing id on Directory verification forms. The field is called "business_id", never "id": a form field named
+ * "id" hides the form's own id property in the browser, and React then drops the value of the button that was
+ * pressed (Approve and publish, Reject, ...), so the server saw no action and silently did nothing (fixed 25 Nov 2026).
+ */
+const businessIdOf = (fd: FormData) => String(fd.get("business_id") ?? fd.get("id") ?? "");
+
+/** Where to go back to after a Directory verification button: the same filter and page the admin was on. */
+function directoryBack(fd: FormData, params: Record<string, string>) {
+  const raw = String(fd.get("return_to") ?? "");
+  const url = new URL(raw.startsWith("/admin/directory") ? raw : "/admin/directory", "https://x.invalid");
+  for (const k of ["done", "error", "name", "published", "held", "checked", "failed", "moderated", "reviewed"]) url.searchParams.delete(k);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const id = businessIdOf(fd);
+  return `${url.pathname}?${url.searchParams.toString()}#${id ? `b-${id}` : "top"}`;
+}
+
+function revalidateDirectory(slug?: string | null) {
+  revalidateTag("content"); revalidateTag("stats"); revalidateTag("directory");
+  revalidatePath("/directory");
+  if (slug) revalidatePath(`/directory/${slug}`);
   revalidatePath("/admin/directory");
 }
 
+export async function verifyBusiness(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const id = businessIdOf(fd); const decision = String(fd.get("decision"));
+  const note = String(fd.get("note") ?? "") || null;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  // "published: false" alone is put back by the database while publication_status stays "published", so set both.
+  const patch = decision === "approve" ? { verified: true, verification_status: "approved", verification_note: note }
+    : decision === "reject" ? { verified: false, verification_status: "rejected", verification_note: note }
+    : decision === "unpublish" ? { published: false, publication_status: "unpublished" } : null;
+  if (!patch) return;
+  const { data: row, error } = await ctx.db.from("businesses").update(patch).eq("id", id).select("name,slug").maybeSingle();
+  if (error || !row) redirect(directoryBack(fd, { error: "save-failed" }));
+  await ctx.audit(`business_${decision}`, "businesses", id, { note });
+  revalidateDirectory(row.slug);
+  redirect(directoryBack(fd, { done: `doc_${decision}`, name: row.name }));
+}
+
+const MODERATION_PATCH: Record<string, Record<string, unknown>> = {
+  hide: { published: false, publication_status: "unpublished" },
+  restore: { published: true, publication_status: "published", lifecycle_status: "approved", risk_level: "low" },
+  approve_legitimate: { risk_level: "low", moderation_reason_categories: [], moderation_fields: [], lifecycle_status: "approved", publication_status: "published", published: true },
+  request_correction: { risk_level: "needs_review", lifecycle_status: "needs_correction", publication_status: "unpublished", published: false },
+  keep_quarantined: { risk_level: "high", lifecycle_status: "needs_correction", publication_status: "unpublished", published: false },
+  reject: { lifecycle_status: "rejected", publication_status: "unpublished", published: false },
+  suspend: { lifecycle_status: "suspended", publication_status: "unpublished", published: false },
+};
+
 export async function moderateBusiness(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
-  const id = String(fd.get("id") ?? "");
+  const id = businessIdOf(fd);
   const action = String(fd.get("moderation_action") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect(directoryBack(fd, { error: "not-found" }));
   const { data: business } = await ctx.db.from("businesses").select("id,owner_id,slug,name,published,risk_level,lifecycle_status,publication_status").eq("id", id).maybeSingle();
-  if (!business) return;
+  if (!business) redirect(directoryBack(fd, { error: "not-found" }));
 
-  if (action === "hide") {
-    await ctx.db.from("businesses").update({ published: false, publication_status: "unpublished" }).eq("id", id);
-  } else if (action === "restore") {
+  if (action === "restore" || action === "approve_legitimate") {
     const { data: owner } = await ctx.db.from("profiles").select("status").eq("id", business.owner_id).maybeSingle();
-    if (owner?.status !== "active") redirect("/admin/directory?all=1&error=owner-suspended");
-    await ctx.db.from("businesses").update({ published: true, publication_status: "published", lifecycle_status: "approved", risk_level: "low" }).eq("id", id);
-  } else if (action === "approve_legitimate") {
-    const { data: owner } = await ctx.db.from("profiles").select("status").eq("id", business.owner_id).maybeSingle();
-    if (owner?.status !== "active") redirect("/admin/directory?all=1&error=owner-suspended");
-    await ctx.db.from("businesses").update({ risk_level: "low", moderation_reason_categories: [], moderation_fields: [], lifecycle_status: "approved", publication_status: "published", published: true }).eq("id", id);
-  } else if (action === "request_correction") {
-    await ctx.db.from("businesses").update({ risk_level: "needs_review", lifecycle_status: "needs_correction", publication_status: "unpublished", published: false }).eq("id", id);
-  } else if (action === "keep_quarantined") {
-    await ctx.db.from("businesses").update({ risk_level: "high", lifecycle_status: "needs_correction", publication_status: "unpublished", published: false }).eq("id", id);
-  } else if (action === "reject") {
-    await ctx.db.from("businesses").update({ lifecycle_status: "rejected", publication_status: "unpublished", published: false }).eq("id", id);
-  } else if (action === "suspend") {
-    await ctx.db.from("businesses").update({ lifecycle_status: "suspended", publication_status: "unpublished", published: false }).eq("id", id);
+    if (owner?.status !== "active") redirect(directoryBack(fd, { error: "owner-suspended", name: business.name }));
+  }
+  if (MODERATION_PATCH[action]) {
+    // Every change is read back, so a refused write shows an error instead of looking like nothing happened.
+    const { data: row, error } = await ctx.db.from("businesses").update(MODERATION_PATCH[action]).eq("id", id).select("published").maybeSingle();
+    if (error || !row) {
+      console.error("moderateBusiness", action, id, error?.code, error?.message);
+      redirect(directoryBack(fd, { error: "save-failed", name: business.name }));
+    }
+    if ((action === "approve_legitimate" || action === "restore") && !row.published) redirect(directoryBack(fd, { error: "not-published", name: business.name }));
   } else if (action === "ban_owner") {
-    await Promise.all([
+    const [p, b] = await Promise.all([
       ctx.db.from("profiles").update({ status: "suspended" }).eq("id", business.owner_id),
-      ctx.db.from("businesses").update({ published: false }).eq("owner_id", business.owner_id),
+      // publication_status is what the listing rules read; "published" alone is put back by the database (Phase 12 fix).
+      ctx.db.from("businesses").update({ published: false, publication_status: "unpublished" }).eq("owner_id", business.owner_id),
     ]);
+    if (p.error || b.error) redirect(directoryBack(fd, { error: "save-failed", name: business.name }));
   } else if (action === "delete_business") {
-    if (!ctx.roles.includes("super_admin") || String(fd.get("confirmation") ?? "") !== "DELETE") return;
-    await ctx.db.from("businesses").delete().eq("id", id);
-  } else return;
+    if (!ctx.roles.includes("super_admin") || String(fd.get("confirmation") ?? "") !== "DELETE") redirect(directoryBack(fd, { error: "delete-confirm", name: business.name }));
+    const { error } = await ctx.db.from("businesses").delete().eq("id", id);
+    if (error) redirect(directoryBack(fd, { error: "save-failed", name: business.name }));
+  } else redirect(directoryBack(fd, { error: "unknown-action" }));
 
   await ctx.audit(`business_${action}`, "businesses", id, { owner_id: business.owner_id, name: business.name });
-  revalidateTag("content"); revalidateTag("stats"); revalidateTag("directory");
-  revalidatePath("/directory");
-  revalidatePath(`/directory/${business.slug}`);
-  revalidatePath("/admin/directory");
-  redirect("/admin/directory?all=1&moderated=1");
+  revalidateDirectory(business.slug);
+  redirect(directoryBack(fd, { done: action, name: business.name }));
+}
+
+/** "Check waiting listings now": runs the automatic directory check on every listing that is not public yet. */
+export async function runDirectoryAutoCheck(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const results = await autoReviewWaiting(ctx.db);
+  const count = (o: string) => results.filter((r) => r.outcome === o).length;
+  await ctx.audit("business_auto_check_run", "businesses", undefined, { checked: results.length, published: count("publish"), held: count("hold") + count("high") });
+  revalidateDirectory();
+  redirect(directoryBack(fd, { done: "auto_check", checked: String(results.length), published: String(count("publish")), held: String(count("hold") + count("high")), failed: String(count("error")) }));
 }
 
 export async function reviewLegacyBusiness(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
-  const id = String(fd.get("id") ?? "");
+  const id = businessIdOf(fd);
   const decision = String(fd.get("legacy_decision") ?? "");
   const note = String(fd.get("note") ?? "").trim().slice(0, 1000) || null;
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !["confirm_quarantine", "restore_public", "clear_review"].includes(decision)) return;
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !["confirm_quarantine", "restore_public", "clear_review"].includes(decision)) redirect(directoryBack(fd, { error: "unknown-action" }));
   const { error } = await ctx.db.rpc("review_business_legacy_assessment", {
     p_business_id: id,
     p_decision: decision,
     p_actor_id: ctx.user.id,
     p_note: note,
   });
-  revalidateTag("content"); revalidateTag("stats"); revalidateTag("directory");
-  revalidatePath("/admin/directory");
-  redirect(`/admin/directory?all=1&${error ? "error=legacy-review" : "reviewed=1"}`);
+  revalidateDirectory();
+  redirect(directoryBack(fd, error ? { error: "legacy-review" } : { done: `legacy_${decision}` }));
 }
 
+/** Founders give or remove any role. Admins give or remove only the four partner roles (Partner Step 1). Audited. */
 export async function setRole(fd: FormData) {
-  const ctx = await adminContext(["super_admin"]);
+  const ctx = await adminContext(["super_admin", "admin"]);
   const userId = String(fd.get("user_id")); const role = String(fd.get("role")); const op = String(fd.get("op"));
-  if (!["super_admin", "admin", "editor", "chapter_leader"].includes(role)) return;
-  if (op === "add") await ctx.db.from("roles").upsert({ user_id: userId, role, chapter_id: role === "chapter_leader" ? (String(fd.get("chapter_id") || "") || null) : null });
-  else await ctx.db.from("roles").delete().eq("user_id", userId).eq("role", role);
-  await ctx.audit(`role_${op}`, "roles", userId, { role });
+  const SITE = ["super_admin", "admin", "editor", "chapter_leader"];
+  const PARTNER = ["chapter_coordinator", "chapter_tester", "national_reviewer", "finance"];
+  const back = (r: string) => redirect(`/admin/members?role=${r}`);
+  if (!/^[0-9a-f-]{36}$/i.test(userId) || !["add", "remove"].includes(op) || ![...SITE, ...PARTNER].includes(role)) return back("failed");
+  if (SITE.includes(role) && !ctx.roles.includes("super_admin")) return back("denied");
+  const needsChapter = ["chapter_leader", "chapter_coordinator", "chapter_tester"].includes(role);
+  const chapterId = needsChapter ? (String(fd.get("chapter_id") || "") || null) : null;
+  if (op === "add" && ["chapter_coordinator", "chapter_tester"].includes(role) && !chapterId) return back("chapter");
+  const { error } = op === "add"
+    ? await ctx.db.from("roles").upsert({ user_id: userId, role, chapter_id: chapterId })
+    : await ctx.db.from("roles").delete().eq("user_id", userId).eq("role", role);
+  if (error) return back("failed");
+  await ctx.audit(`role_${op}`, "roles", userId, { role, chapter_id: chapterId });
   revalidatePath("/admin/members");
+  return back("ok");
 }
 
 export async function setMemberStatus(fd: FormData) {
@@ -255,6 +327,7 @@ export async function saveSettings(fd: FormData) {
     stat_thresholds: { founding_members: num("founding_members", 50), ai_helpful_min_ratings: num("ai_helpful_min_ratings", 20) },
     ai_limits: { guest: num("ai_guest", 3), free: num("ai_free", 10), starter: num("ai_starter", 20), micro: num("ai_micro", 30), neo: num("ai_neo", 40), pro: num("ai_pro", 60), champion: num("ai_champion", 100) },
     ai_monthly_cap_usd: num("ai_cap", 0),
+    ai_member_monthly_cap_usd: num("ai_member_cap", 2),
     launch_date: str("launch_date") || null,
     donation_details: donation.account_no || donation.gcash ? donation : null,
     legal_status: { terms: fd.get("legal_terms") === "on" ? "approved" : "draft", privacy: fd.get("legal_privacy") === "on" ? "approved" : "draft", membership: fd.get("legal_membership") === "on" ? "approved" : "draft" },
@@ -264,4 +337,34 @@ export async function saveSettings(fd: FormData) {
   await ctx.audit("settings_update", "settings", undefined, { keys: Object.keys(values) });
   revalidateTag("settings"); revalidateTag("stats");
   redirect("/admin/settings?saved=1");
+}
+
+/** Phase 10A off switches. Kept apart from the other settings: not public, and read by the database itself. */
+export async function saveEcosystemSwitches(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const value = { badges: fd.get("badges") === "on", sso: fd.get("sso") === "on" };
+  const { data: before } = await ctx.db.from("settings").select("value").eq("key", "ecosystem").maybeSingle();
+  await ctx.db.from("settings").upsert({ key: "ecosystem", value, is_public: false, updated_at: new Date().toISOString() });
+  await ctx.audit("ecosystem_switches", "settings", "ecosystem", { before: before?.value ?? null, after: value });
+  await ecosystemLog(ctx.db, "flameph", ctx.user.id, "switch_change", [], "ok", `badges=${value.badges} sso=${value.sso}`);
+  if (!value.badges && (before?.value as { badges?: boolean } | undefined)?.badges !== false) await notifySites(ctx.db, null, "switch_change");
+  redirect("/admin/settings?switches=1");
+}
+
+/** Workshop Pilot switch and numbers (0045). Public row (the Workshops page reads it); the database reads it too. */
+export async function saveWorkshopPilot(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const whole = (k: string, d: number, min: number) => { const v = Math.round(Number(fd.get(k))); return Number.isFinite(v) && v >= min && v <= 1000 ? v : d; };
+  const { data: before } = await ctx.db.from("settings").select("value").eq("key", "workshop_pilot").maybeSingle();
+  const old = pilotSettings(before?.value);
+  const review = whole("review_threshold", old.review_threshold, 2);
+  const offerHours = Math.round(Number(fd.get("offer_hours")));
+  const value = { ...old, enabled: fd.get("enabled") === "on", review_threshold: review, manual_min: Math.min(whole("manual_min", old.manual_min, 1), review),
+    // 0048: hours the next person on a waitlist has to confirm a freed seat (0 = give it at once). QR check-in stays off.
+    offer_hours: Number.isFinite(offerHours) && offerHours >= 0 && offerHours <= 168 ? offerHours : old.offer_hours, qr_attendance: false };
+  await ctx.db.from("settings").upsert({ key: "workshop_pilot", value, is_public: true, updated_at: new Date().toISOString() });
+  await ctx.audit("workshop_pilot_settings", "settings", "workshop_pilot", { before: before?.value ?? null, after: value });
+  revalidateTag("settings");
+  revalidatePath("/workshops");
+  redirect("/admin/settings?pilot=1#workshop-pilot");
 }

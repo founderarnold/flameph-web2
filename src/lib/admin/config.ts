@@ -3,7 +3,9 @@ import type { Role } from "@/lib/auth";
 export type AdminField = {
   name: string;
   label: string;
-  type: "text" | "textarea" | "number" | "date" | "datetime" | "bool" | "select" | "image" | "images" | "privateFile" | "links" | "benefits" | "url" | "tags";
+  type: "text" | "textarea" | "number" | "date" | "datetime" | "bool" | "select" | "image" | "images" | "privateFile" | "links" | "benefits" | "url" | "tags"
+    /** A city or municipality of the Workshop Pilot regions; saves its official PSGC code (0045). */
+    | "pilotCity";
   options?: string[];
   required?: boolean;
   help?: string;
@@ -96,11 +98,11 @@ export const ADMIN_TABLES: AdminTable[] = [
     fields: [
       { name: "title", label: "Title", type: "text", required: true },
       { name: "type", label: "Type", type: "select", options: ["workshop", "training", "webinar", "expo", "summit", "talk"], required: true },
-      { name: "description", label: "Description", type: "textarea" },
+      { name: "description", label: "Description", type: "textarea", help: "For past workshops this shows in the Workshop gallery. Mention partner LGUs, agencies and institutions, e.g. \"In partnership with the Municipality of Bacolor and DTI Pampanga.\"" },
       { name: "starts_at", label: "Starts", type: "datetime", required: true },
       { name: "ends_at", label: "Ends", type: "datetime" },
       { name: "venue", label: "Venue", type: "text" }, { name: "city", label: "City", type: "text" }, { name: "province", label: "Province", type: "text" },
-      { name: "online_url", label: "Online link", type: "url" },
+      { name: "online_url", label: "Online link", type: "url", help: "For a past workshop, paste its YouTube video link here to show the video in the public Workshop gallery." },
       { name: "status", label: "Status", type: "select", options: ["draft", "scheduled", "completed", "cancelled"], required: true },
       { name: "capacity", label: "Capacity", type: "number" },
       { name: "registration_open", label: "Registration open", type: "bool" },
@@ -164,6 +166,7 @@ export const ADMIN_TABLES: AdminTable[] = [
     fields: [
       { name: "name", label: "Chapter name", type: "text", required: true },
       { name: "region", label: "Region", type: "text" }, { name: "province", label: "Province", type: "text" }, { name: "city", label: "City / Municipality", type: "text" },
+      { name: "city_code", label: "Workshop area (official city)", type: "pilotCity", help: "Decides which cities this chapter's leader coordinates in Workshop demand. Leave empty for a province chapter (with City empty): its leader then covers every city in the province. Only admins and editors can change the location fields." },
       { name: "leader_name", label: "Leader name", type: "text" }, { name: "description", label: "Description", type: "textarea" },
       { name: "contact_url", label: "Contact link (Facebook group, etc.)", type: "url" },
       { name: "status", label: "Status", type: "select", options: ["forming", "active", "inactive"], required: true },

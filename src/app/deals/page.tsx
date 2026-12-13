@@ -7,6 +7,7 @@ import { createPublicClient } from "@/lib/supabase/server";
 import { mediaUrl } from "@/lib/content";
 import { dateLabel, notExpired, peso } from "@/lib/growth";
 import { joinDeal } from "@/app/account/actions";
+import { GROUP_ORDER_PAYMENT_NOTE } from "@/lib/legal-text";
 
 export const metadata = meta("Buy Together", "FLAME PH members pool their orders to get wholesale prices on packaging, ingredients and equipment.", "/deals");
 
@@ -17,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ j
   const pub = createPublicClient();
   const { supabase, user } = await getSession();
   const [{ data }, { data: counts }, mineRes] = await Promise.all([
-    pub ? pub.from("deals").select("*").eq("published", true).order("deadline", { ascending: true, nullsFirst: false }) : Promise.resolve({ data: [] }),
+    pub ? pub.from("deals").select("*").eq("published", true).order("deadline", { ascending: true, nullsFirst: false }).limit(100) : Promise.resolve({ data: [] }),
     pub ? pub.rpc("deal_counts") : Promise.resolve({ data: [] }),
     user && supabase ? supabase.from("deal_participants").select("deal_id, quantity").eq("user_id", user.id) : null,
   ]);
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ j
     <>
       <MemberNav />
       <PageHero status="live" fil="Sama-samang pagbili" title="Buy Together" path="/deals"
-        intro="Members pool their orders so small businesses get wholesale prices. Join a deal to reserve your share. FLAME PH contacts everyone with payment and pickup details once the target is reached." />
+        intro="Members pool their orders so small businesses get wholesale prices. Join a deal to reserve your share. FLAME PH never collects, holds or transfers money for a group order. To keep each order above the supplier's minimum order quantity, MarketplacePH Online Store, the operator of the FLAME PH ecosystem, collects the orders and a downpayment where needed so orders are not cancelled." />
       <Section>
         {sp.joined && <div className="mb-4"><Notice tone="ok">You&apos;re in! We&apos;ll message you when the deal reaches its target.</Notice></div>}
         {sp.left && <div className="mb-4"><Notice tone="info">You left the deal.</Notice></div>}
@@ -92,7 +93,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ j
             })}
           </ul>
         )}
-        <p className="mt-6 text-sm text-muted">Joining reserves your share; no payment is taken on this site. FLAME PH confirms price, payment and pickup with every member before ordering.</p>
+        <p className="mt-6 text-sm text-muted">{GROUP_ORDER_PAYMENT_NOTE}</p>
       </Section>
     </>
   );

@@ -1,19 +1,46 @@
+import { POLICY_VERSION } from "@/lib/policy";
 import { adminContext } from "@/lib/admin/guard";
-import { saveSettings } from "../actions";
+import { saveEcosystemSwitches, saveSettings, saveWorkshopPilot } from "../actions";
+import { pilotSettings } from "@/lib/workshops";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
 import { Notice } from "@/components/ui";
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string; pilot?: string }> }) {
   const sp = await searchParams;
   const { db } = await adminContext(["super_admin", "admin"]);
   const { data } = await db.from("settings").select("key,value");
   const s: Settings = { ...DEFAULT_SETTINGS, ...Object.fromEntries((data ?? []).map((r) => [r.key, r.value])) };
   const n = (label: string, name: string, v: number | undefined) => <div><label className="label" htmlFor={name}>{label}</label><input id={name} name={name} type="number" min={0} step="any" defaultValue={v ?? ""} className="input" /></div>;
   const t = (label: string, name: string, v?: string | null, type = "text") => <div><label className="label" htmlFor={name}>{label}</label><input id={name} name={name} type={type} defaultValue={v ?? ""} className="input" /></div>;
+  const eco = ((data ?? []).find((r) => r.key === "ecosystem")?.value ?? {}) as { badges?: boolean; sso?: boolean };
+  const pilot = pilotSettings((data ?? []).find((r) => r.key === "workshop_pilot")?.value);
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-primary">Settings</h1>
       {sp.saved && <Notice tone="ok">Settings saved. The public site updates within 5 minutes.</Notice>}
+      {sp.switches && <Notice tone="ok">Switches saved. They take effect within a minute; badges leave the other sites within 10 minutes.</Notice>}
+      <form action={saveEcosystemSwitches} className="card space-y-3 p-5" aria-labelledby="eco-switches">
+        <h2 id="eco-switches" className="font-bold">Ecosystem off switches (MarketplacePH and NegosyoDepot)</h2>
+        <p className="text-sm text-muted">Use these if something goes wrong. No new version of the website is needed. Every change is written to the audit log.</p>
+        <label className="flex items-start gap-3"><input type="checkbox" name="sso" defaultChecked={eco.sso !== false} className="mt-1 h-5 w-5" />
+          <span><strong>Sign in with FLAME PH on the other sites.</strong> <span className="text-sm text-muted">Off: MarketplacePH uses only its own sign-in, NegosyoDepot&apos;s member area pauses, and members already signed in there are signed out within 5 minutes.</span></span></label>
+        <label className="flex items-start gap-3"><input type="checkbox" name="badges" defaultChecked={eco.badges === true} className="mt-1 h-5 w-5" />
+          <span><strong>Badges on the other sites (consent 3).</strong> <span className="text-sm text-muted">Off: no badge is shared with anyone, and both sites drop all badges within 10 minutes. The flameph.org badge is not affected.</span></span></label>
+        <button className="btn btn-primary">Save switches</button>
+      </form>
+      {sp.pilot && <Notice tone="ok">Workshop pilot saved. The Workshops page updates within 5 minutes.</Notice>}
+      <form action={saveWorkshopPilot} id="workshop-pilot" className="card scroll-mt-24 space-y-3 p-5" aria-labelledby="pilot-h">
+        <h2 id="pilot-h" className="font-bold">Workshop pilot (I want to attend)</h2>
+        <p className="text-sm text-muted">Shows &quot;I want to attend&quot; and the sign-ups per city on /workshops, for NCR, CALABARZON and Central Luzon. Off: the form and counts are hidden; nothing already saved is lost.</p>
+        <label className="flex items-start gap-3"><input type="checkbox" name="enabled" defaultChecked={pilot.enabled} className="mt-1 h-5 w-5" /><span><strong>Pilot on</strong></span></label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className="label" htmlFor="review_threshold">Review number: members are told automatically and the city is flagged</label><input id="review_threshold" name="review_threshold" type="number" min={2} max={1000} defaultValue={pilot.review_threshold} className="input" /></div>
+          <div><label className="label" htmlFor="manual_min">Coordinators may send a notice by hand from</label><input id="manual_min" name="manual_min" type="number" min={1} max={1000} defaultValue={pilot.manual_min} className="input" /></div>
+          <div><label className="label" htmlFor="offer_hours">Hours to confirm a seat offered from the waitlist (0 = give the seat at once)</label><input id="offer_hours" name="offer_hours" type="number" min={0} max={168} defaultValue={pilot.offer_hours} className="input" /></div>
+          <div><span className="label">QR check-in at the venue</span><p className="text-sm text-muted">Off. Planned for a later phase.</p></div>
+        </div>
+        <button className="btn btn-primary">Save workshop pilot</button>
+      </form>
       <form action={saveSettings} className="space-y-6">
         <fieldset className="card space-y-3 p-5"><legend className="px-1 font-bold">Official social media (leave empty to hide)</legend>
           {["facebook", "messenger", "tiktok", "youtube", "instagram", "linkedin", "x"].map((k) => t(k === "messenger" ? "Messenger (m.me link, used for merch inquiries)" : k[0].toUpperCase() + k.slice(1), `social_${k}`, s.social_links?.[k], "url"))}
@@ -26,15 +53,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <fieldset className="card grid gap-3 p-5 sm:grid-cols-2"><legend className="px-1 font-bold">Ka-FLAME AI daily question limits</legend>
           {(["guest", "free", "starter", "micro", "neo", "pro", "champion"] as const).map((k) => n(k[0].toUpperCase() + k.slice(1), `ai_${k}`, s.ai_limits?.[k]))}
           <div className="sm:col-span-2">{n("Monthly spend cap in USD (0 = no cap)", "ai_cap", s.ai_monthly_cap_usd)}</div>
+          <div className="sm:col-span-2">{n("Most one member can use per month, in USD (0 = no per-member limit)", "ai_member_cap", s.ai_member_monthly_cap_usd ?? 2)}</div>
         </fieldset>
         <fieldset className="card space-y-3 p-5"><legend className="px-1 font-bold">Verified donation details (shown on Poverty Alleviation page)</legend>
           <p className="text-sm text-muted">Only enter official accounts in FLAME PH&apos;s registered name. Leave empty to show “not accepting online donations yet”.</p>
           {t("Bank", "don_bank", s.donation_details?.bank)}{t("Account name", "don_account_name", s.donation_details?.account_name)}{t("Account number", "don_account_no", s.donation_details?.account_no)}{t("GCash number", "don_gcash", s.donation_details?.gcash)}{t("Receipts process note", "don_receipts", s.donation_details?.receipts_note)}
         </fieldset>
-        <fieldset className="card space-y-2 p-5"><legend className="px-1 font-bold">Legal documents approved by a founder</legend>
-          {(["terms", "privacy", "membership"] as const).map((k) => (
-            <label key={k} className="flex items-center gap-2"><input type="checkbox" name={`legal_${k}`} defaultChecked={s.legal_status?.[k] === "approved"} className="h-5 w-5" />{k === "terms" ? "Terms of Use" : k === "privacy" ? "Privacy Notice" : "Membership Terms"} approved (removes the “Draft” banner)</label>
-          ))}
+        <fieldset className="card space-y-2 p-5"><legend className="px-1 font-bold">Legal documents</legend>
+          <p className="text-sm text-muted">The Terms of Use, Community Guidelines and Privacy Notice are live as version {POLICY_VERSION}. A new version is published through a code change (src/lib/policy.ts), and members are asked to accept it on their next sign-in.</p>
+          {(["terms", "privacy", "membership"] as const).map((k) => <input key={k} type="hidden" name={`legal_${k}`} value="on" />)}
         </fieldset>
         <button className="btn btn-primary">Save settings</button>
       </form>

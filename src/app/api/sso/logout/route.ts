@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { consumeSiteCall, verifySiteCall } from "@/lib/sso";
+import { log, readSiteCall, recordSignout, userForSub } from "@/lib/ecosystem-sso";
 
+/**
+ * A member logged out on a site: log them out everywhere (every other site ends their session at its next check).
+ *   POST { client, token }   token purpose "sso-logout", claims { sub, jti }
+ */
 export async function POST(req: Request) {
-  if (Number(req.headers.get("content-length") ?? 0) > 16_384) return NextResponse.json({ error: "request_too_large" }, { status: 413 });
-  const body = await req.json().catch(() => null) as { client?: unknown; token?: unknown } | null;
-  const client = typeof body?.client === "string" ? body.client : "";
-  const claims = typeof body?.token === "string" ? verifySiteCall(client, "sso-logout", body.token) : null;
-  const sub = typeof claims?.sub === "string" ? claims.sub : "";
   const admin = createAdminClient();
-  if (!claims || !/^[0-9a-f-]{36}$/i.test(sub) || !admin || !(await consumeSiteCall(admin, claims))) return NextResponse.json({ error: "invalid_request" }, { status: 401 });
-  await admin.from("ecosystem_sso_subjects").update({ revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("subject", sub);
+  if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  const call = await readSiteCall(admin, req, "sso-logout");
+  if (!call) return NextResponse.json({ error: "bad_request" }, { status: 401 });
+  const userId = await userForSub(admin, call.client, String(call.claims.sub ?? ""));
+  if (userId) {
+    await recordSignout(admin, userId);
+    await log(admin, call.client, userId, "logout_notice", [], "ok");
+  }
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
-
-export const dynamic = "force-dynamic";

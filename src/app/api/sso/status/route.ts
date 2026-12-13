@@ -1,19 +1,21 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { consumeSiteCall, verifySiteCall } from "@/lib/sso";
+import { log, readSiteCall, sessionActive, userForSub } from "@/lib/ecosystem-sso";
 
+/**
+ * A site checks (at most every 5 minutes) that a member it signed in is still signed in: not logged out anywhere
+ * since `since`, account active, shared sign-in switched on. Answers only yes or no.
+ *   POST { client, token }   token purpose "sso-status", claims { sub, since (seconds), jti }
+ */
 export async function POST(req: Request) {
-  if (Number(req.headers.get("content-length") ?? 0) > 16_384) return NextResponse.json({ error: "request_too_large" }, { status: 413 });
-  const body = await req.json().catch(() => null) as { client?: unknown; token?: unknown } | null;
-  const client = typeof body?.client === "string" ? body.client : "";
-  const claims = typeof body?.token === "string" ? verifySiteCall(client, "sso-status", body.token) : null;
-  const sub = typeof claims?.sub === "string" ? claims.sub : "";
   const admin = createAdminClient();
-  if (!claims || !/^[0-9a-f-]{36}$/i.test(sub) || !admin || !(await consumeSiteCall(admin, claims))) return NextResponse.json({ error: "invalid_request" }, { status: 401 });
-  const identity = await admin.from("ecosystem_sso_subjects").select("revoked_at,session_started_at").eq("subject", sub).maybeSingle();
-  const since = Number(claims.since);
-  const active = !identity.error && !!identity.data && !identity.data.revoked_at && Number.isFinite(since) && new Date(identity.data.session_started_at).getTime() <= since * 1000 + 1000;
-  return NextResponse.json({ active }, { headers: { "Cache-Control": "no-store" } });
+  if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  const call = await readSiteCall(admin, req, "sso-status");
+  if (!call) return NextResponse.json({ error: "bad_request" }, { status: 401 });
+  const { client, claims } = call;
+  const userId = await userForSub(admin, client, String(claims.sub ?? ""));
+  const since = typeof claims.since === "number" ? claims.since : 0;
+  const state = userId ? await sessionActive(admin, userId, since) : { active: false, reason: "unknown_member" };
+  if (userId) await log(admin, client, userId, "session_check", [], state.active ? "ok" : "signed_out", state.reason);
+  return NextResponse.json({ active: state.active }, { headers: { "Cache-Control": "no-store" } });
 }
-
-export const dynamic = "force-dynamic";

@@ -2,7 +2,11 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { refreshMemberShell } from "@/lib/member-shell-cache";
 import { sendEmail, NOTIFY_TO } from "@/lib/email";
+import { feedResult } from "@/lib/member-shell";
+import { courseKey } from "@/lib/academy";
+import { validPlace } from "@/lib/ph-towns";
 
 const STAGES = ["discover", "start", "build", "grow", "scale"];
 const s = (v: FormDataEntryValue | null, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -10,22 +14,22 @@ const s = (v: FormDataEntryValue | null, max = 120) => (typeof v === "string" ? 
 export async function saveProfile(fd: FormData) {
   const { supabase, user } = await requireUser();
   const stage = s(fd.get("business_stage"));
-  const consent = fd.get("consent_privacy") === "yes";
-  if (!consent) redirect("/account/profile?error=consent");
-  const { data: current } = await supabase.from("profiles").select("consent_privacy").eq("id", user.id).single();
+  const province = s(fd.get("province"));
+  const city = s(fd.get("city"));
+  // Both come from the drop-down lists, and the city must be in that province.
+  if (!validPlace(province, city)) redirect("/account/profile?error=place");
+  // Consents are no longer saved here: they are separate switches in Settings (member_consents), kept in step with the profile flags.
   await supabase.from("profiles").update({
     full_name: s(fd.get("full_name")) || null,
     mobile: s(fd.get("mobile"), 20) || null,
-    province: s(fd.get("province")) || null,
-    city: s(fd.get("city")) || null,
+    province,
+    city,
     business_stage: STAGES.includes(stage) ? stage : null,
-    consent_privacy: true,
-    consent_marketing: fd.get("consent_marketing") === "yes",
-    ...(current?.consent_privacy ? {} : { consent_at: new Date().toISOString() }),
   }).eq("id", user.id);
+  refreshMemberShell(user.id); // the menu shows the new name on the next page
   revalidateTag("stats");
   revalidatePath("/account");
-  redirect("/account?saved=1");
+  redirect(feedResult("profile"));
 }
 
 export async function deleteAiConversation(fd: FormData) {
@@ -66,6 +70,22 @@ export async function toggleMilestone(fd: FormData) {
   revalidatePath("/account");
 }
 
+/** Mark a published Academy course as done (or not done). Saved with the member's growth-path milestones. */
+export async function toggleCourse(fd: FormData) {
+  const { supabase, user } = await requireUser("/academy");
+  const id = s(fd.get("course_id"), 40);
+  const key = courseKey(id);
+  if (key) {
+    const { data: course } = await supabase.from("courses").select("id").eq("id", id).eq("published", true).maybeSingle();
+    if (course && fd.get("done") === "1") await supabase.from("member_milestones").upsert({ user_id: user.id, key }, { onConflict: "user_id,key" });
+    else if (fd.get("done") !== "1") await supabase.from("member_milestones").delete().eq("user_id", user.id).eq("key", key);
+  }
+  revalidatePath("/m/academy");
+  revalidatePath("/account/growth");
+  revalidatePath("/account/rewards");
+  redirect(`/academy${key ? `#course-${id}` : ""}`);
+}
+
 /** Join or leave a buy-together deal. */
 export async function joinDeal(fd: FormData) {
   const { supabase, user } = await requireUser("/deals");
@@ -76,7 +96,12 @@ export async function joinDeal(fd: FormData) {
     : await supabase.from("deal_participants").upsert({ deal_id: deal, user_id: user.id, quantity: qty }, { onConflict: "deal_id,user_id" });
   revalidatePath("/deals");
   revalidatePath("/account");
-  redirect(`/deals?${error ? "error=1" : fd.get("leave") === "1" ? "left=1" : "joined=1"}#deal-${deal}`);
+  revalidatePath("/home");
+  // Back to the feed, scrolled to the group order. If it did not go through, stay on Buy Together with the error.
+  // Group Order pages send their own address back, so a refused join (deadline passed, already sent) stays there.
+  const back = s(fd.get("back"), 80);
+  if (error) redirect(/^\/group-order(\/[0-9a-f-]{36})?$/.test(back) ? `${back}?error=join#deal-${deal}` : `/deals?error=1#deal-${deal}`);
+  redirect(feedResult(fd.get("leave") === "1" ? "group-order-left" : "group-order-joined", `deal-${deal}`));
 }
 
 /** Spend points on a reward FLAME PH posted. The database checks the balance and stock. */

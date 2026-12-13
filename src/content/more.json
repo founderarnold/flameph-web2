@@ -1,0 +1,244 @@
+{
+  "groups": [
+    {
+      "key": "community", "title": "Community",
+      "items": [
+        { "label": "Home feed", "href": "/home" },
+        { "label": "New Post", "href": "/new-post" },
+        { "label": "Community Forum", "href": "/forum" },
+        { "label": "Blog: Negosyo News", "href": "/news" },
+        { "label": "Find members", "href": "/members" },
+        { "label": "Friends and requests", "href": "/friends" },
+        { "label": "Groups", "href": "/groups" },
+        { "label": "FLAME Talks with MSMEs", "href": "/negosyo-talks" },
+        { "label": "Start here", "href": "/start" },
+        { "label": "Explore FLAME PH", "href": "/explore" },
+        { "label": "Advocacy", "href": "/advocacy" },
+        { "label": "Awards", "href": "/awards" },
+        { "label": "Impact", "href": "/impact" },
+        { "label": "Signature Brands", "href": "/signature-brands" },
+        { "label": "Personalized products", "href": "/personalized" },
+        { "label": "Merch", "href": "/merch" },
+        { "label": "Search the site", "href": "/search" }
+      ]
+    },
+    {
+      "key": "workspace", "title": "Workspace",
+      "items": [
+        { "label": "Workspace", "href": "/workspace" },
+        { "label": "My account", "href": "/account" },
+        { "label": "My business", "href": "/account/business" },
+        { "label": "Messages", "href": "/messages" },
+        { "label": "Business inbox", "href": "/workspace/inbox" },
+        { "label": "Leads and inquiries", "href": "/account/inquiries" },
+        { "label": "Requests and quotes", "href": "/requests" },
+        { "label": "Transaction records", "href": "/records" },
+        { "label": "Business vetting", "href": "/account/vetting" },
+        { "label": "Flame POS", "href": "/pos" },
+        { "label": "Business calculators", "href": "/workspace/calculators" },
+        { "label": "Fulfillment hub dashboard", "href": "/workspace/fulfillment-hub" },
+        { "label": "Affiliate dashboard", "href": "/workspace/affiliate" },
+        { "label": "Opportunities", "href": "/opportunities" },
+        { "label": "Group Order", "href": "/group-order" },
+        { "label": "Buy together deals", "href": "/deals" },
+        { "label": "Fulfillment", "href": "/fulfillment" },
+        { "label": "Micro Fulfillment waitlist", "href": "/fulfillment/waitlist" },
+        { "label": "Growth path", "href": "/account/growth" },
+        { "label": "Rewards", "href": "/account/rewards" },
+        { "label": "Real Estate for MSMEs", "href": "/real-estate-for-msmes" },
+        { "label": "Find a property", "href": "/real-estate-for-msmes/find-property" },
+        { "label": "Real estate referral partners", "href": "/real-estate-for-msmes/referral-partner" },
+        { "label": "Real estate careers", "href": "/real-estate-for-msmes/careers" }
+      ]
+    },
+    {
+      "key": "academy", "title": "Academy",
+      "items": [
+        { "label": "FLAME Academy", "href": "/academy" },
+        { "label": "Resources and guides", "href": "/resources" },
+        { "label": "Programs and ecosystem", "href": "/programs-ecosystem" },
+        { "label": "Manager/CEO Training Program", "href": "/manager-ceo-training" }
+      ]
+    },
+    {
+      "key": "directory", "title": "Directory and mini-sites",
+      "items": [
+        { "label": "Business directory", "href": "https://pages.flameph.org/directory", "external": true },
+        { "label": "FLAME POS", "href": "/pos" },
+        { "label": "NegosyoDepot", "href": "https://www.negosyodepot.com", "external": true },
+        { "label": "Start a business or franchise on NegosyoDepot", "href": "https://www.negosyodepot.com/#/explore", "external": true },
+        { "label": "Find suppliers and service providers on NegosyoDepot", "href": "https://www.negosyodepot.com/#/find", "external": true },
+        { "label": "Buy, sell or pasalo a business on NegosyoDepot", "href": "https://www.negosyodepot.com/#/sell-business", "external": true },
+        { "label": "MarketplacePH", "href": "https://www.marketplaceph.com", "external": true },
+        { "label": "Sell a product on MarketplacePH", "href": "https://www.marketplaceph.com/sell/new", "external": true },
+        { "label": "Jobs and hiring on MarketplacePH", "href": "https://www.marketplaceph.com/jobs", "external": true },
+        { "label": "Manager's Pizza", "href": "https://www.managerspizza.com", "external": true }
+      ]
+    },
+    {
+      "key": "calculators", "title": "Business calculators",
+      "items": [
+        { "label": "Markup at Margin", "href": "/workspace/calculators?calc=markup-margin" },
+        { "label": "Break-Even", "href": "/workspace/calculators?calc=break-even" },
+        { "label": "Return on Investment (ROI)", "href": "/workspace/calculators?calc=roi" },
+        { "label": "Job & Service Pricing", "href": "/workspace/calculators?calc=job-service-pricing" },
+        { "label": "8-Week Cash Flow", "href": "/workspace/calculators?calc=cash-flow" },
+        { "label": "Working Capital & Quick Ratio", "href": "/workspace/calculators?calc=working-capital" },
+        { "label": "Receivable Aging & Collection Tracker", "href": "/workspace/calculators?calc=receivables-aging" },
+        { "label": "Inventory Investment & Turnover", "href": "/workspace/calculators?calc=inventory-turnover" },
+        { "label": "Vehicle & Fleet Operating Cost", "href": "/workspace/calculators?calc=fleet-cost" },
+        { "label": "Capacity Planning", "href": "/workspace/calculators?calc=capacity-planning" },
+        { "label": "Total Employee Cost", "href": "/workspace/calculators?calc=employee-cost" },
+        { "label": "Payroll", "href": "/workspace/calculators?calc=payroll" },
+        { "label": "Hiring & Expansion Readiness", "href": "/workspace/calculators?calc=expansion-readiness" },
+        { "label": "Franchise / Micro-Fulfillment Unit Economics", "href": "/workspace/calculators?calc=franchise-unit-economics" },
+        { "label": "Customer Acquisition Cost", "href": "/workspace/calculators?calc=customer-acquisition-cost" },
+        { "label": "About the calculators (public page)", "href": "/business-calculators" }
+      ]
+    },
+    {
+      "key": "ridesafe", "title": "RideSafe",
+      "items": [
+        { "label": "RideSafe", "href": "/ridesafe" },
+        { "label": "Become a RideSafe provider", "href": "/ridesafe/providers/apply" }
+      ]
+    },
+    {
+      "key": "ai", "title": "Ka-FLAME AI",
+      "items": [
+        { "label": "Ask Ka-FLAME AI", "href": "/bizconsult-ai" },
+        { "label": "My AI history", "href": "/account/ai" }
+      ]
+    },
+    {
+      "key": "member-id", "title": "Member ID and benefits",
+      "items": [
+        { "label": "My member ID", "href": "/account#member-id" },
+        { "label": "Member benefits", "href": "/benefits" },
+        { "label": "Free MSME benefits", "href": "/membership/free-benefits" },
+        { "label": "More benefits", "href": "/membership/more-benefits" }
+      ]
+    },
+    {
+      "key": "chapters", "title": "Chapters",
+      "items": [
+        { "label": "Find a chapter", "href": "/chapters" },
+        { "label": "About our chapters", "href": "/about/chapters" },
+        { "label": "Build or lead a chapter, or host meetups", "href": "/get-involved/chapter-builder" }
+      ]
+    },
+    {
+      "key": "events", "title": "Events",
+      "items": [
+        { "label": "Workshops", "href": "/workshops" },
+        { "label": "Workshop gallery", "href": "/workshops/gallery" },
+        { "label": "Join workshops as participant, speaker or venue", "href": "/workshops/join" },
+        { "label": "Request a workshop in your area", "href": "/workshops/request" },
+        { "label": "Volunteer as resource speaker or mentor", "href": "/get-involved/speaker-mentor" },
+        { "label": "Join as partner or sponsor a workshop", "href": "/get-involved/workshop-partner" },
+        { "label": "Trainings and webinars", "href": "/trainings-webinars" },
+        { "label": "Expos and summits", "href": "/expos-summits" }
+      ]
+    },
+    {
+      "key": "volunteer", "title": "Volunteer services",
+      "items": [
+        { "label": "Get involved", "href": "/get-involved" },
+        { "label": "Volunteering", "href": "/volunteering" },
+        { "label": "Volunteer professional dashboard", "href": "/workspace/volunteer" },
+        { "label": "Resource speaker dashboard", "href": "/workspace/speaker" },
+        { "label": "Be a mentor", "href": "/get-involved/mentor" },
+        { "label": "Be a resource speaker", "href": "/get-involved/resource-speaker" },
+        { "label": "Offer professional services", "href": "/get-involved/professional-services" },
+        { "label": "Become an affiliate", "href": "/get-involved/affiliate" },
+        { "label": "Nominate an MSME", "href": "/get-involved/nominate" },
+        { "label": "Partner with us", "href": "/get-involved/partner" },
+        { "label": "Sponsor an event", "href": "/get-involved/sponsor-event" },
+        { "label": "Sponsor a community", "href": "/get-involved/sponsor-community" },
+        { "label": "Poverty alleviation", "href": "/get-involved/poverty-alleviation" }
+      ]
+    },
+    {
+      "key": "about", "title": "About FLAME PH",
+      "items": [
+        { "label": "Public home page", "href": "/?view=public" },
+        { "label": "About us", "href": "/about" },
+        { "label": "Founders", "href": "/about/founders" },
+        { "label": "Team", "href": "/about/team" },
+        { "label": "Mentors", "href": "/about/mentors" },
+        { "label": "Our partners", "href": "/about/partners" },
+        { "label": "Partners", "href": "/partners" },
+        { "label": "Become an Accredited Partner (suppliers, services, toll manufacturing)", "href": "/partner-us" },
+        { "label": "My partner applications", "href": "/partner-us/apply" },
+        { "label": "My Best Offers (accredited suppliers, service providers and toll manufacturers)", "href": "/partner-us/offers" },
+        { "label": "FLAME Signature licences and batches (toll manufacturers)", "href": "/partner-us/signature" },
+        { "label": "My territories (accredited partners)", "href": "/partner-us/territories" },
+        { "label": "My commissions (accredited partners)", "href": "/partner-us/commissions" },
+        { "label": "My partner contracts (read, sign, download)", "href": "/partner-us/contracts" },
+        { "label": "Complain about a partner's order or service", "href": "/partner-us/complaints" },
+        { "label": "Sample tests (chapter testers)", "href": "/partner-us/samples" },
+        { "label": "Contact us", "href": "/contact" }
+      ]
+    },
+    {
+      "key": "settings", "title": "Settings",
+      "items": [
+        { "label": "Set up your profile", "href": "/welcome" },
+        { "label": "Settings and privacy", "href": "/account/settings" },
+        { "label": "Your data: download, correct or delete", "href": "/account/privacy" },
+        { "label": "Notices from moderators", "href": "/account/notices" },
+        { "label": "Edit profile", "href": "/account/profile" },
+        { "label": "Change password", "href": "/account/password" }
+      ]
+    },
+    {
+      "key": "legal", "title": "Legal pages",
+      "items": [
+        { "label": "Terms of Use", "href": "/legal/terms" },
+        { "label": "Community Guidelines", "href": "/membership/terms" },
+        { "label": "Privacy Notice", "href": "/legal/privacy" }
+      ]
+    },
+    {
+      "key": "admin", "title": "Admin", "staffOnly": true,
+      "items": [{ "label": "Admin console", "href": "/admin" }]
+    }
+  ],
+  "notListed": {
+    "/partner-us/apply/[id]": "One member's own partner application; opened from My partner applications (/partner-us/apply).",
+    "/partner-us/signature/batches/[id]": "One toll manufacturer's own batch record; opened from FLAME Signature (/partner-us/signature).",
+    "/partner-us/complaints/new": "Starts a complaint; opened from the Complaints page (/partner-us/complaints), which is listed.",
+    "/legal/chapter-builder-agreement": "Opened from the Chapter Builder and Meetup Venue forms only, next to the box members tick to accept it (owner, 22 Nov 2026).",
+    "/get-involved/chapter-leader": "Forwards to /get-involved/chapter-builder, which is listed (one Chapter Builder page, owner 22 Nov 2026).",
+    "/requests/new": "Opens from Requests and quotes, and from Send a request on a member's page.",
+    "/more": "This page itself (the More tab).",
+    "/login": "Sign-in page. Members are already signed in.",
+    "/join": "Sign-up page. Members are already signed in.",
+    "/directory": "Redirects to pages.flameph.org/directory, which is listed.",
+    "/directory/[slug]": "Old business detail address; business pages now live at /business/<name> on FlamePH Pages (Business directory).",
+    "/verify/[memberId]": "Opened by scanning a member ID's QR code.",
+    "/offline": "Shown by the app only when the phone has no connection.",
+    "/auth/confirm": "Part of signing in from an email.",
+    "/auth/link": "Part of signing in from an email.",
+    "/account/consent": "Shown once after sign-in when policies change; also reachable from Settings.",
+    "/account/business/preview": "Opened from My business.",
+    "/m/fulfillment": "Member version of /fulfillment (same address for members).",
+    "/m/pos": "Member version of /pos (same address for members).",
+    "/unsubscribe": "Opened from the link at the bottom of FLAME PH emails; members change the same choices in Settings.",
+    "/m/ai": "Member version of /bizconsult-ai (same address for members; listed as Ask Ka-FLAME AI).",
+    "/go/[app]": "The short step that opens MarketplacePH or NegosyoDepot from a link on flameph.org (both are listed).",
+    "/group-order/new": "Start a group order, opened from the Group Order tab.",
+    "/m/academy": "Member version of /academy (same address for members; listed as FLAME Academy).",
+    "/m/volunteering": "Member version of /volunteering (same address for members; listed as Volunteering).",
+    "/posts/[id]": "One member post with its comments, opened from the feed, the forum or a shared link.",
+    "/groups/[slug]": "One group's page, opened from Groups.",
+    "/report": "The report form, opened from the Report button on a post, comment, member or listing."
+  },
+  "notListedPrefixes": {
+    "/admin/": "Admin sub-pages are inside the Admin console.",
+    "/api/": "Behind-the-scenes endpoints, not pages.",
+    "/sso/": "Behind-the-scenes sign-in for other FLAME PH sites.",
+    "/auth/": "Behind-the-scenes sign-in steps.",
+    "/calculators/": "Individual calculators open from Business calculators."
+  }
+}

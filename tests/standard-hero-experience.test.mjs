@@ -31,8 +31,12 @@ test("hero page sharing is rendered before the footer instead of inside the hero
 
 test("signed-out visitors can always reach Join free on desktop and mobile", () => {
   const header = read("src/components/Header.tsx");
-  const mobile = read("src/components/MobileMenu.tsx");
-  assert.match(header, /!signedIn && <Link href="\/join"/);
-  assert.match(mobile, /<Link href="\/join" className="btn btn-flame w-full">/);
-  assert.match(mobile, /<Link href="\/login" className="btn btn-outline w-full">/);
+  const mobile = read("src/components/MobileMenuBody.tsx");
+  assert.match(header, /\) : \(\s*<>\s*<Link prefetch=\{false\} href="\/login"[^\n]*\n\s*<Link prefetch=\{false\} href="\/join" className="btn btn-flame/);
+  // Phone menu: Join for Free and Log In at the top for visitors; Join Free is also a bottom tab.
+  assert.match(mobile, /<Link prefetch=\{false\} href="\/join" onClick=\{linkClick\("\/join"\)\} className="btn btn-flame min-h-12">Join for Free<\/Link>/);
+  // Log In returns to the page you were on (mobile menu Phase 4, 1 Dec 2026).
+  assert.match(mobile, /<Link prefetch=\{false\} href=\{loginHref\} onClick=\{linkClick\(loginHref\)\} className="btn btn-outline min-h-12">/);
+  assert.match(mobile, /const loginHref = [^\n]*"\/login" : `\/login\?next=\$\{encodeURIComponent\(pathname\)\}`/);
+  assert.match(read("src/lib/member-shell.ts"), /key: "join", href: "\/join", label: "Join Free"/);
 });

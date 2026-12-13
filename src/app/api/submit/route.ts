@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { FORMS } from "@/lib/forms";
+import { FORMS, MULTI_SEPARATOR } from "@/lib/forms";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { sendEmail, NOTIFY_TO, PARTNER_CC, REAL_ESTATE_NOTIFY_TO } from "@/lib/email";
 import { clientIpHash } from "@/lib/request";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
+import { refreshMemberShell } from "@/lib/member-shell-cache";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function POST(req: Request) {
@@ -23,10 +24,19 @@ export async function POST(req: Request) {
 
   const clean: Record<string, string> = {};
   for (const f of def.fields) {
-    const v = typeof raw[f.name] === "string" ? (raw[f.name] as string).trim().slice(0, f.type === "textarea" ? 4000 : 300) : "";
+    // A follow-up field (showIf) counts only when its trigger has the matching answer.
+    if (f.showIf && raw[f.showIf.field] !== f.showIf.equals) continue;
+    const v = typeof raw[f.name] === "string" ? (raw[f.name] as string).trim().slice(0, f.type === "textarea" || f.type === "multi" ? 4000 : 300) : "";
     if (f.required && !v) return NextResponse.json({ error: `Please fill in: ${f.label}` }, { status: 400 });
     if (v && f.type === "email" && !EMAIL_RE.test(v)) return NextResponse.json({ error: "Please enter a valid email." }, { status: 400 });
     if (v && f.type === "url" && !/^https?:\/\//i.test(v)) return NextResponse.json({ error: `${f.label} must start with http:// or https://` }, { status: 400 });
+    if (v && f.type === "multi") {
+      // Ticked options arrive joined with MULTI_SEPARATOR; every one must be an allowed option.
+      const picked = [...new Set(v.split(MULTI_SEPARATOR).map((o) => o.trim()).filter(Boolean))];
+      if (!picked.every((o) => f.options?.includes(o))) return NextResponse.json({ error: `Please choose valid options for ${f.label}` }, { status: 400 });
+      clean[f.name] = picked.join(MULTI_SEPARATOR);
+      continue;
+    }
     if (v && f.options && !f.options.includes(v)) return NextResponse.json({ error: `Please choose a valid option for ${f.label}` }, { status: 400 });
     if (v) clean[f.name] = v;
   }
@@ -42,6 +52,13 @@ export async function POST(req: Request) {
 
   const supabase = await createClient();
   const userId = supabase ? (await supabase.auth.getUser()).data.user?.id ?? null : null;
+  if (def.membersOnly && !userId) return NextResponse.json({ error: "Please sign up or log in first. This form is for FLAME PH members." }, { status: 401 });
+
+  // Agreements ticked on the form: keep which version was accepted and when (server time, UTC).
+  const acceptedAt = new Date().toISOString();
+  for (const f of def.fields) {
+    if (f.agreementVersion && clean[f.name] === "yes") { clean[`${f.name}_version`] = f.agreementVersion; clean[`${f.name}_at`] = acceptedAt; }
+  }
 
   const { name, email, mobile, ...rest } = clean;
   const { error } = await admin.from("submissions").insert({
@@ -49,9 +66,11 @@ export async function POST(req: Request) {
     data: { ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
   });
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
+  refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page
 
-  if (def.type === "event-registration" && eventId && email) {
-    await admin.from("event_registrations").insert({ event_id: eventId, user_id: userId, full_name: name, email, mobile: mobile ?? null, city: clean.city ?? null });
+  if (def.type === "event-registration" && eventId && supabase) {
+    // Same seat rules as the event cards: verified account, no double booking, waitlist when full (0045).
+    await supabase.rpc("event_take_seat", { p_event: eventId });
   }
 
   const lines = Object.entries(clean).map(([k, v]) => `${k}: ${v}`).join("\n");

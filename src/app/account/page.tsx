@@ -9,23 +9,26 @@ import { hasExtras, type Listing } from "@/lib/listing";
 import { list } from "@/lib/content";
 import { OPPORTUNITY_KINDS, STAGES, type Opportunity, type Stage, dateLabel, matches, notExpired } from "@/lib/growth";
 import { accountVerificationStatus } from "@/lib/account-verification";
+import { needsConsentPrompt } from "@/lib/consents";
+import { validPlace } from "@/lib/ph-towns";
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string; consents?: string }> }) {
   const { supabase, user } = await requireUser();
   const sp = await searchParams;
   const [{ data: p }, { data: biz }, { data: regs }, { count: aiCount }, { data: verificationData }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
     supabase.from("businesses").select("*").eq("owner_id", user.id).limit(1).maybeSingle(),
-    supabase.from("event_registrations").select("id, created_at, events(title, starts_at, city)").eq("user_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("event_registrations").select("id, created_at, status, events(title, starts_at, city, slug, type)").eq("user_id", user.id).neq("status", "cancelled").order("created_at", { ascending: false }),
     supabase.from("ai_conversations").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     supabase.rpc("account_verification_status"),
   ]);
   const verification = accountVerificationStatus(verificationData, user);
+  const consentPrompt = await needsConsentPrompt(supabase, user.id);
   // Growth features (0003 database update). Each query is empty, not an error page, until that update is run.
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const [{ data: productRows }, { data: stats }, { count: newInquiries }, { data: opps }, { data: deals }, events] = await Promise.all([
-    biz ? supabase.from("business_products").select("id").eq("business_id", biz.id) : Promise.resolve({ data: [] }),
-    biz ? supabase.from("business_stats").select("views, clicks").eq("business_id", biz.id).gte("day", since30) : Promise.resolve({ data: [] }),
+    biz ? supabase.from("business_products").select("id").eq("business_id", biz.id).limit(100) : Promise.resolve({ data: [] }),
+    biz ? supabase.from("business_stats").select("views, clicks").eq("business_id", biz.id).gte("day", since30).limit(31) : Promise.resolve({ data: [] }),
     supabase.from("business_inquiries").select("id", { count: "exact", head: true }).eq("owner_id", user.id).eq("status", "new"),
     supabase.from("opportunities").select("*").eq("published", true).order("deadline", { ascending: true, nullsFirst: false }).limit(100),
     supabase.from("deals").select("id, title, deadline, target_members").eq("published", true).eq("status", "open").limit(3),
@@ -41,7 +44,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ...upcoming.map((e) => ({ key: e.id, title: e.title, sub: `${new Date(e.starts_at).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}${e.city ? ` · ${e.city}` : ""}`, href: e.type === "webinar" || e.type === "training" ? "/trainings-webinars" : "/workshops" })),
   ];
   const stage = p?.business_stage as Stage | null;
-  const incomplete = !p?.full_name || !p?.province || !p?.city || !p?.consent_privacy;
+  const incomplete = !p?.full_name || !validPlace(p?.province ?? "", p?.city ?? "");
   const listing = biz ? ({ ...biz, product_count: productCount } as Listing) : null;
   const photos = listing?.photos?.length ?? 0;
   const steps = [
@@ -58,6 +61,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <div className="space-y-8">
       {sp.denied && <Notice>That page is for FLAME PH admins only.</Notice>}
       <h1 className="text-3xl font-extrabold text-primary">Kumusta{p?.full_name ? `, ${p.full_name.split(" ")[0]}` : ""}!</h1>
+      {sp.consents === "saved" && <div role="status"><Notice tone="ok">Your choices are saved. You can change them anytime in <Link href="/account/settings" className="font-bold underline">Settings</Link>.</Notice></div>}
+      {consentPrompt && <Notice>We updated our Terms, Community Guidelines and Privacy Notice. <Link href="/account/consent?next=/account" className="font-bold underline">Review your choices</Link>. Everything you use keeps working meanwhile.</Notice>}
       {incomplete && <Notice>Your profile isn&apos;t complete yet. <Link href="/account/profile" className="font-bold underline">Finish it</Link> so you count toward your province on our Impact page.</Notice>}
       {!user.email_confirmed_at && <Notice>Please confirm your email address to activate your member ID.</Notice>}
       {doneCount < steps.length && (
@@ -113,7 +118,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </section>
       </div>
       <div className="grid gap-8 lg:grid-cols-2">
-        <div>
+        <div id="member-id" className="scroll-mt-24">
           <h2 className="text-xl font-extrabold">Your digital member ID</h2>
           <div className="mt-3">{p && <MemberCard name={p.full_name ?? ""} code={p.member_code} since={p.created_at} tier={p.tier} status={p.status} />}</div>
           {p && <p className="mt-2 text-sm text-muted">Anyone can scan the QR to confirm your membership at <Link className="underline" href={`/verify/${p.member_code}`}>/verify/{p.member_code}</Link>.</p>}
@@ -124,6 +129,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {biz ? (
               <>
                 <p className="mt-1">{biz.name} · {biz.published ? <Link href="https://pages.flameph.org/directory" className="text-mph underline">View Pages directory</Link> : "Not published"}{biz.verification_status === "pending" && " · Verification pending"}</p>
+                {!biz.published && biz.lifecycle_status === "draft" && <p className="mt-2 rounded-lg bg-warn-soft p-3 text-sm font-semibold text-warn">Your listing is saved but not sent yet. Open it and press <b>Submit for review</b> so FLAME PH can approve it and show it in the business directory.</p>}
+                {!biz.published && biz.lifecycle_status === "submitted" && <p className="mt-2 text-sm text-muted">Sent for review. It appears in the business directory once FLAME PH approves it.</p>}
                 <div className="mt-3"><ListingStrength biz={listing} supportsExtras={hasExtras(listing)} max={2} compact /></div>
               </>
             ) : <p className="mt-1 text-muted">You haven&apos;t listed a business yet.</p>}
@@ -145,8 +152,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {regs && regs.length > 0 ? (
               <ul className="mt-2 space-y-1">
                 {regs.map((r) => {
-                  const e = (Array.isArray(r.events) ? r.events[0] : r.events) as { title: string; starts_at: string; city: string | null } | null;
-                  return <li key={r.id}>{e?.title} <span className="text-sm text-muted">· {e && new Date(e.starts_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}</span></li>;
+                  const e = (Array.isArray(r.events) ? r.events[0] : r.events) as { title: string; starts_at: string; city: string | null; slug: string | null; type: string } | null;
+                  const page = e?.slug && (e.type === "workshop" || e.type === "training") ? `/workshops/${e.slug}` : null;
+                  return <li key={r.id}>{page ? <Link href={page} className="underline">{e?.title}</Link> : e?.title} <span className="text-sm text-muted">· {e && new Date(e.starts_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}{r.status === "waitlisted" ? " · on the waitlist" : r.status === "offered" ? " · a seat is waiting for your answer" : ""}</span></li>;
                 })}
               </ul>
             ) : <p className="mt-1 text-muted">None yet. <Link href="/workshops" className="underline">See events</Link></p>}

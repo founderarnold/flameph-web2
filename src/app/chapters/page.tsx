@@ -3,6 +3,7 @@ import { PageHero, Section, EmptyState } from "@/components/ui";
 import { list } from "@/lib/content";
 import { meta } from "@/lib/meta";
 import { FlameAdSlot } from "@/components/FlameAdSlot";
+import { FOCUS_REGIONS } from "@/lib/regions";
 
 export const metadata = meta("Chapters Near You", "Find a FLAME PH chapter in your region, province or city, or start one.", "/chapters");
 
@@ -18,6 +19,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
       <PageHero status="live" fil="Mga chapter sa inyong lugar" title="Chapters Near You" path="/chapters"
         intro="FLAME PH chapters are local groups of entrepreneurs led by volunteers from the community." />
       <Section>
+        <nav aria-label="Chapters and events by region" className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-muted">Chapters and events in:</span>
+          {FOCUS_REGIONS.map((r) => <Link key={r.slug} href={`/chapters/${r.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-card px-4 text-sm font-semibold hover:border-primary">{r.name}</Link>)}
+        </nav>
         <form role="search" className="flex gap-2">
           <label htmlFor="cq" className="sr-only">Search by region, province or city</label>
           <input id="cq" name="q" defaultValue={q} placeholder="Region, province or city" className="input" />
@@ -25,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
         </form>
         <div className="mt-6">
           {rows.length === 0 ? (
-            <EmptyState title={q ? `No chapter in "${q}" yet.` : "No chapter in your area yet."} text="Start one and lead your local MSME community." cta={{ href: "/get-involved/chapter-leader", label: "Become a chapter leader" }} />
+            <EmptyState title={q ? `No chapter in "${q}" yet.` : "No chapter in your area yet."} text="Start one and lead your local MSME community." cta={{ href: "/get-involved/chapter-builder#builder", label: "Become a chapter leader" }} />
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {rows.map((c) => (
@@ -41,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
             </ul>
           )}
         </div>
-        {rows.length > 0 && <p className="mt-6">Hindi mo makita ang lugar mo? <Link className="font-semibold text-mph underline" href="/get-involved/chapter-leader">Start a chapter</Link>.</p>}
+        {rows.length > 0 && <p className="mt-6">Hindi mo makita ang lugar mo? <Link className="font-semibold text-mph underline" href="/get-involved/chapter-builder#builder">Start a chapter</Link>.</p>}
         <FlameAdSlot slot="FOOTER_SPONSOR" category="chapter-partner" region={q.toLowerCase().replace(/[^a-z0-9]+/g,"-") || undefined} className="mt-8" />
       </Section>
     </>

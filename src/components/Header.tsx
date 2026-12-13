@@ -1,32 +1,71 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { Suspense } from "react";
 import { Logo } from "./Logo";
 import { DesktopNav } from "./DesktopNav";
-import { MobileMenu } from "./MobileMenu";
 import { SiteSearch } from "./SiteSearch";
 import { AccountMenu } from "./AccountMenu";
+import { EcosystemSwitcher } from "./EcosystemSwitcher";
+import { CountBadge } from "./ui";
+import { HomeButton } from "./shell/HomeButton";
 import { NAV } from "@/lib/nav";
 import { getDict, getLang } from "@/lib/i18n";
+import type { WorkspaceLink } from "@/lib/mobile-menu";
 
-export async function Header() {
-  const [t, lang, c] = await Promise.all([getDict(), getLang(), cookies()]);
-  // Cheap signed-in hint from the Supabase auth cookie; pages that need the user verify it server side.
-  const signedIn = c.getAll().some((x) => x.name.startsWith("sb-") && x.name.includes("auth-token"));
+/** workspaces: My Workspaces, the dashboards this member's approved roles open (Phase 5); the pages still check the role. */
+export type HeaderMember = { unread: number; inbox: number; latest: string | null; staff?: boolean; workspaces?: WorkspaceLink[] };
+
+/**
+ * One header for every page, for visitors and signed-in members alike (owner, 22 Nov 2026).
+ * Tablets, laptops and desktops (768px and wider): the FLAME PH logo and the Explore, Benefits, Opportunities, Get Involved,
+ * Partner With Us and About menus (in one row from 1280px; on tablets and small laptops the menus sit in a second row). Members also get Messages and Inbox with their counts, and the Account menu.
+ * Phones and folding phones: members keep the Home button (FLAME PH mark + "Home"), search and Messages (Inbox is a bottom tab); visitors get
+ * the logo, search and Join. The five-tab bottom bar does the rest on phones.
+ */
+export async function Header({ member }: { member?: HeaderMember }) {
+  const [t, lang] = await Promise.all([getDict(), getLang()]);
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/85">
+    <header data-shell={member ? "top-bar" : "site-header"} className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/85">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-card focus:p-2">Skip to content</a>
-      <div className="container-x flex h-16 items-center gap-3 lg:h-[72px]">
-        <Logo priority height={40} className="h-9 w-auto lg:h-10 xl:h-11" />
+      <div className="container-x flex min-h-14 flex-wrap items-center gap-x-2 md:min-h-16 xl:h-[72px] xl:flex-nowrap xl:gap-3">
+        {member ? (
+          <>
+            <div className="md:hidden">
+              <Suspense fallback={<Link prefetch={false} href="/home" className="inline-flex min-h-11 items-center px-2 font-display text-lg font-extrabold">Home</Link>}>
+                <HomeButton latest={member.latest} />
+              </Suspense>
+            </div>
+            {/* For members the logo opens the Home feed (the home page sends members there). */}
+            <span className="hidden md:inline-flex"><Logo priority height={40} className="h-10 w-auto xl:h-11" /></span>
+          </>
+        ) : (
+          <Logo priority height={40} className="h-9 w-auto md:h-10 xl:h-11" />
+        )}
         <DesktopNav groups={NAV} lang={lang} />
-        <div className="ml-auto flex items-center gap-2">
-          <SiteSearch />
-          {signedIn ? (
-            <AccountMenu label={t.account} />
+        <div className="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
+          <SiteSearch audience={{ signedIn: !!member, staff: !!member?.staff }} />
+          {/* Platform switcher (Phase 7): tablets and computers; phones have it in the menu. */}
+          <EcosystemSwitcher signedIn={!!member} />
+          {member ? (
+            <>
+              <Link prefetch={false} href="/messages" data-shell="messages" aria-label={member.unread ? `Messages, ${member.unread} unread` : "Messages"}
+                className="btn btn-ghost relative h-11 w-11 p-0">
+                <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11H8l-4 4z" /></svg>
+                {member.unread > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5"><CountBadge count={member.unread} label="unread messages" /></span>}
+              </Link>
+              {/* Computers only: on phones the Inbox tab on the bottom bar shows the same count (Phase 2, owner GO 29 Nov 2026). */}
+              <Link prefetch={false} href="/workspace/inbox" data-shell="inbox" aria-label={member.inbox ? `Business inbox, ${member.inbox} new` : "Business inbox"}
+                className="btn btn-ghost relative hidden h-11 w-11 p-0 md:inline-flex">
+                <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 13l2.5-8h11L20 13v6H4z" /><path d="M4 13h5l1 2h4l1-2h5" /></svg>
+                {member.inbox > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5"><CountBadge count={member.inbox} label="new in your inbox" /></span>}
+              </Link>
+              <AccountMenu label={t.account} workspaces={member.workspaces} />
+            </>
           ) : (
-            <Link href="/login" className="btn btn-ghost hidden text-sm lg:inline-flex">{t.login}</Link>
+            <>
+              <Link prefetch={false} href="/login" className="btn btn-ghost hidden px-2 text-sm md:inline-flex lg:px-4">{t.login}</Link>
+              <Link prefetch={false} href="/join" className="btn btn-flame px-3 text-sm lg:px-4">{t.joinFree}</Link>
+            </>
           )}
-          {!signedIn && <Link href="/join" className="btn btn-flame px-3 text-sm lg:px-4">{t.joinFree}</Link>}
-          <MobileMenu groups={NAV} lang={lang} signedIn={signedIn} labels={{ menu: t.menu, close: t.close, login: t.login, account: t.account, joinFree: t.joinFree }} />
         </div>
       </div>
     </header>

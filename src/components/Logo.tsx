@@ -6,7 +6,7 @@ export function Logo({ className = "", height = 44, priority = false, link = tru
   const img = (
     <Image
       src="/brand/flameph-logo.png"
-      alt="FLAME PH — Federation of Leaders Advancing MSME Ecosystem in the Philippines"
+      alt="FLAME PH — Founders and Leaders Advancing MSME Ecosystem in the Philippines"
       width={width}
       height={height}
       priority={priority}
@@ -14,5 +14,5 @@ export function Logo({ className = "", height = 44, priority = false, link = tru
       className={className}
     />
   );
-  return link ? <Link href="/" aria-label="FLAME PH home" className="inline-flex shrink-0">{img}</Link> : img;
+  return link ? <Link prefetch={false} href="/" aria-label="FLAME PH home" className="inline-flex min-h-11 shrink-0 items-center">{img}</Link> : img;
 }
