@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { centavosFromText, deliverablesFromForm, safeHttps, sponsorErrorKey, SPONSOR_TIERS } from "@/lib/sponsors";
 import { sponsorStatusNotice, type NoticeMode } from "@/lib/sponsor-notices";
+import { campaignErrorKey } from "@/lib/campaigns";
 
 // Admin > Sponsors (Workshop Pilot Phase 5). Coordinators = admins and chapter leaders (their own chapter's cities);
 // final team approval and cancelling = admins only. The database checks all of it; these call it with the staff
@@ -102,4 +103,44 @@ export async function removeKiosk(fd: FormData) {
   await ctx.audit("event_kiosk_remove", "event_kiosks", kiosk, { event_id: ev });
   revalidatePath("/admin/sponsors/kiosks");
   redirect(`${here}&removed=1#kiosks`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Campaigns (Workshop Pilot Phase 6, 0050): final approval of every Workshop Sponsor card and Advertisement is the
+// FLAME PH team's (admins). Approval runs every check again in the database with the chosen package.
+// ---------------------------------------------------------------------------------------------------------------
+const campaignPage = (id: string) => `/admin/sponsors/campaigns/${id}`;
+
+/** Approve (package, rotation share and policy), reject (reason needed) or pause one campaign. */
+export async function reviewCampaign(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const id = uuid(s(fd.get("campaign_id"), 40));
+  if (!id) redirect("/admin/sponsors/campaigns");
+  const decision = s(fd.get("decision"), 10);
+  if (!["approve", "reject", "pause"].includes(decision)) redirect(campaignPage(id));
+  const weight = Number(s(fd.get("weight"), 2));
+  const policy = s(fd.get("policy"), 10);
+  const { error } = await ctx.supabase.rpc("campaign_review", {
+    p_campaign: id, p_decision: decision, p_note: s(fd.get("note"), 1000) || null,
+    p_package: decision === "approve" ? s(fd.get("package"), 40) || null : null,
+    p_weight: decision === "approve" && Number.isInteger(weight) && weight >= 1 && weight <= 10 ? weight : null,
+    p_policy: decision === "approve" && ["weighted", "equal", "pinned"].includes(policy) ? policy : null,
+  });
+  if (error) redirect(`${campaignPage(id)}?err=${campaignErrorKey(error.message)}#review`);
+  await ctx.audit(`ad_campaign_${decision}`, "ad_campaigns", id, { package: s(fd.get("package"), 40) || null });
+  revalidatePath("/admin/sponsors/campaigns");
+  revalidatePath(campaignPage(id));
+  redirect(`${campaignPage(id)}?done=${decision}`);
+}
+
+/** Resume a paused campaign (every check runs again). */
+export async function resumeCampaignAdmin(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const id = uuid(s(fd.get("campaign_id"), 40));
+  if (!id) redirect("/admin/sponsors/campaigns");
+  const { error } = await ctx.supabase.rpc("campaign_resume", { p_campaign: id });
+  if (error) redirect(`${campaignPage(id)}?err=${campaignErrorKey(error.message)}#review`);
+  await ctx.audit("ad_campaign_resume", "ad_campaigns", id, {});
+  revalidatePath("/admin/sponsors/campaigns");
+  redirect(`${campaignPage(id)}?done=resume`);
 }

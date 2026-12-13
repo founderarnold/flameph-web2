@@ -233,6 +233,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
               </Link></li>
             ))}
           </ul>
+          {flags.campaigns && mine.some((m) => m.status === "confirmed" || m.status === "delivered") && (
+            <p className="mt-4"><Link href="/account/campaigns" className="btn btn-outline btn-sm">Make or manage your sponsor card</Link></p>
+          )}
         </Section>
       )}
     </>
