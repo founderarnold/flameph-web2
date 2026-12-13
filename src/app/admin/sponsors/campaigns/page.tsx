@@ -3,7 +3,7 @@ import { adminContext } from "@/lib/admin/guard";
 import { Notice } from "@/components/ui";
 import { getSettings } from "@/lib/settings";
 import { sponsorFlags, AD_PLACEMENT_KEYS } from "@/lib/sponsor-flags";
-import { CAMPAIGN_STATUS, campaignError, campaignStatusLabel, kindLabel } from "@/lib/campaigns";
+import { CAMPAIGN_STATUS, campaignError, campaignStatusLabel, kindLabel, packageLabel } from "@/lib/campaigns";
 
 export const metadata = { title: "Campaigns", robots: { index: false } };
 
@@ -40,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
             <li key={r.id}><Link href={`/admin/sponsors/campaigns/${r.id}`} className="card grid gap-2 p-4 hover:bg-bg-soft sm:grid-cols-[minmax(0,1fr)_auto]">
               <span className="min-w-0">
                 <strong className="[overflow-wrap:anywhere]">{r.headline}</strong>
-                <span className="block text-sm text-muted">{kindLabel(r.kind)} · {r.business_name}{r.owner_name ? ` (${r.owner_name})` : ""}{r.event_title ? ` · ${r.event_title}` : ""} · {r.package ?? `${r.requested_package ?? "no package"} asked`} · {day(r.submitted_at ?? r.updated_at)}</span>
+                <span className="block text-sm text-muted">{kindLabel(r.kind)} · {r.business_name}{r.owner_name ? ` (${r.owner_name})` : ""}{r.event_title ? ` · ${r.event_title}` : ""} · {r.package ? packageLabel(r.package) : `${packageLabel(r.requested_package)} asked for`} · {day(r.submitted_at ?? r.updated_at)}</span>
                 {r.problems.filter((p) => p !== "package_missing").length > 0 && r.status !== "ended" && <span className="mt-1 block text-sm font-semibold text-flame-strong">Check: {campaignError(r.problems.filter((p) => p !== "package_missing")[0])}</span>}
               </span>
               <span className={`chip h-fit ${CAMPAIGN_STATUS[r.status]?.tone === "ok" ? "bg-ok-soft" : CAMPAIGN_STATUS[r.status]?.tone === "warn" ? "bg-warn-soft" : ""}`}>{campaignStatusLabel(r.status)}</span>

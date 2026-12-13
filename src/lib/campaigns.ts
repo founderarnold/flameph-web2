@@ -42,6 +42,13 @@ export const PAUSE_REASONS: Record<string, string> = {
   checks_failed: "Paused automatically: a check failed. See the list below.",
 };
 
+/** Package names (the same rows as ad_packages in 0050), for showing a stored package key in words. */
+export const PACKAGE_LABELS: Record<string, string> = {
+  sponsor_community: "Community Sponsor", sponsor_kiosk_demo: "Kiosk & Demo Sponsor", sponsor_featured: "Featured Event Sponsor",
+  ad_local: "Local Advertisement", ad_events: "Events Advertisement", ad_directory: "Directory Advertisement",
+};
+export const packageLabel = (k: string | null | undefined) => (k ? PACKAGE_LABELS[k] ?? k : "None");
+
 export const SOURCE_KINDS = { listing: "Your business listing", minisite: "One of your published mini-websites", product: "One product or service on your listing" } as const;
 export type SourceKind = keyof typeof SOURCE_KINDS;
 

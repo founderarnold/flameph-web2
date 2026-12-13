@@ -1,7 +1,7 @@
 import { CampaignCard } from "@/components/sponsors/CampaignCard";
 import { mediaUrl } from "@/lib/content";
 import { placementAreaLabel } from "@/lib/campaign-areas";
-import { CAMPAIGN_STATUS, PAUSE_REASONS, campaignError, campaignStatusLabel, kindLabel, placementLabel, type CampaignCardData } from "@/lib/campaigns";
+import { CAMPAIGN_STATUS, PAUSE_REASONS, campaignError, campaignStatusLabel, kindLabel, packageLabel, placementLabel, type CampaignCardData } from "@/lib/campaigns";
 
 // Pieces shared by the owner's campaign page and Admin > Sponsors > Campaigns (Workshop Pilot Phase 6). Server only
 // (pictures are turned into addresses here).
@@ -68,7 +68,7 @@ export function CampaignWhereWhen({ x }: { x: CampaignDetail }) {
       <dt className="font-semibold">Button opens</dt>
       <dd className="[overflow-wrap:anywhere]"><a href={c.destination_url} target="_blank" rel="noopener" className="text-primary underline">{c.destination_url.replace(/^https:\/\//, "")}</a></dd>
       <dt className="font-semibold">Package</dt>
-      <dd>{c.package ?? `${c.requested_package ?? "None"} (asked for)`}</dd>
+      <dd>{c.package ? packageLabel(c.package) : `${packageLabel(c.requested_package)} (asked for)`}</dd>
       {c.status === "approved" && <><dt className="font-semibold">Rotation</dt><dd>{c.rotation_policy === "pinned" ? "Always first in its slot" : c.rotation_policy === "equal" ? "Equal turns" : `Share ${c.rotation_weight}`}</dd></>}
     </dl>
   );
