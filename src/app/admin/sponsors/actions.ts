@@ -1,0 +1,105 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { adminContext } from "@/lib/admin/guard";
+import { centavosFromText, deliverablesFromForm, safeHttps, sponsorErrorKey, SPONSOR_TIERS } from "@/lib/sponsors";
+import { sponsorStatusNotice, type NoticeMode } from "@/lib/sponsor-notices";
+
+// Admin > Sponsors (Workshop Pilot Phase 5). Coordinators = admins and chapter leaders (their own chapter's cities);
+// final team approval and cancelling = admins only. The database checks all of it; these call it with the staff
+// member's own sign-in (never the server key), write the audit log and send the (test-only) notice.
+
+const STAFF = ["super_admin", "admin", "chapter_leader"] as const;
+const s = (v: FormDataEntryValue | null, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const uuid = (v: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null);
+const page = (app: string) => `/admin/sponsors/${app}`;
+const fail = (app: string, message: string | undefined, hash = ""): never => redirect(`${page(app)}?err=${sponsorErrorKey(message)}${hash}`);
+const ok = (app: string, done: string, n: NoticeMode): never => {
+  revalidatePath("/admin/sponsors");
+  revalidatePath(page(app));
+  revalidatePath(`/get-involved/sponsor-event/applications/${app}`);
+  return redirect(`${page(app)}?done=${done}&notice=${n}`);
+};
+
+/** Start review, decline, mark delivered, or cancel (admins). */
+export async function setSponsorStatus(fd: FormData) {
+  const ctx = await adminContext([...STAFF]);
+  const app = uuid(s(fd.get("application_id"), 40));
+  const to = s(fd.get("to"), 20);
+  if (!app || !["under_review", "declined", "delivered", "cancelled"].includes(to)) redirect("/admin/sponsors");
+  const note = s(fd.get("note"), 1000) || null;
+  if ((to === "declined" || to === "cancelled") && !note) fail(app, "bad_input", "#actions");
+  const { error } = await ctx.supabase.rpc("sponsor_set_status", { p_app: app, p_status: to, p_note: note });
+  if (error) fail(app, error.message, "#actions");
+  await ctx.audit(`sponsor_${to}`, "sponsor_applications", app, { note });
+  ok(app, to, await sponsorStatusNotice(app, to, ctx.user.id));
+}
+
+/** Send an offer: the exact contribution, kiosk, placements with dates, and reschedule / cancellation terms. */
+export async function sendSponsorOffer(fd: FormData) {
+  const ctx = await adminContext([...STAFF]);
+  const app = uuid(s(fd.get("application_id"), 40));
+  if (!app) redirect("/admin/sponsors");
+  const tier = s(fd.get("tier"), 20);
+  const cash = centavosFromText(s(fd.get("cash"), 20));
+  const inKind = s(fd.get("in_kind_terms"), 2000) || null;
+  const resched = s(fd.get("reschedule_terms"), 2000);
+  const cancel = s(fd.get("cancellation_terms"), 2000);
+  const expires = s(fd.get("expires"), 10);
+  if (!(tier in SPONSOR_TIERS) || Number.isNaN(cash) || (cash == null && !inKind) || resched.length < 5 || cancel.length < 5) fail(app, "bad_input", "#offer");
+  const deliverables = deliverablesFromForm((k) => s(fd.get(k), 200));
+  const { error } = await ctx.supabase.rpc("sponsor_send_offer", {
+    p_app: app, p_tier: tier, p_reschedule_terms: resched, p_cancellation_terms: cancel, p_cash_centavos: cash,
+    p_in_kind_terms: inKind, p_deliverables: deliverables, p_kiosk: fd.get("kiosk") === "on",
+    p_expires: /^\d{4}-\d{2}-\d{2}$/.test(expires) ? new Date(`${expires}T23:59:00+08:00`).toISOString() : null,
+  });
+  if (error) fail(app, error.message, "#offer");
+  await ctx.audit("sponsor_offer_sent", "sponsor_applications", app, { tier, cash_centavos: cash, deliverables: deliverables.length });
+  ok(app, "offer", await sponsorStatusNotice(app, "offer_sent", ctx.user.id));
+}
+
+/** Final team approval (admins). Gives one free venue-approved kiosk in the same step when the offer includes one. */
+export async function confirmSponsor(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const app = uuid(s(fd.get("application_id"), 40));
+  if (!app) redirect("/admin/sponsors");
+  const kiosk = uuid(s(fd.get("kiosk_id"), 40));
+  const { data, error } = await ctx.supabase.rpc("sponsor_confirm", { p_app: app, p_kiosk: kiosk });
+  if (error) fail(app, error.message, "#actions");
+  const res = data as { kiosk: string | null; offer_version: number };
+  await ctx.audit("sponsor_confirmed", "sponsor_applications", app, res);
+  ok(app, "confirmed", await sponsorStatusNotice(app, "confirmed", ctx.user.id, res?.kiosk ? `Your kiosk: ${res.kiosk}.` : undefined));
+}
+
+/** Add (or update) a venue-approved kiosk for an event; remove one that is not given yet. */
+export async function saveKiosk(fd: FormData) {
+  const ctx = await adminContext([...STAFF]);
+  const ev = uuid(s(fd.get("event_id"), 40));
+  if (!ev) redirect("/admin/sponsors/kiosks");
+  const map = safeHttps(s(fd.get("map_url"), 500));
+  const label = s(fd.get("label"), 40);
+  const here = `/admin/sponsors/kiosks?event=${ev}`;
+  if (!label || map === undefined) redirect(`${here}&err=bad_input#kiosks`);
+  const { error } = await ctx.supabase.rpc("event_kiosk_add", {
+    p_event: ev, p_label: label, p_venue_approved: fd.get("venue_approved") === "on", p_sampling: fd.get("sampling") === "on",
+    p_selling: fd.get("selling") === "on", p_power: fd.get("power") === "on", p_map_url: map ?? null,
+  });
+  if (error) redirect(`${here}&err=${sponsorErrorKey(error.message)}#kiosks`);
+  await ctx.audit("event_kiosk_save", "event_kiosks", ev, { label });
+  revalidatePath("/admin/sponsors/kiosks");
+  revalidatePath("/get-involved/sponsor-event");
+  redirect(`${here}&saved=1#kiosks`);
+}
+
+export async function removeKiosk(fd: FormData) {
+  const ctx = await adminContext([...STAFF]);
+  const ev = uuid(s(fd.get("event_id"), 40));
+  const kiosk = uuid(s(fd.get("kiosk_id"), 40));
+  if (!ev || !kiosk) redirect("/admin/sponsors/kiosks");
+  const here = `/admin/sponsors/kiosks?event=${ev}`;
+  const { error } = await ctx.supabase.rpc("event_kiosk_remove", { p_kiosk: kiosk });
+  if (error) redirect(`${here}&err=${sponsorErrorKey(error.message)}#kiosks`);
+  await ctx.audit("event_kiosk_remove", "event_kiosks", kiosk, { event_id: ev });
+  revalidatePath("/admin/sponsors/kiosks");
+  redirect(`${here}&removed=1#kiosks`);
+}

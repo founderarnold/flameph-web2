@@ -21,6 +21,7 @@ export const SPONSOR_SWITCHES = {
   campaigns: "Campaign builder (sponsors and advertisers make ad cards from their public listing)",
   reports: "Sponsor and advertiser reports (views, clicks, kiosk QR scans)",
   public_feed: "Approved public feed for other FLAME PH sites (later step)",
+  notices: "Sponsor notices go to the real sponsor (off = test only: a copy goes to the staff member who pressed the button)",
 } as const;
 export type SponsorSwitch = keyof typeof SPONSOR_SWITCHES;
 
@@ -33,6 +34,7 @@ export const DEFAULT_SPONSOR_FLAGS: SponsorFlags = {
   campaigns: false,
   reports: false,
   public_feed: false,
+  notices: false,
   placements: { home_sponsor_spotlight: false, event_meet_sponsors: false, chapter_locality: false, events_list_block: false, directory_slot: false },
 };
 

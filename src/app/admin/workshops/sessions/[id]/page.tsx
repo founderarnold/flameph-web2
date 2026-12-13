@@ -115,6 +115,7 @@ export default async function SessionSeats({ params, searchParams }: { params: P
         </section>
       )}
       {ev.slug && <p><Link href={`/workshops/${ev.slug}`} className="font-semibold text-mph underline">Public page</Link></p>}
+      <p><Link href={`/admin/sponsors/kiosks?event=${ev.id}#kiosks`} className="font-semibold text-mph underline">Sponsor kiosks for this session</Link></p>
     </div>
   );
 }
