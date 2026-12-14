@@ -2,7 +2,12 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { accountVerificationStatus } from "@/lib/account-verification";
 import { DONE_TEXT, type FeedDone } from "@/lib/member-shell";
-import { latestFeedAt } from "@/lib/member-shell-data";
+import { inboxCount, latestFeedAt, unreadMessages } from "@/lib/member-shell-data";
+import { Suspense } from "react";
+import { HomeNews, HomeNewsSkeleton } from "@/components/home/HomeNews";
+import { BizTips } from "@/components/home/BizTips";
+import { HomeHello } from "@/components/home/HomeHello";
+import { tipOfTheDay } from "@/lib/biz-tips";
 import { Notice, buttonClass } from "@/components/ui";
 import { SuggestedMemberCard } from "@/components/shell/MemberCard";
 import { followingIds, suggestedPeople } from "@/lib/suggestions";
@@ -36,6 +41,7 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
     followingIds(supabase, user.id),
     latestFeedAt(),
   ]);
+  const [unread, inbox] = await Promise.all([unreadMessages(), inboxCount()]);
   const [muted, blocked, friends, notices] = await Promise.all([
     mutedIds(supabase, user.id), blockedIds(supabase, user.id), friendLists(supabase, user.id),
     supabase.rpc("my_moderation_notices").then((r) => (r.error ? [] : (r.data ?? []) as { created_at: string }[])),
@@ -78,6 +84,9 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
 
   const first = (p?.full_name ?? "").trim().split(/\s+/)[0];
 
+  // Home extras (owner, 14 Dec 2026): greeting with quick actions, Negosyo News & Biz Updates with pictures, and
+  // Negosyo Smarts (tips, trivia, lessons from global brands). First page, and not while a feed filter is on.
+  const showExtras = firstPage && !filterName;
   const guideType: MemberType | null = p && isMemberType(p.member_type) ? p.member_type : null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -88,6 +97,8 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
         <div role="status" className="sticky top-16 z-30 rounded-xl shadow-md"><Notice tone="ok">{DONE_TEXT[done]}</Notice></div>
       )}
 
+      {firstPage && <HomeHello first={first} unread={unread} inbox={inbox} />}
+
       {firstPage && firstRun && (
         <section aria-labelledby="feed-welcome" className="card border-primary/30 bg-primary-soft p-4 sm:p-5">
           <h2 id="feed-welcome" className="text-lg font-bold">{first ? `Welcome, ${first}!` : "Welcome to FLAME PH!"} Let&apos;s set you up</h2>
@@ -95,6 +106,14 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
           <Link href="/welcome" className={`${buttonClass({ variant: "primary" })} mt-3`}>Start setup</Link>
         </section>
       )}
+
+      {showExtras && (
+        <Suspense fallback={<HomeNewsSkeleton />}>
+          <HomeNews supabase={supabase} />
+        </Suspense>
+      )}
+
+      {showExtras && <BizTips start={tipOfTheDay()} />}
 
       {firstPage && !meter.complete && (
         <section aria-labelledby="feed-meter" data-feed="completion" className="card p-4 sm:p-5">

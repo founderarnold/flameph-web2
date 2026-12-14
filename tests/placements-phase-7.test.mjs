@@ -119,7 +119,10 @@ test("mounted only at the approved anchors", async () => {
 test("the shell is untouched: header, menus, drawer, footer, layout and bottom bar", async () => {
   const changed = execSync("git diff --name-only origin/main -- src || git diff --name-only HEAD -- src", { cwd: new URL("..", import.meta.url) }).toString();
   const untracked = execSync("git ls-files --others --exclude-standard src", { cwd: new URL("..", import.meta.url) }).toString();
-  const all = `${changed}\n${untracked}`;
+  // Later owner asks that change the shell on purpose are listed here, so this Phase 7 guard keeps watching the rest:
+  // 14 Dec 2026 signed-in Home (alert strip under the header, Message button on member cards).
+  const LATER_OWNER_ASKS = ["src/components/Header.tsx", "src/components/shell/AlertStrip.tsx", "src/components/shell/MemberCard.tsx"];
+  const all = `${changed}\n${untracked}`.split("\n").filter((f) => !LATER_OWNER_ASKS.includes(f.trim())).join("\n");
   for (const f of ["src/app/layout.tsx", "src/components/Header.tsx", "src/components/Footer.tsx", "src/components/EcosystemFooter.tsx", "src/components/MobileMenu.tsx",
     "src/components/MobileMenuBody.tsx", "src/components/DesktopNav.tsx", "src/components/MemberNav.tsx", "src/components/MemberTabs.tsx", "src/components/AccountMenu.tsx", "src/components/shell/",
     "src/lib/mobile-menu.ts", "src/content/nav.json", "src/components/EcosystemFrontDoor.tsx", "src/components/FlameAdSlot.tsx", "src/app/directory/page.tsx"])

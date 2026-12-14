@@ -11,7 +11,8 @@ import { sendMessage } from "@/app/account/message-actions";
 import { setBlock } from "@/app/account/people-actions";
 import { memberCards } from "@/lib/people";
 import { noteText } from "@/lib/people-rules";
-import { MESSAGE_MAX, MSG_ERRORS, otherMember, theirReadAt, type Conversation } from "@/lib/messages";
+import { MESSAGE_MAX, MSG_ERRORS, TOPICS, isTopic, otherMember, theirReadAt, topicText, type Conversation, type MessageTopic } from "@/lib/messages";
+import { NO_MONEY_EN as NO_MONEY } from "@/lib/legal-text";
 import { reportHref } from "@/components/feed/PostCard";
 
 export const metadata = { title: "Conversation", robots: { index: false } };
@@ -21,7 +22,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: 
 const btn = "btn min-h-11 w-full px-3 text-sm";
 
 /** One conversation: the messages, a reply box, and Block and Report for the other member, right here. */
-export default async function ConversationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; note?: string }> }) {
+export default async function ConversationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; note?: string; topic?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -49,6 +50,7 @@ export default async function ConversationPage({ params, searchParams }: { param
   const lastMine = [...msgs].reverse().find((m) => m.sender_id === user.id);
   const err = sp.error ? MSG_ERRORS[sp.error] ?? MSG_ERRORS.failed : null;
   const note = noteText(sp.note);
+  const topic = isTopic(sp.topic) ? sp.topic : null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
@@ -99,7 +101,18 @@ export default async function ConversationPage({ params, searchParams }: { param
         <form id="write" action={sendMessage} className="card scroll-mt-24 space-y-2 p-3" aria-describedby={err ? "send-error" : undefined}>
           <input type="hidden" name="conversation_id" value={id} />
           <label htmlFor="body" className="label">Your message</label>
-          <textarea id="body" name="body" rows={3} required maxLength={MESSAGE_MAX} className="input w-full text-[16px]" placeholder={`Write to ${name}…`} />
+          {/* Quick starts (owner, 14 Dec 2026): fill the box for an inquiry or an order; the member edits it before sending. */}
+          <div className="flex flex-wrap gap-2" aria-label="Quick start">
+            {(Object.keys(TOPICS) as MessageTopic[]).map((k) => (
+              <Link key={k} href={`${here}?topic=${k}#write`} replace scroll={false} aria-current={topic === k ? "true" : undefined}
+                className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-semibold ${topic === k ? "border-primary bg-primary-soft text-primary" : "border-line hover:border-primary"}`}>
+                <span aria-hidden>{TOPICS[k].icon}</span>{TOPICS[k].label}
+              </Link>
+            ))}
+          </div>
+          <textarea key={topic ?? "blank"} id="body" name="body" rows={topic === "order" ? 7 : 3} required maxLength={MESSAGE_MAX} className="input w-full text-[16px]"
+            placeholder={`Write to ${name}…`} defaultValue={topic ? topicText(topic, name) : undefined} />
+          {topic === "order" && <p className="rounded-xl bg-bg-soft p-3 text-xs text-muted">{NO_MONEY}</p>}
           {err && <p id="send-error" role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{err}</p>}
           <SubmitButton className="btn btn-primary min-h-11 w-full sm:w-auto" pendingText="Sending…">Send</SubmitButton>
           <p className="text-xs text-muted">Be careful with anyone who asks you to pay first or to share a password or one-time code. FLAME PH never asks for these.</p>

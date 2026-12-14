@@ -53,3 +53,24 @@ export function shortTime(iso: string, now = new Date()): string {
   if (now.getTime() - d.getTime() < 6 * 86400000) return d.toLocaleDateString("en-PH", { timeZone: tz, weekday: "short" });
   return d.toLocaleDateString("en-PH", { timeZone: tz, month: "short", day: "numeric" });
 }
+
+/** Ready starts for a message (owner, 14 Dec 2026): ask about a product or service, or place an order. */
+export type MessageTopic = "inquiry" | "order" | "hello";
+export const isTopic = (v: unknown): v is MessageTopic => v === "inquiry" || v === "order" || v === "hello";
+export const TOPICS: Record<MessageTopic, { label: string; icon: string }> = {
+  inquiry: { label: "Ask a question", icon: "❓" },
+  order: { label: "Place an order", icon: "🛒" },
+  hello: { label: "Say hello", icon: "👋" },
+};
+
+/** The text that fills the message box for a topic. The member edits it before sending; nothing is sent by itself. */
+export function topicText(topic: MessageTopic, name: string): string {
+  const first = name.trim().split(/\s+/)[0] || "there";
+  if (topic === "order") {
+    return `Hi ${first}! I'd like to order:\n- Item: \n- Quantity: \n- Delivery or pick-up (where): \n- Needed by (date): \nPlease confirm the price, availability and how to pay. Thank you!`;
+  }
+  if (topic === "inquiry") {
+    return `Hi ${first}! I'd like to ask about your products or services. Could you share the price, minimum order and delivery to my area? Thank you!`;
+  }
+  return `Hi ${first}! I saw your profile on FLAME PH and would like to connect.`;
+}
