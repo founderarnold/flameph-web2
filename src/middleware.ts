@@ -17,6 +17,8 @@ export async function middleware(request: NextRequest) {
   // Navigation Phase 9: the anonymous speed and error reports (/api/monitor, two per page view) never use the sign-in,
   // so they skip the sign-in check (it cost one call to the sign-in server per report).
   if (path === "/api/monitor") return response;
+  // Workshop Pilot Phase 8: sponsor / ad view and click counts (/api/ads/m) never use the sign-in either.
+  if (path === "/api/ads/m") return response;
   const isHome = path === "/";
   const memberTab = MEMBER_REWRITES[path];
   // "?view=public" also opens the public page of a tab (/fulfillment, /pos, /bizconsult-ai, /academy, /volunteering) for members.

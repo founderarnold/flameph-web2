@@ -24,3 +24,12 @@ export async function runCampaignSweep(): Promise<{ paused: number; ended: numbe
   if (error) return null; // Before 0050 is applied the function does not exist yet: nothing to do.
   return data as { paused: number; ended: number };
 }
+
+/** Hourly (with the workshop jobs), Phase 8: delete duplicate-guard codes older than 2 days (ad_metric_purge, 0046).
+ *  The daily numbers stay. Server key only. */
+export async function purgeMetricGuard(): Promise<number | null> {
+  const admin = createAdminClient();
+  if (!admin) return null;
+  const { data, error } = await admin.rpc("ad_metric_purge");
+  return error ? null : Number(data) || 0;
+}

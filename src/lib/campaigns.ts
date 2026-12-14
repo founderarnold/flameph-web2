@@ -100,6 +100,8 @@ export const CAMPAIGN_ERRORS: Record<string, string> = {
   not_allowed: "You cannot open or change this campaign.",
   not_found: "Campaign not found.",
   reason_needed: "Please write the reason, so the owner knows what to change.",
+  checks_failed: "A check fails for this card right now. Fix it first (see the list of checks).",
+  reports_off: "Numbers are not shown to owners yet.",
   bad_input: "Please check the details and try again.",
 };
 export const campaignErrorKey = (message: string | undefined | null) =>
