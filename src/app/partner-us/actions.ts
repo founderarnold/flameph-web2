@@ -1,5 +1,6 @@
 "use server";
 import { randomUUID } from "node:crypto";
+import { alertStaff } from "@/lib/alerts-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -197,6 +198,7 @@ export async function submitApplication(fd: FormData) {
     to: NOTIFY_TO, subject: `Partner application ${wasChanges ? "sent again" : "received"}: ${a.legal_name ?? "(no name)"} (${PARTNER_CATEGORIES[app.category].label})`,
     text: `A ${PARTNER_CATEGORIES[app.category].label.toLowerCase()} application is waiting for review.\n\nOpen it in Admin > Partners: ${ORG.url}/admin/partners/${app.id}`,
   });
+  await alertStaff({ title: `Partner application ${wasChanges ? "sent again" : "received"}`, body: `${a.legal_name ?? "A member"} (${PARTNER_CATEGORIES[app.category].label}) is waiting for review.`, url: `/admin/partners/${app.id}`, tag: `partner-${app.id}` }, user.id);
   revalidatePath(HOME); revalidatePath(`${HOME}/${app.id}`); revalidatePath("/admin/partners");
   go(formPath(app.id, LAST_STEP, "done=submitted"));
 }

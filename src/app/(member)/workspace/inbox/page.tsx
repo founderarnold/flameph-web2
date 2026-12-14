@@ -8,12 +8,16 @@ import { inquiryKind, KIND_LABEL } from "@/lib/inbox";
 import { shortTime } from "@/lib/messages";
 import { sourceLabel } from "@/lib/minisites";
 import { recordsWaiting } from "@/lib/records-server";
+import { PushToggle } from "@/components/PushToggle";
+import { AppBadge } from "@/components/AppBadge";
 
 export const metadata = { title: "Business inbox", robots: { index: false } };
 
 type Inquiry = { id: string; name: string; message: string; product_name: string | null; status: string; created_at: string; kind?: string | null; source?: string | null; minisite_slug?: string | null };
 type Note = { id: number; kind: string; title: string; body: string | null; url: string | null; created_at: string; read_at: string | null };
 const BACK = "/workspace/inbox";
+// What each notice is about, shown as a small label so the important ones stand out.
+const NOTE_LABEL: Record<string, string> = { application: "Your application", staff: "Admin alert", workshop: "Workshops", record: "Records", lead: "Lead", quote: "Quote", request: "Friend request", notice: "Update", message: "Message" };
 const btn = "btn min-h-11 px-3 text-sm";
 
 function Section({ id, title, count, all, children }: { id: string; title: string; count: number; all?: { href: string; label: string }; children: React.ReactNode }) {
@@ -71,6 +75,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <h1 className="text-2xl font-extrabold sm:text-3xl">Business inbox</h1>
       <p className="text-muted">Leads, quote requests, member requests, records, Friend requests and notifications in one place. Choose how we tell you in <Link href="/account/settings#notifications" className="font-semibold text-primary underline">Settings</Link>.</p>
       {note && <div role="status"><Notice tone="ok">{note}</Notice></div>}
+      <PushToggle userId={user.id} compact />
+      {/* The number on the FLAME PH app icon: what is still waiting after this visit (notices are now seen). */}
+      <AppBadge count={newLeads + newQuotes + lists.received.length + waitingRecords + msgCount} />
 
       <nav aria-label="Inbox sections" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[{ href: "#leads", label: "Leads", n: newLeads }, { href: "#quotes", label: "Quotes", n: newQuotes }, { href: "#requests", label: "Requests", n: lists.received.length }, { href: "#notifications", label: "Notifications", n: unreadNotes }].map((x) => (
@@ -132,11 +139,12 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
       <Section id="notifications" title="Notifications" count={unreadNotes}>
         {notesErr ? <p className="mt-2 text-sm text-muted">Notifications appear here after FLAME PH finishes a database update.</p>
-          : list.length === 0 ? <p className="mt-2 text-sm text-muted">Nothing yet. New leads, quote requests and Friend requests show up here.</p> : (
+          : list.length === 0 ? <p className="mt-2 text-sm text-muted">Nothing yet. New leads, quote requests, Friend requests and updates on your applications show up here.</p> : (
           <ul className="mt-1 divide-y divide-line">
             {list.map((n) => (
-              <li key={n.id}>
+              <li key={n.id} className={n.read_at ? "" : "-mx-2 rounded-md border-l-4 border-primary bg-primary-soft px-2"}>
                 <Link href={n.url ?? BACK} className="block min-h-11 py-2.5">
+                  <span className="block text-xs font-bold uppercase tracking-wide text-muted">{NOTE_LABEL[n.kind] ?? "Update"}{n.read_at ? "" : " · New"}</span>
                   <span className="flex items-baseline justify-between gap-2">
                     <span className={`truncate ${n.read_at ? "font-semibold" : "font-extrabold"}`}>{n.title}</span>
                     <span className="shrink-0 text-xs text-muted">{shortTime(n.created_at)}</span>

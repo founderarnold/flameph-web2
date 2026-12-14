@@ -1,5 +1,6 @@
 "use server";
 import { randomUUID } from "node:crypto";
+import { alertStaff } from "@/lib/alerts-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -267,6 +268,7 @@ export async function submitOffer(fd: FormData) {
     to: NOTIFY_TO, subject: `${word[0]} Best Offer ${sent!.revision > 1 ? `version ${sent!.revision}` : "received"}: ${o.title ?? "(no name)"} from ${prof!.legal_name}`,
     text: `A ${word[1]} offer is waiting for the national team's review and scoring.${signature ? " It needs a regulatory review and a legal review before it can be chosen." : ""}\n\nOpen it in Admin > Partners > ${word[2]} offers: ${ORG.url}/admin/partners/offers/${offer.id}`,
   });
+  await alertStaff({ title: `${word[0]} Best Offer ${sent!.revision > 1 ? `version ${sent!.revision}` : "received"}`, body: `${o.title ?? "An offer"} from ${prof!.legal_name} is waiting for review and scoring.`, url: `/admin/partners/offers/${offer.id}`, tag: `offer-${offer.id}` }, user.id);
   revalidatePath(HOME); revalidatePath(`${HOME}/${offer.id}`); revalidatePath("/admin/partners/offers");
   go(formPath(offer.id, OFFER_LAST_STEP, "done=submitted"));
 }

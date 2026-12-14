@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
+import { isIOS } from "@/lib/phone-alerts";
+import { sendTestAlert } from "@/app/account/alert-actions";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
@@ -10,53 +12,105 @@ function toKey(b64: string) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-/** Lets a member turn on phone or desktop notifications for new inquiries and weekly picks. */
-export function PushToggle({ userId }: { userId: string }) {
-  const [state, setState] = useState<"loading" | "unsupported" | "off" | "on" | "blocked" | "busy">("loading");
+type State = "loading" | "unsupported" | "ios-install" | "off" | "on" | "blocked" | "busy";
+
+async function save(sub: PushSubscription, userId: string) {
+  const j = sub.toJSON();
+  const { error } = await createClient()!.from("push_subscriptions").upsert({ endpoint: sub.endpoint, user_id: userId, p256dh: j.keys!.p256dh, auth: j.keys!.auth }, { onConflict: "endpoint" });
+  if (error) throw error;
+}
+
+/**
+ * Phone alerts for this device (Android, iPhone added to the Home Screen, computers). Shows the member how to get them
+ * where the browser needs a step first (iPhone: Add to Home Screen; blocked: allow in settings), and a "Send a test
+ * alert" button once they are on, so the member sees exactly how an alert looks on their phone.
+ */
+export function PushToggle({ userId, compact = false }: { userId: string; compact?: boolean }) {
+  const [state, setState] = useState<State>("loading");
   const [error, setError] = useState("");
+  const [test, setTest] = useState("");
 
   useEffect(() => {
-    if (!KEY || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setState("unsupported");
+    const ios = isIOS(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.("(display-mode: standalone)").matches;
+    const supported = Boolean(KEY) && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    if (!supported) return setState(ios && !standalone ? "ios-install" : "unsupported");
     if (Notification.permission === "denied") return setState("blocked");
-    navigator.serviceWorker.getRegistration("/push-sw.js").then(async (r) => setState((await r?.pushManager.getSubscription()) ? "on" : "off")).catch(() => setState("off"));
-  }, []);
+    navigator.serviceWorker.getRegistration("/push-sw.js").then(async (r) => {
+      const sub = await r?.pushManager.getSubscription();
+      if (!sub) return setState("off");
+      // Saved again for whoever is signed in now, in case the device was removed after an old alert bounced.
+      await save(sub, userId).catch(() => {});
+      setState("on");
+    }).catch(() => setState("off"));
+  }, [userId]);
 
   async function turnOn() {
-    setState("busy"); setError("");
+    setState("busy"); setError(""); setTest("");
     try {
       if ((await Notification.requestPermission()) !== "granted") return setState("blocked");
       const reg = await navigator.serviceWorker.register("/push-sw.js");
       await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(KEY!) });
-      const j = sub.toJSON();
-      const { error: e } = await createClient()!.from("push_subscriptions").upsert({ endpoint: sub.endpoint, user_id: userId, p256dh: j.keys!.p256dh, auth: j.keys!.auth }, { onConflict: "endpoint" });
-      if (e) throw e;
+      await save(sub, userId);
       setState("on");
     } catch {
-      setError("Couldn't turn on notifications on this device. Please try again.");
+      setError("Couldn't turn on alerts on this device. Please try again.");
       setState("off");
     }
   }
 
   async function turnOff() {
-    setState("busy");
+    setState("busy"); setTest("");
     const reg = await navigator.serviceWorker.getRegistration("/push-sw.js");
     const sub = await reg?.pushManager.getSubscription();
     if (sub) { await createClient()?.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
     setState("off");
   }
 
-  if (state === "unsupported" || state === "loading") return null;
+  async function tryIt() {
+    setTest("Sending…");
+    const r = await sendTestAlert().catch(() => ({ sent: 0 }));
+    setTest(r.sent ? "Sent. Look at your phone's notification screen in a few seconds." : "We couldn't reach this device. Turn alerts off and on again, then try once more.");
+  }
+
+  if (state === "loading") return null;
+  const Wrap = compact ? "div" : "section";
   return (
-    <div className="card p-5">
-      <h2 className="text-lg font-bold">Notifications</h2>
-      <p className="mt-1 text-muted">{state === "on" ? "On for this device. We'll tell you about new inquiries and weekly opportunities." : state === "blocked" ? "Notifications are blocked for flameph.org in this browser's settings." : "Get a notification on this phone or computer when a buyer sends an inquiry."}</p>
-      {state !== "blocked" && (
-        <button type="button" onClick={state === "on" ? turnOff : turnOn} disabled={state === "busy"} className={`btn mt-3 ${state === "on" ? "btn-outline" : "btn-primary"}`}>
-          {state === "busy" ? "Please wait…" : state === "on" ? "Turn off on this device" : "Turn on notifications"}
-        </button>
+    <Wrap className={compact ? "rounded-lg border border-line p-4" : "card p-5"} aria-labelledby="phone-alerts-h" data-testid="phone-alerts">
+      <h2 id="phone-alerts-h" className={compact ? "font-bold" : "text-lg font-bold"}>Phone alerts {state === "on" && <span className="ml-1 rounded-full bg-ok-soft px-2 py-0.5 text-xs font-bold text-ok">On</span>}</h2>
+      {state === "on" && <p className="mt-1 text-sm text-muted">On for this device. You get an alert on your lock screen for new inquiries, messages, and updates on your applications.</p>}
+      {state === "off" && <p className="mt-1 text-sm text-muted">Get an alert on this phone&apos;s lock screen when a buyer sends an inquiry, a member messages you, or the FLAME PH team decides on your application.</p>}
+      {state === "blocked" && (
+        <div className="mt-1 space-y-1 text-sm text-muted">
+          <p>Alerts are blocked for flameph.org on this device. To allow them:</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><strong>Android (Chrome):</strong> tap the icon left of the web address, then Permissions or Notifications, then Allow. Come back and refresh this page.</li>
+            <li><strong>iPhone:</strong> open Settings, then Notifications, then FLAME PH, and turn on Allow Notifications.</li>
+          </ul>
+        </div>
       )}
+      {state === "ios-install" && (
+        <div className="mt-1 space-y-1 text-sm">
+          <p className="text-muted">On iPhone and iPad, alerts work after you add FLAME PH to your Home Screen (iOS 16.4 or later):</p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>In Safari, tap the <strong>Share</strong> button (the square with an arrow).</li>
+            <li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+            <li>Open <strong>FLAME PH</strong> from your Home Screen, sign in, and come back here to turn on alerts.</li>
+          </ol>
+        </div>
+      )}
+      {state === "unsupported" && <p className="mt-1 text-sm text-muted">This browser can&apos;t show alerts. On Android use Chrome; on iPhone add FLAME PH to your Home Screen. You still see everything in your Business inbox.</p>}
+      {(state === "on" || state === "off" || state === "busy") && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={state === "on" ? turnOff : turnOn} disabled={state === "busy"} className={`btn min-h-11 ${state === "on" ? "btn-outline" : "btn-primary"}`}>
+            {state === "busy" ? "Please wait…" : state === "on" ? "Turn off on this device" : "Turn on phone alerts"}
+          </button>
+          {state === "on" && <button type="button" onClick={tryIt} className="btn btn-outline min-h-11">Send a test alert</button>}
+        </div>
+      )}
+      {test && <p role="status" className="mt-2 text-sm">{test}</p>}
       {error && <p role="alert" className="mt-2 text-sm text-warn">{error}</p>}
-    </div>
+    </Wrap>
   );
 }

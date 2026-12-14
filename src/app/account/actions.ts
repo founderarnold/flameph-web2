@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { alertStaff } from "@/lib/alerts-server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { refreshMemberShell } from "@/lib/member-shell-cache";
@@ -112,6 +113,7 @@ export async function redeemReward(fd: FormData) {
   if (result === "ok") {
     const { data: it } = await supabase.from("reward_items").select("title, points_cost").eq("id", item).single();
     await sendEmail({ to: NOTIFY_TO, subject: `Reward claimed: ${it?.title ?? item}`, text: `${user.email} claimed "${it?.title}" for ${it?.points_cost} points.\n\nFulfil it in Admin → Reward claims.` });
+    await alertStaff({ title: `Reward claimed: ${it?.title ?? "a reward"}`, body: "A member claimed a reward. Fulfil it in Admin.", url: "/admin", tag: "reward" }, user.id);
   }
   revalidatePath("/account/rewards");
   redirect(`/account/rewards?redeem=${typeof result === "string" ? result : "error"}#catalog`);

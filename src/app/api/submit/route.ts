@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alertStaff } from "@/lib/alerts-server";
 import { FORMS, MULTI_SEPARATOR } from "@/lib/forms";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { sendEmail, NOTIFY_TO, PARTNER_CC, REAL_ESTATE_NOTIFY_TO } from "@/lib/email";
@@ -81,6 +82,8 @@ export async function POST(req: Request) {
     text: `New submission: ${def.title}\n\n${lines}${eventId ? `\nevent_id: ${eventId}` : ""}\n\nManage it at /admin/submissions`,
     replyTo: email,
   });
+  // Phone alert for the founder and admins (Admin > Settings > Phone alerts; off until the owner turns it on).
+  await alertStaff({ title: `New: ${def.title}`.slice(0, 140), body: `${name ?? "Someone"} sent the "${def.title}" form. Open Admin > Form inbox.`, url: "/admin/submissions", tag: `form-${def.type}` }, userId);
   if (email) {
     await sendEmail({
       to: email,
