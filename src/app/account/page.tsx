@@ -69,6 +69,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {consentPrompt && <Notice>We updated our Terms, Community Guidelines and Privacy Notice. <Link href="/account/consent?next=/account" className="font-bold underline">Review your choices</Link>. Everything you use keeps working meanwhile.</Notice>}
       {incomplete && <Notice>Your profile isn&apos;t complete yet. <Link href="/account/profile" className="font-bold underline">Finish it</Link> so you count toward your province on our Impact page.</Notice>}
       {!user.email_confirmed_at && <Notice>Please confirm your email address to activate your member ID.</Notice>}
+      {campaignsOn && (
+        <section className="card flex flex-wrap items-center justify-between gap-3 border-primary p-4" aria-labelledby="my-campaigns">
+          <div className="min-w-0">
+            <h2 id="my-campaigns" className="text-lg font-extrabold">My campaigns</h2>
+            <p className="text-sm text-muted">Workshop Sponsor cards and Advertisements for your business. FLAME PH approves every card first.</p>
+          </div>
+          <Link href="/account/campaigns" className="btn btn-primary">Open My campaigns</Link>
+        </section>
+      )}
       {doneCount < steps.length && (
         <section className="card p-5" aria-labelledby="first-steps">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
