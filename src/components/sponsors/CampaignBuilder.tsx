@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { CampaignCard } from "@/components/sponsors/CampaignCard";
 import {
-  CAMPAIGN_KINDS, CAMPAIGN_PLACEMENTS, CTA_SUGGESTIONS, LIMITS, SOURCE_KINDS, offerWindow, sponsorPlacements,
+  CAMPAIGN_KINDS, CAMPAIGN_PLACEMENTS, usesArea, CTA_SUGGESTIONS, LIMITS, SOURCE_KINDS, offerWindow, sponsorPlacements,
   type BuilderBusiness, type BuilderPackage, type BuilderSponsorship, type CampaignKind,
 } from "@/lib/campaigns";
 
@@ -56,7 +56,7 @@ export function CampaignBuilder({ action, businesses, sponsorships, packages, ar
   const win = sponsorship ? offerWindow(sponsorship, chosen) : { starts: null, ends: null };
   const src = biz?.sources.find((s) => `${s.kind}:${s.ref ?? ""}` === source) ?? biz?.sources[0];
   const img = biz?.images.find((i) => i.path === image) ?? null;
-  const areaNeeded = chosen.some((p) => !CAMPAIGN_PLACEMENTS[p]?.needsEvent);
+  const areaNeeded = chosen.some((p) => usesArea(p));
   const maxAreas = pkg?.max_areas ?? 3;
 
   // A new source suggests its own page as the link (the owner can still choose another of their public pages).
@@ -182,7 +182,7 @@ export function CampaignBuilder({ action, businesses, sponsorships, packages, ar
           )}
           {areaNeeded && (
             <div className="space-y-2">
-              <p className="font-semibold">Cities or provinces (up to {maxAreas}). Leave empty to show wherever the place appears.</p>
+              <p className="font-semibold">Cities or provinces (up to {maxAreas}). Leave empty to show wherever the place appears.{chosen.includes("home_sponsor_spotlight") ? " The homepage is for the whole site, so it ignores these." : ""}</p>
               <ul className="flex flex-wrap gap-2">{areas.map((a) => (
                 <li key={a} className="chip">{areaOptions.find((o) => o.value === a)?.label ?? a}
                   <button type="button" onClick={() => setAreas(areas.filter((x) => x !== a))} className="ml-1 font-bold" aria-label={`Remove ${areaOptions.find((o) => o.value === a)?.label ?? a}`}>×</button></li>

@@ -10,6 +10,8 @@ import { getSession } from "@/lib/auth";
 import { groupDirectory } from "@/lib/groups-data";
 import { chapterGroupSlug } from "@/lib/groups";
 import { FOCUS_REGIONS, regionBySlug, provincesOf, inRegion } from "@/lib/regions";
+import { PlacementSlot } from "@/components/sponsors/PlacementSlot";
+import { placeFromRegionPage, placementCards } from "@/lib/placements-server";
 
 type Chapter = { id: string; name: string; slug: string | null; region: string | null; province: string | null; city: string | null; leader_name: string | null; description: string | null; contact_url: string | null; status: string };
 
@@ -26,10 +28,12 @@ export default async function RegionPage({ params, searchParams }: { params: Pro
   const result = await searchParams;
   if (!r) notFound();
   const back = `/chapters/${r.slug}`;
-  const [allChapters, allEvents, session] = await Promise.all([
+  const [allChapters, allEvents, session, local] = await Promise.all([
     list<Chapter>({ table: "chapters", order: "name", ascending: true, limit: 500 }),
     list<EventRow>({ table: "events", order: "starts_at", ascending: true, limit: 500 }),
     getSession(),
+    // Workshop Pilot Phase 7: cards chosen for this whole region only (empty while the switch is off).
+    placementCards("chapter_locality", { place: placeFromRegionPage(r.slug) }),
   ]);
   const chapters = allChapters.filter((c) => c.status !== "inactive" && inRegion(c, r));
   const ids = new Set(chapters.map((c) => c.id));
@@ -89,6 +93,7 @@ export default async function RegionPage({ params, searchParams }: { params: Pro
         </div>
         {!member && <p className="mt-4 text-sm">Members can join a chapter group to get its posts in their feed. <Link href={`/login?next=${encodeURIComponent(back)}`} className="font-semibold text-mph underline">Sign in</Link> or <Link href="/join" className="font-semibold text-mph underline">join FLAME PH</Link>.</p>}
         <p className="mt-4 text-sm text-muted">Provinces: {provinces.join(", ")}. Hindi mo makita ang lugar mo? <Link className="font-semibold text-mph underline" href="/get-involved/chapter-builder#builder">Start a chapter</Link>.</p>
+        <PlacementSlot id="chapter-locality" kicker={`From local businesses in ${r.name}`} cards={local} className="mt-8" />
       </Section>
 
       <Section title={`Events in ${r.name}`}>

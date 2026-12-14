@@ -10,6 +10,8 @@ import { FOUNDERS, TAGLINES } from "@/lib/site";
 import { list, type EventRow } from "@/lib/content";
 import type { Status } from "@/components/StatusBadge";
 import { FlameAdSlot } from "@/components/FlameAdSlot";
+import { PlacementSlot } from "@/components/sponsors/PlacementSlot";
+import { placementCards } from "@/lib/placements-server";
 
 const BENEFITS: { title: string; text: string; status: Status; href: string; icon: React.ReactNode; external?: boolean }[] = [
   { title: "Free membership & digital ID", text: "Sign up with Google or email and get a FLAME PH member ID with a QR verification page.", status: "live", href: "/join", icon: <I.IconId /> },
@@ -29,19 +31,27 @@ const SCENARIOS = [
 ];
 
 export default async function Home() {
-  const [events, posts] = await Promise.all([
+  const [events, posts, spotlight] = await Promise.all([
     list<EventRow>({ table: "events", filters: { status: "scheduled" }, order: "starts_at", ascending: true, limit: 3 }),
     list<{ id: string; title: string; slug: string; excerpt: string | null; published_at: string | null }>({ table: "posts", order: "published_at", limit: 3 }),
+    // Workshop Pilot Phase 7: one Workshop Sponsor Spotlight slot (empty while its switch is off).
+    placementCards("home_sponsor_spotlight", { limit: 1 }),
   ]);
   const upcoming = events.filter((e) => new Date(e.starts_at).getTime() > Date.now());
 
   return (
     <>
-      <EcosystemFrontDoor afterHero={<QuickLook />} />
+      <EcosystemFrontDoor afterHero={<QuickLook afterSpotlight={
+        <PlacementSlot id="home-sponsor-spotlight" kicker="Workshop Sponsor Spotlight" className="mt-12" cards={spotlight}
+          intro="A local business that helps keep FLAME PH workshops free." />
+      } />} />
 
-      <div className="container-x py-5 sm:py-7">
-        <FlameAdSlot slot="HOME_AFTER_HERO" />
-      </div>
+      {/* One ad block per page: while a Workshop Sponsor card shows, the FLAME Ads house ad steps aside. */}
+      {spotlight.length === 0 && (
+        <div className="container-x py-5 sm:py-7">
+          <FlameAdSlot slot="HOME_AFTER_HERO" />
+        </div>
+      )}
 
       <Section className="!pt-0" title="Libreng benepisyo" intro="What free members can use today. Each one is labeled honestly: Live, Beta or Coming soon.">
         <Grid>{BENEFITS.map((b) => <FeatureCard key={b.title} {...b} />)}</Grid>
