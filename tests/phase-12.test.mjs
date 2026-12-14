@@ -125,6 +125,6 @@ test("consent switches gate what they say", async () => {
   assert.match(await read("src/lib/unsubscribe-apply.ts"), /consent_key: "marketing", granted: false/);
   // Notification choices gate push and email per type.
   const notify = await read("src/lib/notify.ts");
-  assert.match(notify, /if \(prefs\[`\$\{type\}_push`\]\) push = /);
+  assert.match(notify, /if \(prefs\[`\$\{type\}_push`\]\) \{/);
   assert.match(notify, /if \(prefs\[`\$\{type\}_email`\] && note\.email\)/);
 });

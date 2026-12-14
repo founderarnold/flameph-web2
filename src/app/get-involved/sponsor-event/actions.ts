@@ -1,5 +1,6 @@
 "use server";
 import { after } from "next/server";
+import { alertStaff } from "@/lib/alerts-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -22,7 +23,7 @@ export async function applySponsor(fd: FormData) {
   const city = s(fd.get("city"), 10);
   const area = s(fd.get("kind"), 10) === "area";
   const keep: Record<string, string> = area ? { area: "1", ...(city ? { city } : {}) } : eventId ? { event: eventId } : {};
-  const { supabase } = await requireUser(back(keep));
+  const { supabase, user } = await requireUser(back(keep));
   const request = uuid(s(fd.get("request_key"), 40));
   const business = uuid(s(fd.get("business_id"), 40));
   const tier = s(fd.get("tier"), 20);
@@ -44,8 +45,10 @@ export async function applySponsor(fd: FormData) {
     p_contact_phone: s(fd.get("contact_phone"), 40) || null, p_contact_email: s(fd.get("contact_email"), 200) || null,
   });
   if (error || !data) err(sponsorErrorKey(error?.message));
+  const appId = String(data);
+  after(() => alertStaff({ title: "New sponsor application", body: `${contactName} applied to sponsor ${area ? `events in ${pilotCity(city)?.label ?? "their area"}` : "a workshop"}. Review it in Admin > Sponsors.`, url: `/admin/sponsors/${appId}`, tag: `sponsor-${appId}` }, user.id));
   revalidatePath(PAGE);
-  redirect(`${PAGE}/applications/${String(data)}?done=applied`);
+  redirect(`${PAGE}/applications/${appId}?done=applied`);
 }
 
 /** Accept (only the exact version shown, and only with the box ticked) or decline an offer. */

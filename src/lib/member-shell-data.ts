@@ -27,17 +27,19 @@ export const unreadMessages = cache(async (): Promise<number> => {
 
 /**
  * Business inbox count (top-bar Inbox icon): new leads and quote requests, Friend requests waiting for an answer, and
- * member requests and transaction records waiting for this member (0 before the 0022 update).
+ * member requests and transaction records waiting for this member (0 before the 0022 update), and unread notices
+ * (application decisions, workshop and sponsor updates, admin alerts) since 14 Dec 2026, so they are noticed too.
  */
 export const inboxCount = cache(async (): Promise<number> => {
   const { supabase, user } = await shellSession();
   if (!supabase || !user) return 0;
-  const [leads, requests, records] = await Promise.all([
+  const [leads, requests, records, notes] = await Promise.all([
     supabase.from("business_inquiries").select("id", { count: "exact", head: true }).eq("owner_id", user.id).eq("status", "new"),
     supabase.from("friendships").select("requester_id", { count: "exact", head: true }).eq("addressee_id", user.id).eq("status", "pending"),
     recordsWaiting(supabase, user.id),
+    supabase.from("member_notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
   ]);
-  return (leads.count ?? 0) + (requests.error ? 0 : requests.count ?? 0) + records;
+  return (leads.count ?? 0) + (requests.error ? 0 : requests.count ?? 0) + records + (notes.error ? 0 : notes.count ?? 0);
 });
 
 type Stamp = { created_at?: string | null; published_at?: string | null };
