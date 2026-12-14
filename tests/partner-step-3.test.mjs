@@ -124,5 +124,5 @@ test("pages: national team only in admin, partner page shows the money notice wi
   assert.doesNotMatch(partnerActions, /territorial_appointments"\)\.(insert|update)/);
   const more = JSON.parse(await read("src/content/more.json"));
   assert.ok(more.groups.flatMap((g) => g.items).some((i) => i.href === "/partner-us/territories"));
-  assert.match(await read("src/app/admin/layout.tsx"), /href="\/admin\/partners\/territories">Territories</);
+  assert.match(await read("src/lib/admin/menu.ts"), /label: "Territories", href: "\/admin\/partners\/territories",[^\n]*roles: PARTNER_NATIONAL/);
 });

@@ -33,7 +33,11 @@ test("members use mobile cards and a fixed-width scrollable desktop table", () =
 
 test("mobile admin navigation starts collapsed while desktop navigation remains visible", () => {
   const layout = read("src/app/admin/layout.tsx");
-  assert.match(layout, /<details className="card p-3 lg:hidden">/);
-  assert.doesNotMatch(layout, /<details open/);
-  assert.match(layout, /hidden max-h-\[calc\(100vh-7rem\)\].*lg:block/);
+  const menu = read("src/components/admin/AdminMenu.tsx");
+  assert.match(layout, /<AdminMenu [^>]*variant="phone"/);
+  assert.match(layout, /<AdminMenu [^>]*variant="desktop"/);
+  assert.match(menu, /card space-y-2 p-3 lg:hidden/);
+  assert.match(menu, /useState\(false\);\n  const input/); // the phone menu list starts closed
+  assert.doesNotMatch(menu, /<details open/);
+  assert.match(menu, /hidden max-h-\[calc\(100vh-7rem\)\].*lg:block/);
 });
