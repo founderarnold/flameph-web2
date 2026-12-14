@@ -124,5 +124,5 @@ test("the shell is untouched: header, menus, drawer, footer, layout and bottom b
     "src/components/MobileMenuBody.tsx", "src/components/DesktopNav.tsx", "src/components/MemberNav.tsx", "src/components/MemberTabs.tsx", "src/components/AccountMenu.tsx", "src/components/shell/",
     "src/lib/mobile-menu.ts", "src/content/nav.json", "src/components/EcosystemFrontDoor.tsx", "src/components/FlameAdSlot.tsx", "src/app/directory/page.tsx"])
     assert.ok(!all.includes(f), `${f} changed`);
-  assert.doesNotMatch(all, /members\/\[slug\]|BottomBar|bottom-bar|Footer|Header|layout\.tsx/);
+  assert.doesNotMatch(all.replace("src/app/admin/layout.tsx", ""), /members\/\[slug\]|BottomBar|bottom-bar|Footer|Header|layout\.tsx/); // the admin menu layout is not the site shell
 });

@@ -113,7 +113,7 @@ test("pages exist, show the money notice next to amounts, and are linked", async
   const more = await read("src/content/more.json");
   assert.match(more, /"\/partner-us\/complaints"/);
   assert.match(more, /"\/partner-us\/samples"/);
-  const layout = await read("src/app/admin/layout.tsx");
+  const layout = await read("src/lib/admin/menu.ts");
   for (const h of ["/admin/partners/samples", "/admin/partners/complaints", "/admin/partners/penalties", "/admin/partners/sanctions"]) assert.ok(layout.includes(h), h);
   const vercel = JSON.parse(await read("vercel.json"));
   assert.ok(vercel.crons.some((c) => c.path === "/api/cron/partner-cases"));
