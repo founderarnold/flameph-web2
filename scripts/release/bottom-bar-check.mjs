@@ -69,6 +69,22 @@ async function basics(who, width) {
   record(who, width, "no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.screenshot({ path: path.join(OUT, `${who}-${width}-bar.png`) });
 
+  // Firefox report, 14 Dec 2026: something wider than the screen (in the page flow, or a loose absolutely placed box)
+  // stretched the area the bar is fixed to, so the bar went below the screen and its tabs past the right edge. Phone
+  // emulation behaves the same. With the page clipped (globals.css) the bar must stay on screen, screen-wide.
+  const wide = await page.evaluate(async () => {
+    const a = Object.assign(document.createElement("div"), { id: "bb-wide-a" }); a.style.cssText = "width:1300px;height:4px";
+    const b = Object.assign(document.createElement("div"), { id: "bb-wide-b" }); b.style.cssText = "position:absolute;top:200px;left:0;width:300px;height:4px;transform:translateX(900px)";
+    document.querySelector("main").prepend(a); document.querySelector("main").append(b);
+    await new Promise((r) => setTimeout(r, 100));
+    const bar = document.querySelector('nav[data-shell="bottom-bar"]').getBoundingClientRect();
+    const out = { sw: document.documentElement.scrollWidth, w: innerWidth, h: innerHeight, left: bar.left, right: bar.right, bottom: bar.bottom };
+    a.remove(); b.remove();
+    return out;
+  });
+  record(who, width, "too-wide content: bar stays on screen and screen-wide, no sideways scrolling",
+    wide.sw <= width && wide.w === width && wide.h === 800 && wide.left === 0 && wide.right === width && Math.round(wide.bottom) === 800, JSON.stringify(wide));
+
   // Active tab on the pages behind each tab.
   const pages = who === "member"
     ? [["/home", "home"], ["/workspace", "workspace"], ["/account/profile", "workspace"], ["/workspace/inbox", "inbox"], ["/messages", "inbox"], ["/new-post", "create"], ["/group-order", null]]
