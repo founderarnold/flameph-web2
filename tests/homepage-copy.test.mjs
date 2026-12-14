@@ -44,7 +44,8 @@ test("every goal card uses a generated image and a Tagalog example", () => {
 test("quick look sits right below the hero on the home page only, and links to real pages", async () => {
   const quick = await readFile(new URL("../src/components/QuickLook.tsx", import.meta.url), "utf8");
   const start = await readFile(new URL("../src/app/start/page.tsx", import.meta.url), "utf8");
-  assert.match(home, /<EcosystemFrontDoor afterHero=\{<QuickLook \/>\} \/>/);
+  // Phase 7 (Workshop Pilot): QuickLook may carry the Workshop Sponsor Spotlight slot; it is still right below the hero.
+  assert.match(home, /<EcosystemFrontDoor afterHero=\{<QuickLook(?: afterSpotlight=\{[\s\S]*?\})? \/>\} \/>/);
   assert.match(start, /<EcosystemFrontDoor \/>/);
   assert.ok(frontDoor.indexOf("{afterHero}") > frontDoor.indexOf("flameph-msme-hero.png"));
   assert.ok(frontDoor.indexOf("{afterHero}") < frontDoor.indexOf('id="choose-a-goal"'));

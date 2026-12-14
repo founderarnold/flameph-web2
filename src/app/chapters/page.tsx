@@ -4,6 +4,8 @@ import { list } from "@/lib/content";
 import { meta } from "@/lib/meta";
 import { FlameAdSlot } from "@/components/FlameAdSlot";
 import { FOCUS_REGIONS } from "@/lib/regions";
+import { PlacementSlot } from "@/components/sponsors/PlacementSlot";
+import { placeFromSearch, placementCards } from "@/lib/placements-server";
 
 export const metadata = meta("Chapters Near You", "Find a FLAME PH chapter in your region, province or city, or start one.", "/chapters");
 
@@ -14,6 +16,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const all = await list<Chapter>({ table: "chapters", order: "name", ascending: true });
   const s = q.toLowerCase().trim();
   const rows = all.filter((c) => !s || [c.name, c.region, c.province, c.city].join(" ").toLowerCase().includes(s));
+  // Workshop Pilot Phase 7: a card only when the search names exactly one pilot city, province or region (no guessing).
+  const place = placeFromSearch(q);
+  const local = place ? await placementCards("chapter_locality", { place }) : [];
   return (
     <>
       <PageHero status="live" fil="Mga chapter sa inyong lugar" title="Chapters Near You" path="/chapters"
@@ -47,7 +52,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
           )}
         </div>
         {rows.length > 0 && <p className="mt-6">Hindi mo makita ang lugar mo? <Link className="font-semibold text-mph underline" href="/get-involved/chapter-builder#builder">Start a chapter</Link>.</p>}
-        <FlameAdSlot slot="FOOTER_SPONSOR" category="chapter-partner" region={q.toLowerCase().replace(/[^a-z0-9]+/g,"-") || undefined} className="mt-8" />
+        {local.length > 0
+          ? <PlacementSlot id="chapter-locality" kicker={`From local businesses in ${place!.label}`} cards={local} className="mt-8" />
+          : <FlameAdSlot slot="FOOTER_SPONSOR" category="chapter-partner" region={q.toLowerCase().replace(/[^a-z0-9]+/g,"-") || undefined} className="mt-8" />}
       </Section>
     </>
   );

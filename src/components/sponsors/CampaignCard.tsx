@@ -33,7 +33,7 @@ export function CampaignCard({ card, imageSrc, preview = false, headingLevel = 3
         {card.kiosk_label && (
           <p className="text-sm font-semibold">
             Find us at {card.kiosk_label}
-            {card.kiosk_map_url && <> · <a href={card.kiosk_map_url} target="_blank" rel="noopener" className="text-primary underline">Map<span className="sr-only"> (opens in a new tab)</span></a></>}
+            {card.kiosk_map_url && <> · <a href={card.kiosk_map_url} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-primary underline">Map<span className="sr-only"> of {card.kiosk_label} (opens in a new tab)</span></a></>}
           </p>
         )}
         <div className="mt-auto pt-3">
