@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { PROGRAM_KEY, WORKSHOP_ERRORS, pilotCity } from "@/lib/workshops";
 import { canMessageMembers, runSeatJobs, sendWorkshopNotice } from "@/lib/workshops-server";
+import { sponsorAreaNotice } from "@/lib/sponsor-notices";
 
 // Admin > Workshop demand (0045). Admins and chapter leaders. The database checks who may act on which city (a chapter
 // leader: their own chapter's cities), the 15 / 25 numbers and "once a week"; these call it with the coordinator's
@@ -60,6 +61,8 @@ export async function openSession(fd: FormData) {
     const notice = res.notice;
     after(() => sendWorkshopNotice(notice, "session", city, { slug: ev.slug, title: ev.title, when: whenText(ev.starts_at, ev.ends_at), venue: ev.venue ?? "" }));
   }
+  // Phase 5: sponsors who asked "notify me when an event opens in my area" for this city (test-only until switched on).
+  if (ev) { const evId = res.event_id, staff = ctx.user.id; after(() => sponsorAreaNotice(city, { id: evId, title: ev.title, when: whenText(ev.starts_at, ev.ends_at) }, staff)); }
   revalidateTag("content");
   revalidatePath("/workshops");
   revalidatePath("/admin/workshops");

@@ -43,7 +43,9 @@ test("the migration's settings row and placement list match the app", () => {
     assert.match(sql, new RegExp(`'${k}', false`), `settings row has ${k} off`);
     assert.match(sql, new RegExp(`array\\[[^\\]]*'${k}'`), `ad_placement_keys() lists ${k}`);
   }
-  for (const k of Object.keys(F.SPONSOR_SWITCHES)) assert.match(sql, new RegExp(`'${k}', false`), `settings row has ${k} off`);
+  // "notices" came in Phase 5 (no migration needed): a switch missing from the row is off, in the app and in sponsor_flag().
+  for (const k of Object.keys(F.SPONSOR_SWITCHES).filter((k) => k !== "notices")) assert.match(sql, new RegExp(`'${k}', false`), `settings row has ${k} off`);
+  assert.equal(F.sponsorFlags({}).notices, false);
   assert.doesNotMatch(sql, /'(sponsor_onboarding|kiosks|campaigns|reports|public_feed)', true/);
 });
 

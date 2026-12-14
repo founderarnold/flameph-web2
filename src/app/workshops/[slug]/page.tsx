@@ -6,6 +6,9 @@ import { list, type EventRow } from "@/lib/content";
 import { seatView } from "@/lib/event-seats-server";
 import { meta } from "@/lib/meta";
 import { SESSION_LABEL, googleCalendarUrl, sessionWhen } from "@/lib/workshops";
+import { getSettings } from "@/lib/settings";
+import { sponsorFlags } from "@/lib/sponsor-flags";
+import { applyHref } from "@/lib/sponsors";
 
 // One workshop or training session (0045): date, AM / PM, venue, seats and the register / waitlist button.
 // Same events rows the admin Events editor and Admin > Workshop demand create; published sessions only.
@@ -31,6 +34,8 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   const view = await seatView(open && e.registration_open ? [e.id] : []);
   const path = `/workshops/${slug}`;
   const place = [e.venue, e.city, e.province].filter(Boolean).join(", ");
+  // Workshop Pilot Phase 5: a small "Sponsor this workshop" link for local businesses, only with sponsor onboarding on.
+  const sponsorsOpen = open && e.published !== false && sponsorFlags((await getSettings()).sponsor_pilot).sponsor_onboarding;
   return (
     <>
       <PageHero status="live" fil="FLAME PH workshop" title={e.title} path={path} intro={`${when(e)}${place ? ` · ${place}` : ""}`} />
@@ -55,6 +60,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
             )}
             {e.description && <p className="whitespace-pre-line text-[15px] leading-7">{e.description}</p>}
             <p className="text-sm text-muted">Free for participants. Bring a notebook; a phone helps for the AI tools part but is not required.</p>
+            {sponsorsOpen && <p className="text-sm text-muted">Local business? <Link href={applyHref({ event: e.id })} className="font-semibold text-primary underline">Sponsor this workshop</Link> with a kiosk, samples or in-kind support.</p>}
           </div>
           <div id={`event-${e.id}`} className="card h-fit scroll-mt-24 p-5">
             <h2 className="text-lg font-extrabold">{open ? "Register" : e.status === "completed" ? "This workshop is done" : "Registration closed"}</h2>

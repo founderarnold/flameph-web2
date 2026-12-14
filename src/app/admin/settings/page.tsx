@@ -1,11 +1,12 @@
 import { POLICY_VERSION } from "@/lib/policy";
 import { adminContext } from "@/lib/admin/guard";
-import { saveEcosystemSwitches, saveSettings, saveWorkshopPilot } from "../actions";
+import { saveEcosystemSwitches, saveSettings, saveSponsorPilot, saveWorkshopPilot } from "../actions";
+import { sponsorFlags } from "@/lib/sponsor-flags";
 import { pilotSettings } from "@/lib/workshops";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
 import { Notice } from "@/components/ui";
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string; pilot?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string; pilot?: string; sponsor?: string }> }) {
   const sp = await searchParams;
   const { db } = await adminContext(["super_admin", "admin"]);
   const { data } = await db.from("settings").select("key,value");
@@ -14,6 +15,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const t = (label: string, name: string, v?: string | null, type = "text") => <div><label className="label" htmlFor={name}>{label}</label><input id={name} name={name} type={type} defaultValue={v ?? ""} className="input" /></div>;
   const eco = ((data ?? []).find((r) => r.key === "ecosystem")?.value ?? {}) as { badges?: boolean; sso?: boolean };
   const pilot = pilotSettings((data ?? []).find((r) => r.key === "workshop_pilot")?.value);
+  const sponsor = sponsorFlags((data ?? []).find((r) => r.key === "sponsor_pilot")?.value);
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-primary">Settings</h1>
@@ -40,6 +42,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <div><span className="label">QR check-in at the venue</span><p className="text-sm text-muted">Off. Planned for a later phase.</p></div>
         </div>
         <button className="btn btn-primary">Save workshop pilot</button>
+      </form>
+      {sp.sponsor && <Notice tone="ok">Sponsor switches saved. Sponsor an Event updates within 5 minutes.</Notice>}
+      <form action={saveSponsorPilot} id="sponsor-pilot" className="card scroll-mt-24 space-y-3 p-5" aria-labelledby="sponsor-h">
+        <h2 id="sponsor-h" className="font-bold">Workshop sponsors (Sponsor an Event)</h2>
+        <p className="text-sm text-muted">Off: the Sponsor an Event page looks exactly as before and nobody can apply. Nothing already saved is lost. Ad cards and placements are later steps and stay off.</p>
+        <label className="flex items-start gap-3"><input type="checkbox" name="sponsor_onboarding" defaultChecked={sponsor.sponsor_onboarding} className="mt-1 h-5 w-5" />
+          <span><strong>Sponsor onboarding on</strong> <span className="text-sm text-muted">Shows the sponsor message, open events and the apply form; links from Workshop Partner and workshop pages.</span></span></label>
+        <label className="flex items-start gap-3"><input type="checkbox" name="kiosks" defaultChecked={sponsor.kiosks} className="mt-1 h-5 w-5" />
+          <span><strong>Kiosks on</strong> <span className="text-sm text-muted">Coordinators can add venue-approved kiosks, and visitors see how many are free.</span></span></label>
+        <label className="flex items-start gap-3"><input type="checkbox" name="notices" defaultChecked={sponsor.notices} className="mt-1 h-5 w-5" />
+          <span><strong>Send sponsor notices to real sponsors</strong> <span className="text-sm text-muted">Off (test only): sponsors are not messaged; the staff member who presses a button gets a [TEST] copy instead. Preview copies of the site never message anyone.</span></span></label>
+        <button className="btn btn-primary">Save sponsor switches</button>
       </form>
       <form action={saveSettings} className="space-y-6">
         <fieldset className="card space-y-3 p-5"><legend className="px-1 font-bold">Official social media (leave empty to hide)</legend>
