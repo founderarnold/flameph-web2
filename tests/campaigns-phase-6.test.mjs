@@ -160,3 +160,10 @@ test("Account page links to My campaigns only while the campaign builder switch 
   assert.match(page, /const campaignsOn = sponsorFlags\(\(await getSettings\(\)\)\.sponsor_pilot\)\.campaigns;/);
   assert.match(page, /\{campaignsOn && <Link href="\/account\/campaigns"[^>]*>My campaigns<\/Link>\}/);
 });
+
+test("Account page shows a My campaigns box near the top while the switch is on", async () => {
+  const page = await read("src/app/account/page.tsx");
+  const box = page.indexOf('aria-labelledby="my-campaigns"');
+  assert.ok(box > 0 && box < page.indexOf('aria-labelledby="first-steps"'), "box sits above Your first steps");
+  assert.match(page, /\{campaignsOn && \(\s*<section[^>]*aria-labelledby="my-campaigns"/);
+});
