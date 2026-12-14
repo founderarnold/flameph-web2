@@ -4,7 +4,10 @@ import { adminContext } from "@/lib/admin/guard";
 import { Notice } from "@/components/ui";
 import { CampaignChecks, CampaignHistory, CampaignPreview, CampaignStatus, CampaignWhereWhen, type CampaignDetail } from "@/components/sponsors/CampaignParts";
 import { ROTATION_POLICIES, campaignError, placementLabel, type BuilderPackage } from "@/lib/campaigns";
-import { resumeCampaignAdmin, reviewCampaign } from "../../actions";
+import { KioskQr } from "@/components/sponsors/KioskQr";
+import { MetricDefinitions, MetricTable } from "@/components/sponsors/MetricParts";
+import type { MetricRow } from "@/lib/ad-metrics";
+import { resumeCampaignAdmin, reviewCampaign, shareCampaignInFeed } from "../../actions";
 
 export const metadata = { title: "Campaign review", robots: { index: false } };
 
@@ -12,17 +15,25 @@ export const metadata = { title: "Campaign review", robots: { index: false } };
 // every check, places and dates, and the review: approve with a package, rotation share and policy; reject with a
 // reason; pause; resume. A paid Advertisement can never be given a sponsor package or pinned (the database refuses).
 
-const DONE: Record<string, string> = { approve: "Approved. The card shows in its places and dates while each placement switch is on.", reject: "Not approved. The owner sees your reason.", pause: "Paused. The card is not showing.", resume: "Resumed." };
+const DONE: Record<string, string> = { approve: "Approved. The card shows in its places and dates while each placement switch is on.", reject: "Not approved. The owner sees your reason.", pause: "Paused. The card is not showing.", resume: "Resumed.",
+  feed_on: "Shared in the ecosystem feed. Other FLAME PH sites and the social media team can use this exact card while the feed switch is on. Nothing is posted automatically.",
+  feed_off: "Taken out of the ecosystem feed." };
+type FeedState = { approved_at: string | null; changed_since: boolean; in_feed: boolean; switch_on: boolean };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; err?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const ctx = await adminContext(["super_admin", "admin"]);
-  const [{ data, error }, pk] = await Promise.all([
+  const [{ data, error }, pk, feedRes, numbers, qr] = await Promise.all([
     ctx.supabase.rpc("campaign_detail", { p_campaign: id }),
     ctx.supabase.from("ad_packages").select("key,kind,label,sponsor_tier,placements,max_weight,allow_pinned,max_areas").order("sort"),
+    // Phase 8 (0052): feed state, numbers and the kiosk QR. Before 0052 is applied these simply come back empty.
+    ctx.supabase.rpc("ad_feed_state", { p_campaign: id }),
+    ctx.supabase.rpc("ad_campaign_report", { p_campaign: id }),
+    ctx.supabase.rpc("ad_has_kiosk_qr", { p_campaign: id }),
   ]);
+  const feed = (feedRes.data ?? null) as FeedState | null;
   if (error || !data) notFound();
   const x = data as CampaignDetail;
   const c = x.campaign;
@@ -90,6 +101,28 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
         <aside className="min-w-0 space-y-5">
           <div><h2 className="mb-2 text-lg font-extrabold">The card visitors see</h2><CampaignPreview x={x} /></div>
+          {feed && (
+            <div id="feed" className="card scroll-mt-24 space-y-2 p-5">
+              <h2 className="text-lg font-extrabold">Ecosystem feed</h2>
+              <p className="text-sm text-muted">Share this exact card with the other FLAME PH websites (MarketplacePH.com, NegosyoDepot.com, ManagersPizza.com) and the social media team through the read-only feed. Public card fields only. Sharing never posts anything; each post is planned in the promotion checklist.</p>
+              <p className="text-sm font-semibold">{feed.in_feed ? "In the feed now." : feed.changed_since ? "Taken out: the card changed after it was shared. Share it again to put it back." : feed.approved_at ? "Shared, but not in the feed now (not approved, outside its dates, or a check fails)." : "Not shared."}{!feed.switch_on && " The feed switch is OFF, so the feed is empty for everyone."}</p>
+              <form action={shareCampaignInFeed}>
+                <input type="hidden" name="campaign_id" value={c.id} /><input type="hidden" name="on" value={feed.in_feed || (feed.approved_at && !feed.changed_since) ? "0" : "1"} />
+                {feed.in_feed || (feed.approved_at && !feed.changed_since)
+                  ? <button className="btn btn-outline btn-sm min-h-11">Take out of the feed</button>
+                  : <button className="btn btn-primary btn-sm min-h-11" disabled={c.status !== "approved"}>Share this card in the feed</button>}
+              </form>
+              {c.status !== "approved" && <p className="text-sm text-muted">Only an approved card can be shared.</p>}
+            </div>
+          )}
+          {!numbers.error && (
+            <div className="card space-y-3 p-5">
+              <h2 className="text-lg font-extrabold">Views, clicks and scans</h2>
+              <MetricTable rows={(numbers.data ?? []) as MetricRow[]} caption="Totals per place since the card started" />
+              <MetricDefinitions compact />
+            </div>
+          )}
+          {qr.data === true && <KioskQr campaignId={c.id} business={x.card.business_name} />}
           <div className="card p-5"><h2 className="mb-3 text-lg font-extrabold">History</h2><CampaignHistory items={x.history} /></div>
         </aside>
       </div>

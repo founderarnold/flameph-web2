@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { Notice } from "@/components/ui";
+import { PromoRecap, type RecapItem } from "@/components/sponsors/PromoRecap";
 import { History, OfferTerms, StatusSteps, Summary, offerState, type Detail } from "@/components/sponsors/SponsorParts";
 import { DELIVERABLE_CHANNELS, SPONSOR_TIERS, sponsorError, statusLabel } from "@/lib/sponsors";
 import { confirmSponsor, sendSponsorOffer, setSponsorStatus } from "../actions";
@@ -37,6 +38,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const { data: k } = await ctx.supabase.rpc("event_kiosk_list", { p_event: x.event.id });
     kiosks = (k ?? []) as Kiosk[];
   }
+  // Phase 8 (0052): what the sponsor sees in their promotion recap; the full checklist is in Promotion checklist.
+  const recap = a.status === "confirmed" || a.status === "delivered" ? await ctx.supabase.rpc("sponsor_promo_recap", { p_app: app_id }) : null;
   const fits = kiosks.filter((k) => k.venue_approved && !k.application_id && (!a.needs_sampling || k.allows_sampling) && (!a.needs_selling || k.allows_selling) && (!a.needs_power || k.has_power));
   const defaults = latest ?? null;
   return (
@@ -135,6 +138,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {x.offers.length > 1 && (
         <details className="card p-5"><summary className="cursor-pointer font-extrabold">Earlier offer versions ({x.offers.length - 1})</summary>
           <div className="mt-3 space-y-5">{x.offers.slice(1).map((o) => <div key={o.id} className="border-t border-line pt-3"><p className="mb-2 text-sm font-semibold">Version {o.version}: {offerState(o)}</p><OfferTerms o={o} /></div>)}</div></details>
+      )}
+      {recap && !recap.error && (
+        <div className="space-y-2">
+          <PromoRecap items={(recap.data ?? []) as RecapItem[]} />
+          <p><Link href="/admin/sponsors/promotion" className="font-semibold text-primary underline">Open the promotion checklist</Link> to plan, approve and record each item{(recap.data ?? []).length === 0 ? " (press “Bring in promised items” there first)" : ""}.</p>
+        </div>
       )}
       <div className="card p-5"><h2 className="mb-3 font-extrabold">History</h2><History items={x.history} /></div>
     </div>

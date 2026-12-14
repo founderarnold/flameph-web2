@@ -353,18 +353,21 @@ export async function saveEcosystemSwitches(fd: FormData) {
 
 /** Workshop Pilot switch and numbers (0045). Public row (the Workshops page reads it); the database reads it too. */
 /**
- * Sponsor pilot switches (0046 row "sponsor_pilot"), Phase 5: sponsor onboarding, kiosks and live sponsor notices.
- * Only these three are changed here; every other switch (campaigns, reports, feed, ad placements) is kept as it is.
+ * Sponsor pilot switches (0046 row "sponsor_pilot"), Phase 5: sponsor onboarding, kiosks and live sponsor notices;
+ * Phase 8: reports and the ecosystem feed. Only these five are changed here; every other switch (campaigns, ad
+ * placements) is kept as it is.
  */
 export async function saveSponsorPilot(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
   const { data: before } = await ctx.db.from("settings").select("value").eq("key", "sponsor_pilot").maybeSingle();
   const old = (before?.value && typeof before.value === "object" ? before.value : {}) as Record<string, unknown>;
-  const value = { ...old, sponsor_onboarding: fd.get("sponsor_onboarding") === "on", kiosks: fd.get("kiosks") === "on", notices: fd.get("notices") === "on" };
+  const value = { ...old, sponsor_onboarding: fd.get("sponsor_onboarding") === "on", kiosks: fd.get("kiosks") === "on", notices: fd.get("notices") === "on",
+    reports: fd.get("reports") === "on", public_feed: fd.get("public_feed") === "on" };
   await ctx.db.from("settings").upsert({ key: "sponsor_pilot", value, is_public: true, updated_at: new Date().toISOString() });
   await ctx.audit("sponsor_pilot_settings", "settings", "sponsor_pilot", { before: before?.value ?? null, after: value });
   revalidateTag("settings");
   revalidatePath("/get-involved/sponsor-event");
+  revalidatePath("/api/sponsors/feed");
   redirect("/admin/settings?sponsor=1#sponsor-pilot");
 }
 

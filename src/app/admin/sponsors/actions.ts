@@ -144,3 +144,17 @@ export async function resumeCampaignAdmin(fd: FormData) {
   revalidatePath("/admin/sponsors/campaigns");
   redirect(`${campaignPage(id)}?done=resume`);
 }
+
+/** Workshop Pilot Phase 8 (0052): share this exact card in the ecosystem feed for other FLAME PH sites, or take it out.
+ *  Manual approval only; any later change to the card takes it out of the feed until it is shared again. */
+export async function shareCampaignInFeed(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const id = uuid(s(fd.get("campaign_id"), 40));
+  if (!id) redirect("/admin/sponsors/campaigns");
+  const on = s(fd.get("on"), 2) === "1";
+  const { error } = await ctx.supabase.rpc("ad_feed_approve", { p_campaign: id, p_on: on });
+  if (error) redirect(`${campaignPage(id)}?err=${campaignErrorKey(error.message)}#feed`);
+  await ctx.audit(on ? "ad_feed_share" : "ad_feed_remove", "ad_campaigns", id);
+  revalidatePath(campaignPage(id));
+  redirect(`${campaignPage(id)}?done=${on ? "feed_on" : "feed_off"}#feed`);
+}
