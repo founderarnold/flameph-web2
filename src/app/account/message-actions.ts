@@ -6,7 +6,7 @@ import { safeNext } from "@/lib/safe-next";
 import { notify } from "@/lib/notify";
 import { memberCards } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
-import { MESSAGE_MAX, msgErrorCode } from "@/lib/messages";
+import { MESSAGE_MAX, isTopic, msgErrorCode } from "@/lib/messages";
 
 // Member-to-member messages. Every rule is enforced by the database (0021); these only ask and send the member back.
 
@@ -20,7 +20,9 @@ export async function startConversation(fd: FormData) {
   if (!other || other === user.id) redirect(safeNext(s(fd.get("back")), "/messages"));
   const { data, error } = await supabase.rpc("start_conversation", { p_other: other });
   if (error || !data) redirect(`/messages?msg_error=${msgErrorCode(error?.message ?? "not_found")}`);
-  redirect(`/messages/${data}`);
+  // A starting point for the first message (owner, 14 Dec 2026): an inquiry or an order. The member can change it.
+  const topic = s(fd.get("topic"), 20);
+  redirect(`/messages/${data}${isTopic(topic) ? `?topic=${topic}` : ""}#write`);
 }
 
 /** Send one message in a conversation, then tell the other member (push and email, as they chose in Settings). */

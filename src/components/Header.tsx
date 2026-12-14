@@ -7,6 +7,7 @@ import { AccountMenu } from "./AccountMenu";
 import { EcosystemSwitcher } from "./EcosystemSwitcher";
 import { CountBadge } from "./ui";
 import { HomeButton } from "./shell/HomeButton";
+import { AlertStrip } from "./shell/AlertStrip";
 import { NAV } from "@/lib/nav";
 import { getDict, getLang } from "@/lib/i18n";
 import type { WorkspaceLink } from "@/lib/mobile-menu";
@@ -68,6 +69,8 @@ export async function Header({ member }: { member?: HeaderMember }) {
           )}
         </div>
       </div>
+      {/* Members: a strip right under the header when messages, inquiries or updates are waiting (owner, 14 Dec 2026). */}
+      {member && <AlertStrip initial={{ unread: member.unread, inbox: member.inbox }} />}
     </header>
   );
 }
