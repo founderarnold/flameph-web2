@@ -110,6 +110,21 @@ body {
   line-height: 1.6;
   overflow-x: hidden;
 }
+/*
+ * Firefox on phones: anything wider than the screen, even when hidden by overflow-x: hidden, makes Firefox stretch the
+ * area that fixed things are placed in to the width of that content (and taller to match). The bottom bar is fixed, so
+ * it was then pushed below the screen (seen only at the very end of a page) and its tabs spread far past the right
+ * edge (owner report 14 Dec 2026, Home feed). overflow-x: clip cuts the extra width off for good: it no longer counts
+ * as page width in any browser, and unlike hidden it does not stop the sticky header from sticking. The page itself is
+ * still scrolled by the window (html passes its overflow to the window, so body keeps its own clip). position: relative
+ * makes body the frame for loose absolutely placed things too, so they are cut off as well (today only screen-reader
+ * text, which stays where it is). Fixed things (the bar, the menu) are not cut: they are placed on the screen itself.
+ * Browsers without clip (Safari 15 and older) keep the rule above.
+ */
+@supports (overflow: clip) {
+  html, body { overflow-x: clip; }
+  body { position: relative; }
+}
 h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.2; letter-spacing: -0.01em; }
 a { text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
