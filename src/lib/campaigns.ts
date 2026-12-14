@@ -19,6 +19,9 @@ export const CAMPAIGN_PLACEMENTS: Record<string, { label: string; sponsorOnly: b
   kiosk_qr: { label: "Your kiosk's QR page at the event", sponsorOnly: true, needsEvent: true },
 };
 export const placementLabel = (p: string) => CAMPAIGN_PLACEMENTS[p]?.label ?? p;
+/** Places that use the card's cities and provinces. Event places belong to the event; the homepage is for the whole
+ *  site (Phase 7), so its Sponsor Spotlight is saved without an area. */
+export const usesArea = (p: string) => !!CAMPAIGN_PLACEMENTS[p] && !CAMPAIGN_PLACEMENTS[p].needsEvent && p !== "home_sponsor_spotlight";
 export const SPONSOR_ONLY = Object.keys(CAMPAIGN_PLACEMENTS).filter((k) => CAMPAIGN_PLACEMENTS[k].sponsorOnly);
 /** Offer deliverable channel (Phase 5) for a placement: the kiosk QR page is part of the "Kiosk at the event" item. */
 export const offerChannel = (placement: string) => (placement === "kiosk_qr" ? "kiosk" : placement);
@@ -158,8 +161,8 @@ export function campaignInputFromForm(get: (k: string) => string, getAll: (k: st
   const category = clip(get("category"), 80) || null;
   const placements: { placement: string; region_code?: string; province_code?: string; city_code?: string; category?: string | null }[] = [];
   for (const placement of places) {
-    // Event-only places (Meet the Sponsors, kiosk QR) belong to the event, not to an area.
-    if (CAMPAIGN_PLACEMENTS[placement].needsEvent || areas.length === 0) { placements.push({ placement, category }); continue; }
+    // Event-only places and the homepage have no area (Phase 7: the homepage is for the whole site).
+    if (!usesArea(placement) || areas.length === 0) { placements.push({ placement, category }); continue; }
     for (const a of areas) {
       const [level, code] = a.split(":");
       if (!CODE.test(code)) continue;

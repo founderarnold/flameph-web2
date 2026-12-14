@@ -136,7 +136,9 @@ function Tile({ f }: { f: Feature }) {
   );
 }
 
-export function QuickLook() {
+/** afterSpotlight (Workshop Pilot Phase 7): the Workshop Sponsor Spotlight slot, placed right below the FLAME PH
+ *  Spotlight. It renders nothing unless that placement is switched on and a featured sponsor card is approved. */
+export function QuickLook({ afterSpotlight }: { afterSpotlight?: React.ReactNode } = {}) {
   return (
     <section id="quick-look" aria-labelledby="quick-look-h" className="border-b border-line bg-white">
       <div className="container-x py-10 sm:py-14">
@@ -239,6 +241,7 @@ export function QuickLook() {
             ))}
           />
         </div>
+        {afterSpotlight}
 
         {/* Annual awards */}
         <div className="mt-12 rounded-3xl bg-[#fff8e6] p-5 sm:p-8">

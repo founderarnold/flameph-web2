@@ -9,6 +9,7 @@ import { SESSION_LABEL, googleCalendarUrl, sessionWhen } from "@/lib/workshops";
 import { getSettings } from "@/lib/settings";
 import { sponsorFlags } from "@/lib/sponsor-flags";
 import { applyHref } from "@/lib/sponsors";
+import { MeetTheSponsors } from "@/components/sponsors/PlacementSlot";
 
 // One workshop or training session (0045): date, AM / PM, venue, seats and the register / waitlist button.
 // Same events rows the admin Events editor and Admin > Workshop demand create; published sessions only.
@@ -69,6 +70,8 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
               : <p className="mt-2 text-muted">See other dates on the <Link href="/workshops" className="font-semibold text-primary underline">Workshops</Link> page.</p>}
           </div>
         </div>
+        {/* Workshop Pilot Phase 7: after the details and the register box; nothing while its switch is off. */}
+        {e.status !== "cancelled" && <MeetTheSponsors eventId={e.id} />}
         <p className="mt-8"><Link href="/workshops" className="font-semibold text-primary underline">← All workshops</Link></p>
       </Section>
     </>
