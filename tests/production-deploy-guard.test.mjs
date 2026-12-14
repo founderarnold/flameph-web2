@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
-const guard = new URL("../scripts/guard-production-deploy.mjs", import.meta.url).pathname;
+const guard = fileURLToPath(new URL("../scripts/guard-production-deploy.mjs", import.meta.url));
 const run = (env) => spawnSync(process.execPath, [guard], { env: { PATH: process.env.PATH, ...env }, encoding: "utf8" });
 const fromMain = { VERCEL_ENV: "production", VERCEL_GIT_PROVIDER: "github", VERCEL_GIT_REPO_OWNER: "founderarnold", VERCEL_GIT_REPO_SLUG: "flameph-web2", VERCEL_GIT_COMMIT_REF: "main" };
 
