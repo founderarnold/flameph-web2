@@ -8,6 +8,9 @@ import { AREA_OPTIONS } from "@/lib/campaign-areas";
 import { areasFromPlacements, campaignError, toManilaDay, type CampaignKind } from "@/lib/campaigns";
 import { builderOptions } from "@/lib/campaigns-server";
 import { INDUSTRY_NAMES } from "@/lib/industries";
+import { KioskQr } from "@/components/sponsors/KioskQr";
+import { MetricDefinitions, MetricTable } from "@/components/sponsors/MetricParts";
+import type { MetricRow } from "@/lib/ad-metrics";
 import { pauseCampaign, resumeCampaign, saveCampaign, submitCampaign } from "../actions";
 
 export const metadata = { title: "My campaign", robots: { index: false } };
@@ -31,7 +34,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (error || !data) notFound();
   const x = data as CampaignDetail;
   const c = x.campaign;
-  const opts = x.can.edit ? await builderOptions(supabase) : null;
+  // Phase 8 (0052): the owner's own numbers (only while the Reports switch is on; otherwise the database refuses and
+  // nothing shows) and the printable kiosk QR code for a sponsor card with a kiosk QR place.
+  const [opts, numbers, qr] = await Promise.all([
+    x.can.edit ? builderOptions(supabase) : Promise.resolve(null),
+    supabase.rpc("ad_campaign_report", { p_campaign: id }),
+    supabase.rpc("ad_has_kiosk_qr", { p_campaign: id }),
+  ]);
   const canEdit = !!opts?.on && opts.businesses.some((b) => b.id === c.business_id);
   const firstCat = x.placements.find((p) => p.category)?.category ?? "";
   return (
@@ -52,6 +61,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
         <aside className="min-w-0 space-y-5">
           <div><h2 className="mb-2 text-lg font-extrabold">Preview</h2><CampaignPreview x={x} /></div>
+          {!numbers.error && (
+            <div className="card space-y-3 p-5">
+              <h2 className="text-lg font-extrabold">Your numbers</h2>
+              <MetricTable rows={(numbers.data ?? []) as MetricRow[]} caption="Your card's totals per place" />
+              <MetricDefinitions compact />
+            </div>
+          )}
+          {qr.data === true && c.status === "approved" && <KioskQr campaignId={c.id} business={x.card.business_name} />}
           <div className="card p-5"><h2 className="mb-3 text-lg font-extrabold">History</h2><CampaignHistory items={x.history} /></div>
         </aside>
       </div>

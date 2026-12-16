@@ -20,7 +20,7 @@ export const SPONSOR_SWITCHES = {
   kiosks: "Kiosks (coordinators add venue-approved booths to events)",
   campaigns: "Campaign builder (sponsors and advertisers make ad cards from their public listing)",
   reports: "Sponsor and advertiser reports (views, clicks, kiosk QR scans)",
-  public_feed: "Approved public feed for other FLAME PH sites (later step)",
+  public_feed: "Ecosystem feed: cards an admin shared by hand, for other FLAME PH sites and the social media team",
   notices: "Sponsor notices go to the real sponsor (off = test only: a copy goes to the staff member who pressed the button)",
 } as const;
 export type SponsorSwitch = keyof typeof SPONSOR_SWITCHES;

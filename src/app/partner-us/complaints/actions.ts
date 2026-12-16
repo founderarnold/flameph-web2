@@ -1,5 +1,6 @@
 "use server";
 import { randomUUID } from "node:crypto";
+import { alertStaff } from "@/lib/alerts-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -111,6 +112,7 @@ export async function saveComplaint(fd: FormData) {
       "", `Open it in Admin > Partners > Complaints: ${ORG.url}/admin/partners/complaints/${c.id}`,
     ].join("\n"),
   });
+  await alertStaff({ title: `${urgent ? "URGENT: " : ""}Partner complaint ${sent!.ref_no}`, body: `A member sent a ${sent!.severity} complaint about ${c.partner_name}.`, url: `/admin/partners/complaints/${c.id}`, tag: `complaint-${c.id}` }, user.id);
   if (sent!.partner_user_id) {
     await tellApplicant(sent!.partner_user_id, `A member sent a complaint (${sent!.ref_no})`,
       "A member sent a complaint about an order or service. Open it to read it and give your side. You can add photos and documents.",
@@ -215,6 +217,7 @@ export async function markActionDone(fd: FormData) {
     .eq("id", actionId!).eq("complaint_id", c.id).eq("status", "open");
   if (error) go(casePath(c.id, "error=failed", "#actions"));
   await sendEmail({ to: NOTIFY_TO, subject: `Partner says a corrective action is done (${c.ref_no})`, text: `Check it in Admin > Partners > Complaints: ${ORG.url}/admin/partners/complaints/${c.id}` });
+  await alertStaff({ title: `Corrective action done (${c.ref_no})`, body: "The partner says a corrective action is done. Please check it.", url: `/admin/partners/complaints/${c.id}`, tag: `complaint-${c.id}` }, user.id);
   revalidatePath(casePath(c.id));
   go(casePath(c.id, "done=action_done", "#actions"));
 }
@@ -228,6 +231,7 @@ export async function appealComplaint(fd: FormData) {
   if (error) go(casePath(c.id, "error=appeal", "#appeal"));
   await admin.from("audit_log").insert({ actor_id: user.id, action: "partner_complaint_appeal", table_name: "partner_complaints", row_id: c.id });
   await sendEmail({ to: NOTIFY_TO, subject: `Appeal on partner complaint ${c.ref_no} (for the founder)`, text: `An appeal was filed. The founder decides it.\n\n${ORG.url}/admin/partners/complaints/${c.id}` });
+  await alertStaff({ title: `Appeal on complaint ${c.ref_no}`, body: "An appeal was filed. The founder decides it.", url: `/admin/partners/complaints/${c.id}`, tag: `complaint-${c.id}` }, user.id);
   revalidatePath(casePath(c.id)); revalidatePath("/admin/partners/complaints");
   go(casePath(c.id, "done=appealed"));
 }
@@ -258,6 +262,7 @@ export async function answerPenaltyOrSanction(fd: FormData) {
   const { error } = await admin!.from(table).update({ partner_response: text, changed_by: user.id }).eq("id", id!);
   if (error) go(`${HOME}?error=locked#standing`);
   await sendEmail({ to: NOTIFY_TO, subject: `Partner answered a proposed ${kind}`, text: `Read it in Admin > Partners > ${kind === "sanction" ? "Sanctions" : "Penalties"}: ${ORG.url}/admin/partners/${kind === "sanction" ? "sanctions" : "penalties"}` });
+  await alertStaff({ title: `Partner answered a proposed ${kind}`, body: "Read the partner's answer before anything is approved.", url: `/admin/partners/${kind === "sanction" ? "sanctions" : "penalties"}`, tag: `${kind}-${id}` }, user.id);
   revalidatePath(HOME);
   go(`${HOME}?done=answered#standing`);
 }

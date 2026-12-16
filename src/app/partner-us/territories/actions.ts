@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { alertStaff } from "@/lib/alerts-server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -46,6 +47,7 @@ export async function nominateSubPartner(fd: FormData) {
     to: NOTIFY_TO, subject: `Sub-partner nomination: ${row.nominee_name} (${parent!.category_label})`,
     text: `A partner nominated a sub-partner inside their territory. Only the national team decides.\n\nOpen it in Admin > Partners > Territories > Sub-partner nominations: ${ORG.url}/admin/partners/territories/nominations`,
   });
+  await alertStaff({ title: "Sub-partner nomination", body: `${row.nominee_name} (${parent!.category_label}) was nominated. Only the national team decides.`, url: "/admin/partners/territories/nominations", tag: `nomination-${made!.id}` }, user.id);
   revalidatePath(HOME); revalidatePath("/admin/partners/territories/nominations");
   go("done=nominated", "#nominations");
 }

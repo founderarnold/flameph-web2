@@ -10,7 +10,13 @@ import { unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
 // and an email. Push and email follow the member's choices in Settings; every email has a working unsubscribe.
 // Never throws. Runs on the server only (the in-app list can only be written with the server key).
 
-const KIND: Record<NotifyType, "message" | "lead" | "quote" | "request" | "record" | "workshop"> = { messages: "message", leads: "lead", quotes: "quote", requests: "request", records: "record", workshops: "workshop" };
+const KIND: Record<NotifyType, "message" | "lead" | "quote" | "request" | "record" | "workshop" | "application" | "staff"> = {
+  messages: "message", leads: "lead", quotes: "quote", requests: "request", records: "record", workshops: "workshop", applications: "application", staff: "staff",
+};
+// Before the 0053 database update the in-app list only knows the older kinds; these two are saved as a general notice.
+const OLD_KIND: Partial<Record<NotifyType, "notice">> = { applications: "notice", staff: "notice" };
+// Applications, decisions and admin alerts stay on the phone's screen until opened, and ring even on battery saver.
+const URGENT: Partial<Record<NotifyType, true>> = { leads: true, quotes: true, records: true, applications: true, staff: true };
 
 export type Note = {
   title: string;
@@ -18,6 +24,7 @@ export type Note = {
   url: string;                                  // a path on flameph.org, e.g. /messages/…
   email?: { subject: string; text: string; replyTo?: string; to?: string[] };   // extra recipients, e.g. the listing's contact email
   inApp?: boolean;                              // default true; messages use the Messages unread count instead
+  tag?: string;                                 // one alert per thing (e.g. "partner:<id>"): a newer one replaces the older
 };
 
 export async function notify(userId: string, type: NotifyType, note: Note): Promise<{ push: boolean; email: boolean }> {
@@ -27,12 +34,16 @@ export async function notify(userId: string, type: NotifyType, note: Note): Prom
     const { data: row } = await admin.from("notification_prefs").select("*").eq("user_id", userId).maybeSingle();
     const prefs = mergePrefs(row);
     if (note.inApp !== false) {
-      await admin.from("member_notifications").insert({
-        user_id: userId, kind: KIND[type], title: note.title.slice(0, 140), body: note.body?.slice(0, 300) ?? null, url: note.url.slice(0, 300),
-      });
+      const row = { user_id: userId, kind: KIND[type], title: note.title.slice(0, 140), body: note.body?.slice(0, 300) ?? null, url: note.url.slice(0, 300) };
+      const { error } = await admin.from("member_notifications").insert(row);
+      if (error && OLD_KIND[type]) await admin.from("member_notifications").insert({ ...row, kind: OLD_KIND[type] });
     }
     let push = false, email = false;
-    if (prefs[`${type}_push`]) push = (await sendPush(userId, { title: note.title, body: note.body ?? "", url: note.url })) > 0;
+    if (prefs[`${type}_push`]) {
+      // The number on the app icon: unread notices in the Inbox (the page sets the exact total when it next opens).
+      const { count } = await admin.from("member_notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null);
+      push = (await sendPush(userId, { title: note.title, body: note.body ?? "", url: note.url, tag: note.tag, urgent: URGENT[type], count: count ?? undefined })) > 0;
+    }
     if (prefs[`${type}_email`] && note.email) {
       const { data: u } = await admin.auth.admin.getUserById(userId);
       const to = [...new Set([u.user?.email, ...(note.email.to ?? [])].filter(Boolean) as string[])];

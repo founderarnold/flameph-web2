@@ -135,7 +135,7 @@ test("national team only: offer pages and actions check the role; chapter roles 
   assert.match(actions, /const NATIONAL = \["super_admin", "admin", "national_reviewer"\] as const;/);
   assert.match(actions, /nobody reviews their own offer/);
   assert.match(actions, /error=coi_first/);
-  assert.match(await read("src/app/admin/layout.tsx"), /partnerNational && <li><Link[^>]*href="\/admin\/partners\/offers"/);
+  assert.match(await read("src/lib/admin/menu.ts"), /label: "Supplier offers", href: "\/admin\/partners\/offers",[^\n]*roles: PARTNER_NATIONAL/);
   // Offer files open through the logged viewer, for the national team.
   assert.match(await read("src/app/api/vetting/doc/[id]/route.ts"), /doc\.purpose !== "offer"/);
 });

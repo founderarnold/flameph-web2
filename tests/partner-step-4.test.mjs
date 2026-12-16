@@ -125,8 +125,8 @@ test("screens: money notice on every commission page, finance-only actions, part
   assert.ok(more.groups.flatMap((g) => g.items).some((i) => i.href === "/partner-us/commissions"));
   const tabs = await read("src/components/admin/PartnerTabs.tsx");
   assert.match(tabs, /\["commissions", "Commissions", "\/admin\/partners\/commissions"\]/);
-  const layout = await read("src/app/admin/layout.tsx");
-  assert.match(layout, /commissionDesk && <li><Link[^>]*href="\/admin\/partners\/commissions">Commissions<\/Link><\/li>/);
+  const layout = await read("src/lib/admin/menu.ts");
+  assert.match(layout, /label: "Commissions", href: "\/admin\/partners\/commissions",[^\n]*roles: COMMISSION_DESK/);
   // Finance never sees partner applications or documents.
   assert.match(await read("src/app/admin/partners/page.tsx"), /ctx\.roles\.includes\("finance"\)\) redirect\("\/admin\/partners\/commissions"\)/);
 });

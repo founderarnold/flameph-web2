@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { alertApplicant } from "@/lib/alerts-server";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { centavosFromText, deliverablesFromForm, safeHttps, sponsorErrorKey, SPONSOR_TIERS } from "@/lib/sponsors";
@@ -128,6 +129,13 @@ export async function reviewCampaign(fd: FormData) {
   });
   if (error) redirect(`${campaignPage(id)}?err=${campaignErrorKey(error.message)}#review`);
   await ctx.audit(`ad_campaign_${decision}`, "ad_campaigns", id, { package: s(fd.get("package"), 40) || null });
+  // Tell the card's owner (Admin > Settings > Phone alerts; a [TEST] copy to this admin while OFF).
+  const { data: card } = await ctx.db.from("ad_campaigns").select("owner_id, headline").eq("id", id).maybeSingle();
+  if (card?.owner_id) {
+    const words = { approve: ["approved", "Your card was approved. It shows on the pages and dates you chose."], reject: ["not approved", "Your card was not approved. Open it to read the reason, fix it and send it again."], pause: ["paused", "The FLAME PH team paused your card. Open it to read why."] }[decision as "approve" | "reject" | "pause"];
+    const title = `Campaign ${words[0]}: ${card.headline}`.slice(0, 140);
+    await alertApplicant(String(card.owner_id), { title, body: words[1], url: `/account/campaigns/${id}`, tag: `campaign-${id}`, email: { subject: title, text: `${words[1]}\n\nNo payment is made on the FLAME PH website.` } }, ctx.user.id);
+  }
   revalidatePath("/admin/sponsors/campaigns");
   revalidatePath(campaignPage(id));
   redirect(`${campaignPage(id)}?done=${decision}`);
@@ -143,4 +151,18 @@ export async function resumeCampaignAdmin(fd: FormData) {
   await ctx.audit("ad_campaign_resume", "ad_campaigns", id, {});
   revalidatePath("/admin/sponsors/campaigns");
   redirect(`${campaignPage(id)}?done=resume`);
+}
+
+/** Workshop Pilot Phase 8 (0052): share this exact card in the ecosystem feed for other FLAME PH sites, or take it out.
+ *  Manual approval only; any later change to the card takes it out of the feed until it is shared again. */
+export async function shareCampaignInFeed(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const id = uuid(s(fd.get("campaign_id"), 40));
+  if (!id) redirect("/admin/sponsors/campaigns");
+  const on = s(fd.get("on"), 2) === "1";
+  const { error } = await ctx.supabase.rpc("ad_feed_approve", { p_campaign: id, p_on: on });
+  if (error) redirect(`${campaignPage(id)}?err=${campaignErrorKey(error.message)}#feed`);
+  await ctx.audit(on ? "ad_feed_share" : "ad_feed_remove", "ad_campaigns", id);
+  revalidatePath(campaignPage(id));
+  redirect(`${campaignPage(id)}?done=${on ? "feed_on" : "feed_off"}#feed`);
 }

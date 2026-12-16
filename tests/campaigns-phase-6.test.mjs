@@ -154,3 +154,16 @@ test("undo gives back the 0046 functions and keeps campaign data", () => {
   assert.doesNotMatch(undo.replace(/--.*$/gm, ""), /drop table if exists public\.ad_campaigns\b/);
   assert.doesNotMatch(undo.replace(/--.*$/gm, ""), /drop column/);
 });
+
+test("Account page links to My campaigns only while the campaign builder switch is on", async () => {
+  const page = await read("src/app/account/page.tsx");
+  assert.match(page, /const campaignsOn = sponsorFlags\(\(await getSettings\(\)\)\.sponsor_pilot\)\.campaigns;/);
+  assert.match(page, /\{campaignsOn && <Link href="\/account\/campaigns"[^>]*>My campaigns<\/Link>\}/);
+});
+
+test("Account page shows a My campaigns box near the top while the switch is on", async () => {
+  const page = await read("src/app/account/page.tsx");
+  const box = page.indexOf('aria-labelledby="my-campaigns"');
+  assert.ok(box > 0 && box < page.indexOf('aria-labelledby="first-steps"'), "box sits above Your first steps");
+  assert.match(page, /\{campaignsOn && \(\s*<section[^>]*aria-labelledby="my-campaigns"/);
+});

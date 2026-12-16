@@ -1,4 +1,5 @@
 import "server-only";
+import { pushApplicant } from "@/lib/alerts-server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email";
@@ -40,6 +41,8 @@ export async function tellApplicant(userId: string, title: string, body: string,
     const { data } = await admin.auth.admin.getUserById(userId);
     const to = data.user?.email;
     if (to) await sendEmail({ to: [to], subject: `${subject}: ${title}`, text: `${body}\n\nOpen it here: ${ORG.url}${url}\n\n—\nFLAME PH Partner Accreditation. This is a message about your own application or offer.` });
+    // Phone alert too, once the owner turns on "Tell members about decisions" (Admin > Settings > Phone alerts).
+    await pushApplicant(userId, { title: title.slice(0, 120), body: body.slice(0, 240), url, tag: `partner-${url.split("/").pop()}` });
   } catch { /* the in-app notice is enough */ }
 }
 

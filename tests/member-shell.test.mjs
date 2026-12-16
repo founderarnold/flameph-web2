@@ -55,12 +55,12 @@ test("More has the groups the owner asked for", async () => {
 });
 
 // ---- Home feed and tabs -----------------------------------------------------------
-test("five tabs in the owner's order (owner chose the new tabs on 28 Nov 2026)", () => {
-  assert.deepEqual(shell.TABS.map((t) => t.label), ["Home", "Workspace", "Create", "Inbox", "Menu"]);
+test("five tabs in the owner's order (owner chose the new tabs on 16 Dec 2026)", () => {
+  assert.deepEqual(shell.TABS.map((t) => t.label), ["Home", "Workspace", "Create", "NegosyoDepot", "MarketplacePH"]);
   assert.deepEqual(shell.VISITOR_TABS.map((t) => t.label), ["Home", "Explore", "Join Free", "Free Tools", "Menu"]);
   assert.equal(shell.FEED, "/home");
   assert.equal(shell.activeTab("/home")?.key, "home");
-  assert.equal(shell.activeTab("/workspace/inbox")?.key, "inbox");
+  assert.equal(shell.activeTab("/workspace/inbox")?.key, "workspace");
   assert.equal(shell.activeTab("/workspace/calculators")?.key, "workspace");
   assert.equal(shell.activeTab("/group-order"), null);
   // The old tab pages keep "back goes to the feed".
@@ -83,7 +83,8 @@ test("signed-in members land on the feed; visitors keep the public site", () => 
   assert.match(middleware, /const MEMBER_HOME = FEED;/);
   assert.match(middleware, /NextResponse\.rewrite\(new URL\(memberTab/);
   // One header and one phone bar for everyone (owner, 22 Nov 2026); members get their own items in them.
-  assert.match(layout, /<Header member=\{member \? \{ unread, inbox, latest, staff: !!menu\?\.staff, workspaces: menu\?\.roleLinks \?\? \[\] \} : undefined\} \/>/);
+  // 16 Dec 2026: members' phone menu opens from the header's menu button, so the header gets the menu facts too.
+  assert.match(layout, /<Header member=\{member \? \{ unread, inbox, latest, staff: !!menu\?\.staff, workspaces: menu\?\.roleLinks \?\? \[\], menu: menu \? \{ labels: barMenu\.labels, member: \{ \.\.\.menu, unread \} \} : undefined \} : undefined\} \/>/);
   // Mobile menu Phase 4 (1 Dec 2026): the menu also gets the unread Messages count, and a "you were signed out" note when
   // the sign-in cookie no longer opens a session.
   assert.match(layout, /<MemberBottomBar menu=\{barMenu\} member=\{member && menu \? \{ inbox, menu: \{ \.\.\.menu, unread \} \} : null\} sessionEnded=\{signedIn && !member\} \/>/);
@@ -94,7 +95,8 @@ test("signed-in members land on the feed; visitors keep the public site", () => 
 test("Home is never more than one tap away", () => {
   // a. the Home button goes to the feed (and scrolls to the top on the feed)
   assert.match(homeButton, /href=\{FEED\}/);
-  assert.match(homeButton, /<span>Home<\/span>/);
+  assert.match(homeButton, /<span>FLAME PH<\/span>/);
+  assert.match(homeButton, /"FLAME PH Home"/);
   assert.match(homeButton, /window\.scrollTo\(\{ top: 0/);
   // b. tapping the active tab goes to the feed
   assert.match(tabsNav, /if \(current\?\.href !== href\) return;\s*e\.preventDefault\(\);[\s\S]*else router\.push\(FEED\);/);

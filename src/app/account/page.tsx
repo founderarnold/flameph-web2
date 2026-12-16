@@ -11,6 +11,8 @@ import { OPPORTUNITY_KINDS, STAGES, type Opportunity, type Stage, dateLabel, mat
 import { accountVerificationStatus } from "@/lib/account-verification";
 import { needsConsentPrompt } from "@/lib/consents";
 import { validPlace } from "@/lib/ph-towns";
+import { getSettings } from "@/lib/settings";
+import { sponsorFlags } from "@/lib/sponsor-flags";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string; consents?: string }> }) {
   const { supabase, user } = await requireUser();
@@ -24,6 +26,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const verification = accountVerificationStatus(verificationData, user);
   const consentPrompt = await needsConsentPrompt(supabase, user.id);
+  // Workshop Pilot: the only way in to My campaigns for advertisers. Shown only while the campaign builder switch is on.
+  const campaignsOn = sponsorFlags((await getSettings()).sponsor_pilot).campaigns;
   // Growth features (0003 database update). Each query is empty, not an error page, until that update is run.
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const [{ data: productRows }, { data: stats }, { count: newInquiries }, { data: opps }, { data: deals }, events] = await Promise.all([
@@ -65,6 +69,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {consentPrompt && <Notice>We updated our Terms, Community Guidelines and Privacy Notice. <Link href="/account/consent?next=/account" className="font-bold underline">Review your choices</Link>. Everything you use keeps working meanwhile.</Notice>}
       {incomplete && <Notice>Your profile isn&apos;t complete yet. <Link href="/account/profile" className="font-bold underline">Finish it</Link> so you count toward your province on our Impact page.</Notice>}
       {!user.email_confirmed_at && <Notice>Please confirm your email address to activate your member ID.</Notice>}
+      {campaignsOn && (
+        <section className="card flex flex-wrap items-center justify-between gap-3 border-primary p-4" aria-labelledby="my-campaigns">
+          <div className="min-w-0">
+            <h2 id="my-campaigns" className="text-lg font-extrabold">My campaigns</h2>
+            <p className="text-sm text-muted">Workshop Sponsor cards and Advertisements for your business. FLAME PH approves every card first.</p>
+          </div>
+          <Link href="/account/campaigns" className="btn btn-primary">Open My campaigns</Link>
+        </section>
+      )}
       {doneCount < steps.length && (
         <section className="card p-5" aria-labelledby="first-steps">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -134,7 +147,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <div className="mt-3"><ListingStrength biz={listing} supportsExtras={hasExtras(listing)} max={2} compact /></div>
               </>
             ) : <p className="mt-1 text-muted">You haven&apos;t listed a business yet.</p>}
-            <Link href="/account/business" className="btn btn-primary mt-3">{biz ? "Edit listing" : "List my business free"}</Link>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href="/account/business" className="btn btn-primary">{biz ? "Edit listing" : "List my business free"}</Link>
+              {campaignsOn && <Link href="/account/campaigns" className="btn btn-outline">My campaigns</Link>}
+            </div>
+            {campaignsOn && <p className="mt-2 text-sm text-muted">My campaigns: make a Workshop Sponsor card or an Advertisement from your public listing. FLAME PH approves every card first.</p>}
           </div>
           <PushToggle userId={user.id} />
           <div className="card p-5">

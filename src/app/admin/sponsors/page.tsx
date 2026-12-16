@@ -42,6 +42,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
       <div className="flex flex-wrap gap-2">
         <Link href="/admin/sponsors/kiosks" className="btn btn-outline btn-sm">Kiosks per event</Link>
         {ctx.isAdmin && <Link href="/admin/sponsors/campaigns" className="btn btn-outline btn-sm">Campaigns (sponsor cards and ads)</Link>}
+        <Link href="/admin/sponsors/promotion" className="btn btn-outline btn-sm">Promotion checklist</Link>
+        {ctx.isAdmin && <Link href="/admin/sponsors/reports" className="btn btn-outline btn-sm">Views, clicks and scans</Link>}
       </div>
       <nav aria-label="Filter by status" className="flex flex-wrap gap-2">
         {FILTERS.map((f) => <Link key={f || "all"} href={f ? `/admin/sponsors?status=${f}` : "/admin/sponsors"} aria-current={status === f ? "page" : undefined} className={`chip ${status === f ? "bg-primary text-primary-fg" : ""}`}>{f ? statusLabel(f) : "All"}</Link>)}

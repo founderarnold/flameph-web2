@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { alertStaff } from "@/lib/alerts-server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { sendEmail, NOTIFY_TO } from "@/lib/email";
@@ -19,6 +20,7 @@ async function tellDpo(kind: string, memberId: string, details?: string) {
     subject: `Privacy request: ${REQUEST_KINDS[kind as keyof typeof REQUEST_KINDS]?.label ?? kind}`,
     text: `A member sent a privacy request.\n\nKind: ${kind}\nMember ID: ${memberId}\nTime: ${new Date().toISOString()}${details ? `\n\nWhat they wrote:\n${details}` : ""}\n\nHandle it in Admin → Privacy and security: ${ORG.url}/admin/privacy\nThe answer is due within 15 working days.`,
   });
+  await alertStaff({ title: "New privacy request", body: `${REQUEST_KINDS[kind as keyof typeof REQUEST_KINDS]?.label ?? kind}. The answer is due within 15 working days.`, url: "/admin/privacy", tag: "privacy" }, memberId);
 }
 
 /** Correction, objection, or a written access or portability request (the download covers most of those). */

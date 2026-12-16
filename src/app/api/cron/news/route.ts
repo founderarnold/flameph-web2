@@ -1,12 +1,30 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { NEWS_SOURCES, parseFeed } from "@/lib/news-feeds";
+import { NEWS_SOURCES, articleHeadline, parseFeed, parseListing, type Headline, type NewsSource } from "@/lib/news-feeds";
+import { newsImages } from "@/lib/news-images";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 
+const UA = "Mozilla/5.0 (compatible; FLAME PH news reader; +https://www.flameph.org)";
+
+async function get(url: string, accept: string) {
+  const res = await fetch(url, { headers: { "user-agent": UA, accept }, signal: AbortSignal.timeout(10000), cache: "no-store" });
+  return res.ok ? (await res.text()).slice(0, 2_000_000) : null;
+}
+
+/** A news list page with no feed: its newest article links, then each article's own title and date. */
+async function readPage(s: NewsSource): Promise<Headline[]> {
+  const html = await get(s.url, "text/html");
+  if (!html || !s.link) return [];
+  const links = parseListing(html, s.url, s.link, s.max ?? 10);
+  const pages = await Promise.all(links.map((u) => get(u, "text/html").catch(() => null)));
+  return pages.flatMap((p, i) => (p ? [articleHeadline(p, links[i], s.name)] : [])).filter((h): h is Headline => h !== null);
+}
+
 /**
- * Daily (6 AM Manila): business news headlines (title, source, link) from public Philippine news feeds into
+ * Every 6 hours (first run 6 AM Manila): business news headlines (title, source, link) from public Philippine,
+ * government and world business news into
  * news_headlines, keeps 30 days of them, and removes post photos and videos that never made it into a post.
  * Runs from Vercel Cron (vercel.json), which sends `Authorization: Bearer $CRON_SECRET`.
  */
@@ -18,13 +36,13 @@ export async function GET(req: Request) {
 
   const results = await Promise.all(NEWS_SOURCES.map(async (s) => {
     try {
-      const res = await fetch(s.url, {
-        headers: { "user-agent": "FLAME PH news reader (+https://www.flameph.org)", accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
-        signal: AbortSignal.timeout(10000), cache: "no-store",
-      });
-      if (!res.ok) return { source: s.name, ok: false, items: [] };
-      const xml = (await res.text()).slice(0, 2_000_000);
-      return { source: s.name, ok: true, items: parseFeed(xml, s.name, { max: 12, filter: s.filter }) };
+      if (s.kind === "page") {
+        const items = await readPage(s);
+        return { source: s.name, ok: items.length > 0, items };
+      }
+      const xml = await get(s.url, "application/rss+xml, application/atom+xml, application/xml, text/xml");
+      if (!xml) return { source: s.name, ok: false, items: [] };
+      return { source: s.name, ok: true, items: parseFeed(xml, s.name, { max: s.max ?? 12, filter: s.filter }) };
     } catch {
       return { source: s.name, ok: false, items: [] };
     }
@@ -36,6 +54,9 @@ export async function GET(req: Request) {
     if (error) return NextResponse.json({ error: "Headlines table not ready" }, { status: 503 });
     added = data?.length ?? 0;
   }
+  // Warm the picture store for the newest headlines, so the Home news cards open with their pictures.
+  const { data: newest } = await admin.from("news_headlines").select("url").eq("hidden", false).order("published_at", { ascending: false }).limit(40);
+  const pictures = await newsImages(((newest ?? []) as { url: string }[]).map((r) => r.url)).catch(() => new Map());
   await admin.from("news_headlines").delete().lt("published_at", new Date(Date.now() - 30 * 86400000).toISOString());
 
   // Post files left behind (uploaded, then removed or never posted) for more than 2 days.
@@ -46,5 +67,5 @@ export async function GET(req: Request) {
     const { error } = await admin.storage.from("media").remove(paths);
     if (!error) cleaned = paths.length;
   }
-  return NextResponse.json({ ok: true, added, cleaned, sources: results.map((r) => ({ source: r.source, ok: r.ok, found: r.items.length })) });
+  return NextResponse.json({ ok: true, added, pictures: pictures.size, cleaned, sources: results.map((r) => ({ source: r.source, ok: r.ok, found: r.items.length })) });
 }

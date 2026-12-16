@@ -1,5 +1,6 @@
 "use server";
 import { log as ecosystemLog, notifySites } from "@/lib/ecosystem-sso";
+import { alertApplicant } from "@/lib/alerts-server";
 import { after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { runSeatJobs } from "@/lib/workshops-server";
@@ -10,7 +11,8 @@ import { pilotSettings } from "@/lib/workshops";
 import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
 import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
 import { autoReviewWaiting } from "@/lib/listing-auto-review";
-import { APPROVALS } from "@/lib/role-signups";
+import { APPROVALS, SIGNUP_DASHBOARDS, signupKeysOf } from "@/lib/role-signups";
+import { FORMS } from "@/lib/forms";
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").slice(0, 60);
 
@@ -125,9 +127,22 @@ export async function setSubmissionStatus(fd: FormData) {
   if (typeof approval === "string" && (APPROVALS as string[]).includes(approval) && approval !== String(fd.get("approval_was") ?? "")) {
     Object.assign(patch, { approval, approval_at: approval === "pending" ? null : new Date().toISOString(), approval_by: approval === "pending" ? null : ctx.user.id });
   }
-  const { error } = await ctx.db.from("submissions").update(patch).eq("id", id);
+  const { data: row, error } = await ctx.db.from("submissions").update(patch).eq("id", id).select("user_id, type, data").maybeSingle();
   if (error) return;
   await ctx.audit("submission_status", "submissions", id, { status, ...("approval" in patch ? { approval: patch.approval } : {}) });
+  // Tell the member about the decision on their own sign-up (Admin > Settings > Phone alerts; test copy while OFF).
+  if (row?.user_id && (patch.approval === "approved" || patch.approval === "not_approved")) {
+    const form = FORMS[String(row.type)]?.title ?? "your sign-up";
+    const key = signupKeysOf(String(row.type), row.data as Record<string, unknown> | null)[0];
+    const yes = patch.approval === "approved";
+    await alertApplicant(String(row.user_id), {
+      title: yes ? `Approved: ${form}` : `Not approved this time: ${form}`,
+      body: yes ? "The FLAME PH team approved your sign-up. Open your dashboard to see what's next." : "The FLAME PH team did not approve your sign-up this time. You can still use every member feature, and you may apply again later.",
+      url: key ? SIGNUP_DASHBOARDS[key] : "/workspace",
+      tag: `signup-${id}`,
+      email: { subject: yes ? `Approved: ${form}` : `Your FLAME PH sign-up: ${form}`, text: yes ? `Good news! The FLAME PH team approved your sign-up for "${form}".` : `Thank you for signing up for "${form}". The FLAME PH team did not approve it this time. You can still use every member feature, and you may apply again later.` },
+    }, ctx.user.id);
+  }
   revalidatePath("/admin/submissions");
 }
 
@@ -351,20 +366,37 @@ export async function saveEcosystemSwitches(fd: FormData) {
   redirect("/admin/settings?switches=1");
 }
 
+/**
+ * Phone alerts (0053, owner request 14 Dec 2026): "staff" alerts admins about new applications; "applicants" tells
+ * members about decisions on their own applications. Not public. Both OFF until the owner turns them on.
+ */
+export async function savePhoneAlerts(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const { data: before } = await ctx.db.from("settings").select("value").eq("key", "phone_alerts").maybeSingle();
+  const value = { staff: fd.get("staff") === "on", applicants: fd.get("applicants") === "on" };
+  const { error } = await ctx.db.from("settings").upsert({ key: "phone_alerts", value, is_public: false, updated_at: new Date().toISOString() });
+  if (error) redirect("/admin/settings?alerts=error#phone-alerts");
+  await ctx.audit("phone_alert_switches", "settings", "phone_alerts", { before: before?.value ?? null, after: value });
+  redirect("/admin/settings?alerts=1#phone-alerts");
+}
+
 /** Workshop Pilot switch and numbers (0045). Public row (the Workshops page reads it); the database reads it too. */
 /**
- * Sponsor pilot switches (0046 row "sponsor_pilot"), Phase 5: sponsor onboarding, kiosks and live sponsor notices.
- * Only these three are changed here; every other switch (campaigns, reports, feed, ad placements) is kept as it is.
+ * Sponsor pilot switches (0046 row "sponsor_pilot"), Phase 5: sponsor onboarding, kiosks and live sponsor notices;
+ * Phase 8: reports and the ecosystem feed. Only these five are changed here; every other switch (campaigns, ad
+ * placements) is kept as it is.
  */
 export async function saveSponsorPilot(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
   const { data: before } = await ctx.db.from("settings").select("value").eq("key", "sponsor_pilot").maybeSingle();
   const old = (before?.value && typeof before.value === "object" ? before.value : {}) as Record<string, unknown>;
-  const value = { ...old, sponsor_onboarding: fd.get("sponsor_onboarding") === "on", kiosks: fd.get("kiosks") === "on", notices: fd.get("notices") === "on" };
+  const value = { ...old, sponsor_onboarding: fd.get("sponsor_onboarding") === "on", kiosks: fd.get("kiosks") === "on", notices: fd.get("notices") === "on",
+    reports: fd.get("reports") === "on", public_feed: fd.get("public_feed") === "on" };
   await ctx.db.from("settings").upsert({ key: "sponsor_pilot", value, is_public: true, updated_at: new Date().toISOString() });
   await ctx.audit("sponsor_pilot_settings", "settings", "sponsor_pilot", { before: before?.value ?? null, after: value });
   revalidateTag("settings");
   revalidatePath("/get-involved/sponsor-event");
+  revalidatePath("/api/sponsors/feed");
   redirect("/admin/settings?sponsor=1#sponsor-pilot");
 }
 

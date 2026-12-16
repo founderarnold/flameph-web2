@@ -13,7 +13,12 @@ const block = (selectorRe) => {
 };
 const vars = (text) => Object.fromEntries([...text.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{3,6})\s*;/gi)].map((m) => [m[1], m[2]]));
 const light = vars(block(/:root\s*\{([^}]*)\}/));
-const dark = { ...light, ...vars(block(/prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]*)\}/)) };
+// One light theme on every phone and browser (owner, 16 Dec 2026): no dark colours any more.
+test("one light theme everywhere: no dark colours, color-scheme light, dark: classes never follow the phone", () => {
+  assert.doesNotMatch(css, /prefers-color-scheme/);
+  assert.match(css, /:root \{ color-scheme: light; \}/);
+  assert.match(css, /@custom-variant dark \(&:where\(\.dark, \.dark \*\)\);/);
+}, );
 
 const lum = (hex) => {
   const h = hex.length === 4 ? hex.slice(1).split("").map((c) => c + c).join("") : hex.slice(1);
@@ -29,7 +34,7 @@ const TEXT_PAIRS = [
   ["ok", "ok-soft"], ["warn", "warn-soft"], ["danger", "bg"], ["danger", "danger-soft"], ["on-danger", "danger"], ["on-flame", "flame-strong"],
 ];
 
-for (const [mode, t] of [["light", light], ["dark", dark]]) {
+for (const [mode, t] of [["light", light]]) {
   test(`${mode} mode: member-layer text pairs meet WCAG AA (4.5:1)`, () => {
     for (const [fg, bg] of TEXT_PAIRS) {
       assert.ok(t[fg] && t[bg], `missing token ${fg} or ${bg} in ${mode}`);

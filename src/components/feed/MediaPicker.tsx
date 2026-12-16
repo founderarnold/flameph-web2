@@ -64,7 +64,8 @@ export function MediaPicker({ userId, initial = [], initialLink = "" }: { userId
           ))}
         </ul>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      {/* id: the Home photo button and Create story land here (owner, 16 Dec 2026). */}
+      <div id="post-photos" className="grid scroll-mt-24 grid-cols-2 gap-2">
         <label className={`btn btn-outline min-h-11 cursor-pointer ${photos >= MAX_PHOTOS || busy ? "pointer-events-none opacity-50" : ""}`}>
           <span aria-hidden>📷</span> Photos
           <input ref={photoInput} type="file" accept={PHOTO_MIMES.join(",")} multiple className="sr-only" disabled={photos >= MAX_PHOTOS || Boolean(busy)} onChange={(e) => add(e.target.files, "image")} />

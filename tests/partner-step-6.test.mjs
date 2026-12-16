@@ -140,7 +140,7 @@ test("service pages: one My Best Offers page for both kinds, shared actions, adm
   assert.match(list, /name="kind" value="supplier"/);
   const tabs = await read("src/components/admin/PartnerTabs.tsx");
   assert.match(tabs, /\["service_offers", "Service offers", "\/admin\/partners\/offers\?kind=service"\]/);
-  assert.match(await read("src/app/admin/layout.tsx"), /href="\/admin\/partners\/offers\?kind=service">Service offers/);
+  assert.match(await read("src/lib/admin/menu.ts"), /label: "Service offers", href: "\/admin\/partners\/offers\?kind=service",[^\n]*roles: PARTNER_NATIONAL/);
   const adminActions = await read("src/app/admin/partners/offers/actions.ts");
   assert.match(adminActions, /export async function checkReference\(/);
   assert.match(adminActions, /offer\.kind === "service" \? isServiceReason : isOfferReason/);

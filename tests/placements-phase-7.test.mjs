@@ -139,10 +139,15 @@ test("mounted only at the approved anchors", async () => {
 test("the shell is untouched: header, menus, drawer, footer, layout and bottom bar", async () => {
   const changed = execSync("git diff --name-only origin/main -- src || git diff --name-only HEAD -- src", { cwd: new URL("..", import.meta.url) }).toString();
   const untracked = execSync("git ls-files --others --exclude-standard src", { cwd: new URL("..", import.meta.url) }).toString();
-  const all = `${changed}\n${untracked}`;
+  // Later owner asks that change the shell on purpose are listed here, so this Phase 7 guard keeps watching the rest:
+  // 14 Dec 2026 signed-in Home (alert strip under the header, Message button on member cards).
+  // 16 Dec 2026 Facebook-style Home: one light theme (layout), menu button + Create in the phone header, new bottom tabs.
+  const LATER_OWNER_ASKS = ["src/components/Header.tsx", "src/components/shell/AlertStrip.tsx", "src/components/shell/MemberCard.tsx",
+    "src/app/layout.tsx", "src/components/shell/MemberTabsNav.tsx", "src/components/shell/TabIcon.tsx", "src/components/shell/HomeButton.tsx", "src/components/shell/HeaderPhoneButtons.tsx"];
+  const all = `${changed}\n${untracked}`.split("\n").filter((f) => !LATER_OWNER_ASKS.includes(f.trim())).join("\n");
   for (const f of ["src/app/layout.tsx", "src/components/Header.tsx", "src/components/Footer.tsx", "src/components/EcosystemFooter.tsx", "src/components/MobileMenu.tsx",
     "src/components/MobileMenuBody.tsx", "src/components/DesktopNav.tsx", "src/components/MemberNav.tsx", "src/components/MemberTabs.tsx", "src/components/AccountMenu.tsx", "src/components/shell/",
     "src/lib/mobile-menu.ts", "src/content/nav.json", "src/components/EcosystemFrontDoor.tsx", "src/components/FlameAdSlot.tsx", "src/app/directory/page.tsx"])
     assert.ok(!all.includes(f), `${f} changed`);
-  assert.doesNotMatch(all, /members\/\[slug\]|BottomBar|bottom-bar|Footer|Header|layout\.tsx/);
+  assert.doesNotMatch(all.replace("src/app/admin/layout.tsx", ""), /members\/\[slug\]|BottomBar|bottom-bar|Footer|Header\.tsx|layout\.tsx/); // the admin menu layout is not the site shell
 });

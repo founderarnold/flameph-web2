@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Notice, PageHero, Section } from "@/components/ui";
+import { PromoRecap, type RecapItem } from "@/components/sponsors/PromoRecap";
 import { History, OfferTerms, StatusSteps, Summary, offerState, type Detail } from "@/components/sponsors/SponsorParts";
 import { requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
@@ -32,6 +33,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const open = x.offers[0] && x.can.answer ? x.offers[0] : null;
   const accepted = x.offers.find((o) => o.accepted_at && !o.withdrawn_at) ?? null;
   // Phase 6: a confirmed sponsor makes their sponsor card from their public listing (only while the builder is on).
+  // Phase 8 (0052): the promotion recap (only while the Reports switch is on; otherwise the database refuses and
+  // nothing shows).
+  const recap = x.application.status === "confirmed" || x.application.status === "delivered"
+    ? await supabase.rpc("sponsor_promo_recap", { p_app: app_id }) : null;
   const cardLink = x.application.mine && (x.application.status === "confirmed" || x.application.status === "delivered")
     && sponsorFlags((await getSettings()).sponsor_pilot).campaigns;
   return (
@@ -79,6 +84,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <div className="card p-5"><h2 className="mb-3 text-lg font-extrabold">Your application</h2><Summary x={x} showContacts /></div>
           </div>
           <div className="space-y-5">
+            {recap && !recap.error && <PromoRecap items={(recap.data ?? []) as RecapItem[]} />}
             <div className="card p-5"><h2 className="mb-3 text-lg font-extrabold">History</h2><History items={x.history} /></div>
             {x.can.withdraw && (
               <form action={withdrawApplication} className="card space-y-2 p-5">

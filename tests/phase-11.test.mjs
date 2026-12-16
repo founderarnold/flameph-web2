@@ -23,7 +23,8 @@ test("installable app: manifest with id, scope, standalone, icons (incl. maskabl
 
 test("app worker: offline page only, never saves a page, keeps push", async () => {
   const sw = await read("public/push-sw.js");
-  assert.match(sw, /const PRECACHE = \["\/offline", "\/icons\/icon-192\.png", "\/icons\/icon-512\.png"\];/);
+  // 14 Dec 2026: plus the white status-bar emblem for phone alerts (an icon, not a page).
+  assert.match(sw, /const PRECACHE = \["\/offline", "\/icons\/icon-192\.png", "\/icons\/icon-512\.png", "\/icons\/badge-96\.png"\];/);
   assert.match(sw, /if \(req\.mode === "navigate"\) \{\n\s+\/\/ Always the live page; the saved offline page only when the network fails\.\n\s+e\.respondWith\(fetch\(req\)\.catch\(\(\) => caches\.match\("\/offline"/);
   assert.match(sw, /if \(url\.origin !== self\.location\.origin\) return;/);
   assert.match(sw, /url\.pathname\.startsWith\("\/_next\/static\/"\)/);
@@ -63,7 +64,7 @@ test("push only where consented: browser permission, the member's own switch, an
   const toggle = await read("src/components/PushToggle.tsx");
   assert.match(toggle, /Notification\.requestPermission\(\)\) !== "granted"\) return setState\("blocked"\)/);
   assert.match(toggle, /onClick=\{state === "on" \? turnOff : turnOn\}/);       // only after the member taps
-  assert.match(await read("src/lib/notify.ts"), /if \(prefs\[`\$\{type\}_push`\]\) push = /);
+  assert.match(await read("src/lib/notify.ts"), /if \(prefs\[`\$\{type\}_push`\]\) \{/);
   assert.match(await read("src/lib/push.ts"), /from\("push_subscriptions"\)\.select\("endpoint, p256dh, auth"\)\.eq\("user_id", userId\)/);
 });
 

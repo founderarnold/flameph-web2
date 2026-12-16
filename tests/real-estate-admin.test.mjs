@@ -5,7 +5,7 @@ import test from "node:test";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("super admins receive dedicated real-estate navigation and pages", () => {
-  const layout = read("src/app/admin/layout.tsx");
+  const layout = read("src/lib/admin/menu.ts");
   const overview = read("src/app/admin/real-estate/page.tsx");
   const list = read("src/app/admin/real-estate/[section]/page.tsx");
   assert.match(layout, /Real Estate overview/);

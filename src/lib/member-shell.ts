@@ -3,12 +3,24 @@
 /** The Home feed: the landing screen after sign-in and the place every finished action returns to. */
 export const FEED = "/home";
 
-export type TabKey = "home" | "workspace" | "create" | "inbox" | "menu" | "explore" | "join" | "tools";
-/** `href` null: the tab opens a sheet (Create) or the menu drawer (Menu) instead of a page. */
-export type Tab = { key: TabKey; href: string | null; label: string };
+export type TabKey = "home" | "workspace" | "create" | "inbox" | "menu" | "explore" | "join" | "tools" | "negosyodepot" | "marketplaceph";
+/**
+ * `href` null: the tab opens a sheet (Create) or the menu drawer (Menu) instead of a page.
+ * `app`: the tab opens another FLAME PH ecosystem site, through the existing /go screen (which signs the member in there).
+ */
+export type Tab = { key: TabKey; href: string | null; label: string; app?: "negosyodepot" | "marketplaceph"; lines?: [string, string] };
 
 /**
- * Phone bottom bar for signed-in members (navigation Phase 1; the owner chose these tabs on 28 Nov 2026, replacing the
+ * The /go links of the two ecosystem tabs, written out because the tests and build scripts read this file on its own.
+ * They equal goHref("negosyodepot", "/") and goHref("marketplaceph", "/my/listings", "to open your storefront") from
+ * src/lib/ecosystem.ts (a test checks they match). MarketplacePH /my/listings is the member's own storefront listings.
+ */
+export const NEGOSYODEPOT_TAB = "/go/negosyodepot?to=%2F";
+export const MARKETPLACEPH_TAB = "/go/marketplaceph?to=%2Fmy%2Flistings&why=to+open+your+storefront";
+
+/**
+ * Phone bottom bar for signed-in members: Home, Workspace, Create, NegosyoDepot, MarketplacePH (owner, 16 Dec 2026).
+ * Before that (navigation Phase 1; the owner chose these tabs on 28 Nov 2026, replacing the
  * 16/22 Nov bar Group Order, Fulfillment, New Post, Flame POS, More). Group Order, Fulfillment and Flame POS stay as big
  * shortcuts at the top of the Menu, and Start a Group Order is in Create.
  */
@@ -16,8 +28,10 @@ export const TABS: Tab[] = [
   { key: "home", href: FEED, label: "Home" },
   { key: "workspace", href: "/workspace", label: "Workspace" },
   { key: "create", href: null, label: "Create" },
-  { key: "inbox", href: "/workspace/inbox", label: "Inbox" },
-  { key: "menu", href: null, label: "Menu" },
+  // Owner, 16 Dec 2026 (Facebook-style Home): Inbox and Menu make way for the two ecosystem sites. The menu moved to the
+  // button at the top left of the header; the inbox stays in Workspace, the alert strip and the Home quick actions.
+  { key: "negosyodepot", href: NEGOSYODEPOT_TAB, label: "NegosyoDepot", app: "negosyodepot", lines: ["Negosyo", "Depot"] },
+  { key: "marketplaceph", href: MARKETPLACEPH_TAB, label: "MarketplacePH", app: "marketplaceph", lines: ["Marketplace", "PH"] },
 ];
 
 /** Phone bottom bar for visitors (not signed in). Menu opens the same drawer, with Join and Log in at the top. */
@@ -44,13 +58,12 @@ const under = (pathname: string, base: string) => pathname === base || pathname.
 
 /**
  * The member tab a page belongs to (Phase 8: active-tab highlighting covers the pages behind each tab, not only the tab's
- * own address). Inbox: the inbox and Messages. Create: the pages the Create sheet opens. Workspace: My FLAME Workspace,
- * Account, Requests & Quotes and Transaction Records. Anything else (the feed's own sub-pages, Group Order, public pages)
+ * own address). Create: the pages the Create sheet opens. Workspace: My FLAME Workspace
+ * (with its Inbox), Account, Requests & Quotes and Transaction Records. Messages has its own button in the header. Anything else (the feed's own sub-pages, Group Order, public pages)
  * lights no tab.
  */
 export const activeTab = (pathname: string) => {
   if (pathname === FEED) return TABS[0];
-  if (pathname === "/workspace/inbox" || under(pathname, "/messages")) return TABS[3];
   if (CREATE_PAGES.includes(pathname)) return TABS[2];
   if (["/workspace", "/account", "/requests", "/records"].some((b) => under(pathname, b))) return TABS[1];
   return null;

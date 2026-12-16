@@ -1,14 +1,16 @@
 import { POLICY_VERSION } from "@/lib/policy";
 import { adminContext } from "@/lib/admin/guard";
-import { saveEcosystemSwitches, saveSettings, saveSponsorPilot, saveWorkshopPilot } from "../actions";
+import { saveEcosystemSwitches, savePhoneAlerts, saveSettings, saveSponsorPilot, saveWorkshopPilot } from "../actions";
+import { alertFlags } from "@/lib/phone-alerts";
+import { PushToggle } from "@/components/PushToggle";
 import { sponsorFlags } from "@/lib/sponsor-flags";
 import { pilotSettings } from "@/lib/workshops";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
 import { Notice } from "@/components/ui";
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string; pilot?: string; sponsor?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string; pilot?: string; sponsor?: string; alerts?: string }> }) {
   const sp = await searchParams;
-  const { db } = await adminContext(["super_admin", "admin"]);
+  const { db, user } = await adminContext(["super_admin", "admin"]);
   const { data } = await db.from("settings").select("key,value");
   const s: Settings = { ...DEFAULT_SETTINGS, ...Object.fromEntries((data ?? []).map((r) => [r.key, r.value])) };
   const n = (label: string, name: string, v: number | undefined) => <div><label className="label" htmlFor={name}>{label}</label><input id={name} name={name} type="number" min={0} step="any" defaultValue={v ?? ""} className="input" /></div>;
@@ -16,6 +18,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const eco = ((data ?? []).find((r) => r.key === "ecosystem")?.value ?? {}) as { badges?: boolean; sso?: boolean };
   const pilot = pilotSettings((data ?? []).find((r) => r.key === "workshop_pilot")?.value);
   const sponsor = sponsorFlags((data ?? []).find((r) => r.key === "sponsor_pilot")?.value);
+  const alerts = alertFlags((data ?? []).find((r) => r.key === "phone_alerts")?.value);
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-primary">Settings</h1>
@@ -30,6 +33,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <span><strong>Badges on the other sites (consent 3).</strong> <span className="text-sm text-muted">Off: no badge is shared with anyone, and both sites drop all badges within 10 minutes. The flameph.org badge is not affected.</span></span></label>
         <button className="btn btn-primary">Save switches</button>
       </form>
+      {sp.alerts === "1" && <Notice tone="ok">Phone alert switches saved. They apply to the next alert.</Notice>}
+      {sp.alerts === "error" && <Notice tone="danger">That didn&apos;t save. Please try again.</Notice>}
+      <section id="phone-alerts" className="card scroll-mt-24 space-y-3 p-5" aria-labelledby="alerts-h">
+        <h2 id="alerts-h" className="font-bold">Phone alerts (applications and decisions)</h2>
+        <p className="text-sm text-muted">Alerts on the lock screen of Android phones and iPhones (FLAME PH added to the Home Screen), plus a notice in the Business inbox. Each person still chooses in their own Settings, and every email keeps its unsubscribe link. Preview copies of the site never send anything.</p>
+        <PushToggle userId={user.id} compact />
+        <form action={savePhoneAlerts} className="space-y-3">
+          <label className="flex items-start gap-3"><input type="checkbox" name="staff" defaultChecked={alerts.staff} className="mt-1 h-5 w-5" />
+            <span><strong>Alert admins about new applications</strong> <span className="text-sm text-muted">Founder and admins get a phone alert for every new form or role sign-up, partner application, Best Offer, complaint, sponsor application and campaign sent for review. Off: only the usual email to the FLAME PH inbox, as before.</span></span></label>
+          <label className="flex items-start gap-3"><input type="checkbox" name="applicants" defaultChecked={alerts.applicants} className="mt-1 h-5 w-5" />
+            <span><strong>Tell members about decisions on their applications</strong> <span className="text-sm text-muted">Members get a phone alert, an Inbox notice and an email when the team approves or declines their role sign-up or campaign, and a phone alert on top of today&apos;s notice for partner applications. Off (test only): members are not told; the admin who pressed the button gets a [TEST] copy instead.</span></span></label>
+          <button className="btn btn-primary">Save phone alert switches</button>
+        </form>
+      </section>
       {sp.pilot && <Notice tone="ok">Workshop pilot saved. The Workshops page updates within 5 minutes.</Notice>}
       <form action={saveWorkshopPilot} id="workshop-pilot" className="card scroll-mt-24 space-y-3 p-5" aria-labelledby="pilot-h">
         <h2 id="pilot-h" className="font-bold">Workshop pilot (I want to attend)</h2>
@@ -53,6 +70,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <span><strong>Kiosks on</strong> <span className="text-sm text-muted">Coordinators can add venue-approved kiosks, and visitors see how many are free.</span></span></label>
         <label className="flex items-start gap-3"><input type="checkbox" name="notices" defaultChecked={sponsor.notices} className="mt-1 h-5 w-5" />
           <span><strong>Send sponsor notices to real sponsors</strong> <span className="text-sm text-muted">Off (test only): sponsors are not messaged; the staff member who presses a button gets a [TEST] copy instead. Preview copies of the site never message anyone.</span></span></label>
+        <label className="flex items-start gap-3"><input type="checkbox" name="reports" defaultChecked={sponsor.reports} className="mt-1 h-5 w-5" />
+          <span><strong>Sponsor and advertiser reports on</strong> <span className="text-sm text-muted">Owners see their own cards&apos; views, clicks and kiosk QR scans, and sponsors see their promotion recap. Numbers only. Admins always see Admin &gt; Sponsors &gt; Reports.</span></span></label>
+        <label className="flex items-start gap-3"><input type="checkbox" name="public_feed" defaultChecked={sponsor.public_feed} className="mt-1 h-5 w-5" />
+          <span><strong>Ecosystem feed on</strong> <span className="text-sm text-muted">www.flameph.org/api/sponsors/feed lists the cards an admin shared by hand, for the other FLAME PH websites and the social media team. Off: the feed is empty. It never posts anything.</span></span></label>
         <button className="btn btn-primary">Save sponsor switches</button>
       </form>
       <form action={saveSettings} className="space-y-6">

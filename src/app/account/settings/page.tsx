@@ -1,6 +1,6 @@
 import { BackToFeed } from "@/components/shell/TabShell";
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { isAdminRole, requireUser } from "@/lib/auth";
 import { getConsents } from "@/lib/consents";
 import { CONSENTS, POLICY_VERSION, type ConsentKey } from "@/lib/policy";
 import { ConsentSwitches } from "@/components/ConsentSwitches";
@@ -10,7 +10,8 @@ import { ORG } from "@/lib/site";
 import { saveConsents } from "../consent-actions";
 import { PrivacyControls } from "@/components/listing/PrivacyControls";
 import { saveNotificationPrefs } from "../notification-actions";
-import { mergePrefs, NOTIFY_KEYS, NOTIFY_TYPES } from "@/lib/notification-prefs";
+import { mergePrefs, NOTIFY_TYPES, visibleNotifyKeys } from "@/lib/notification-prefs";
+import { PushToggle } from "@/components/PushToggle";
 
 export const metadata = { title: "Settings", robots: { index: false } };
 
@@ -18,7 +19,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: 
 const SOURCE = { signup: "at sign-up", prompt: "after sign-in", settings: "in Settings", legacy_signup: "on the old Join form" } as const;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ saved?: string; closing?: string; consent?: string; privacy?: string; notify?: string }> }) {
-  const { supabase, user } = await requireUser("/account/settings");
+  const { supabase, user, roles } = await requireUser("/account/settings");
   const sp = await searchParams;
   const [{ ready, state }, { data: history }, { data: biz }, prefsRes] = await Promise.all([
     getConsents(supabase, user.id),
@@ -69,13 +70,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         <p className="text-sm text-muted">Choose how we tell you about each thing. You always see them in the app: Messages, and your Business inbox in Workspace. Every email also has an unsubscribe link at the bottom.</p>
         {sp.notify === "saved" && <div role="status"><Notice tone="ok">Saved. Your notification choices apply right away.</Notice></div>}
         {sp.notify === "error" && <div role="alert"><Notice tone="danger">That didn&apos;t save. Please try again.</Notice></div>}
+        <PushToggle userId={user.id} compact />
         {!prefsReady && <Notice tone="info">Notification choices open after FLAME PH finishes a database update. Until then you get the usual emails and phone alerts.</Notice>}
         <form action={saveNotificationPrefs} className="space-y-3">
           <table className="w-full text-sm">
             <caption className="sr-only">Notification choices by type</caption>
             <thead><tr className="text-left text-muted"><th scope="col" className="py-1 font-semibold">Type</th><th scope="col" className="w-20 py-1 text-center font-semibold">Phone</th><th scope="col" className="w-20 py-1 text-center font-semibold">Email</th></tr></thead>
             <tbody className="divide-y divide-line">
-              {NOTIFY_KEYS.map((k) => (
+              {visibleNotifyKeys(isAdminRole(roles)).map((k) => (
                 <tr key={k}>
                   <th scope="row" className="py-2 pr-2 text-left font-normal"><span className="block font-semibold">{NOTIFY_TYPES[k].label}</span><span className="block text-xs text-muted">{NOTIFY_TYPES[k].help}</span></th>
                   {(["push", "email"] as const).map((ch) => (
@@ -90,7 +92,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
               ))}
             </tbody>
           </table>
-          <p className="text-xs text-muted">Phone alerts need alerts turned on for this phone in <Link className="text-mph underline" href="/account">My account</Link>. The weekly FLAME PH email follows switch 5, &quot;News and offers&quot;, above.</p>
+          <p className="text-xs text-muted">Phone alerts need alerts turned on for each phone or computer, with the button above. The weekly FLAME PH email follows switch 5, &quot;News and offers&quot;, above.</p>
           <SubmitButton className="btn btn-primary btn-ds w-full sm:w-auto" disabled={!prefsReady}>Save notification choices</SubmitButton>
         </form>
       </section>

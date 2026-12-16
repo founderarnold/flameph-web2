@@ -40,13 +40,14 @@ const nav = JSON.parse(await read("src/content/nav.json"));
 const path = (h) => h.replace(/[?#].*$/, "") || "/";
 
 test("bottom bar: the owner's new tabs, members and visitors", () => {
-  assert.deepEqual(shell.TABS.map((t) => t.key), ["home", "workspace", "create", "inbox", "menu"]);
+  assert.deepEqual(shell.TABS.map((t) => t.key), ["home", "workspace", "create", "negosyodepot", "marketplaceph"]);
   assert.deepEqual(shell.VISITOR_TABS.map((t) => [t.label, t.href]), [["Home", "/"], ["Explore", "/explore"], ["Join Free", "/join"], ["Free Tools", "/benefits"], ["Menu", null]]);
-  for (const t of [...shell.TABS, ...shell.VISITOR_TABS]) if (t.href) assert.ok(routes.has(t.href), t.href);
+  for (const t of [...shell.TABS, ...shell.VISITOR_TABS]) if (t.href && !t.app) assert.ok(routes.has(t.href), t.href);
   assert.match(bar, /<CreateSheet trigger=/);
   assert.match(bar, /aria-controls="site-menu" aria-haspopup="dialog"/);
   assert.match(bar, /aria-controls="create-sheet" aria-haspopup="dialog"/);
-  assert.match(bar, /CountBadge count=\{inbox\}/, "Inbox tab shows the inbox count");
+  assert.match(bar, /CountBadge count=\{inbox\}/, "Workspace tab shows the inbox count");
+  assert.match(bar, /const inbox = t\.key === "workspace" \? member\.inbox : 0;/);
 });
 
 test("Group Order, Fulfillment and Flame POS stay one tap from the menu, and Group Order is in Create", () => {

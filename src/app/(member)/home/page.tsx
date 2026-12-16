@@ -2,7 +2,18 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { accountVerificationStatus } from "@/lib/account-verification";
 import { DONE_TEXT, type FeedDone } from "@/lib/member-shell";
-import { latestFeedAt } from "@/lib/member-shell-data";
+import { inboxCount, latestFeedAt, unreadMessages } from "@/lib/member-shell-data";
+import { Suspense } from "react";
+import { HomeNews, HomeNewsSkeleton } from "@/components/home/HomeNews";
+import { BizTips } from "@/components/home/BizTips";
+import { HomeHello } from "@/components/home/HomeHello";
+import { tipOfTheDay } from "@/lib/biz-tips";
+import { HomeComposer } from "@/components/home/HomeComposer";
+import { HomeStories, loadStories } from "@/components/home/HomeStories";
+import { EcosystemUpdates } from "@/components/home/EcosystemUpdates";
+import { HomeVideos, HomeVideosSkeleton } from "@/components/home/HomeVideos";
+import { MsmeOfTheDay } from "@/components/home/MsmeOfTheDay";
+import { mediaUrl } from "@/lib/content";
 import { Notice, buttonClass } from "@/components/ui";
 import { SuggestedMemberCard } from "@/components/shell/MemberCard";
 import { followingIds, suggestedPeople } from "@/lib/suggestions";
@@ -36,6 +47,7 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
     followingIds(supabase, user.id),
     latestFeedAt(),
   ]);
+  const [unread, inbox] = await Promise.all([unreadMessages(), inboxCount()]);
   const [muted, blocked, friends, notices] = await Promise.all([
     mutedIds(supabase, user.id), blockedIds(supabase, user.id), friendLists(supabase, user.id),
     supabase.rpc("my_moderation_notices").then((r) => (r.error ? [] : (r.data ?? []) as { created_at: string }[])),
@@ -78,6 +90,11 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
 
   const first = (p?.full_name ?? "").trim().split(/\s+/)[0];
 
+  // Home extras (owner, 14 Dec 2026): greeting with quick actions, Negosyo News & Biz Updates with pictures, and
+  // Negosyo Smarts (tips, trivia, lessons from global brands). First page, and not while a feed filter is on.
+  const showExtras = firstPage && !filterName;
+  const stories = firstPage ? await loadStories(supabase, user.id, new Set([...muted, ...blocked])) : [];
+  const me = { name: (p?.full_name ?? "").trim(), avatar: mediaUrl(p?.avatar_path ?? null) };
   const guideType: MemberType | null = p && isMemberType(p.member_type) ? p.member_type : null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -88,6 +105,12 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
         <div role="status" className="sticky top-16 z-30 rounded-xl shadow-md"><Notice tone="ok">{DONE_TEXT[done]}</Notice></div>
       )}
 
+      {/* Like Facebook's home (owner, 16 Dec 2026): "What's on your mind?" with a photo button, then Stories. */}
+      {firstPage && <HomeComposer name={me.name} avatar={me.avatar} />}
+      {firstPage && <HomeStories me={me} stories={stories} />}
+
+      {firstPage && <HomeHello first={first} unread={unread} inbox={inbox} />}
+
       {firstPage && firstRun && (
         <section aria-labelledby="feed-welcome" className="card border-primary/30 bg-primary-soft p-4 sm:p-5">
           <h2 id="feed-welcome" className="text-lg font-bold">{first ? `Welcome, ${first}!` : "Welcome to FLAME PH!"} Let&apos;s set you up</h2>
@@ -95,6 +118,14 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
           <Link href="/welcome" className={`${buttonClass({ variant: "primary" })} mt-3`}>Start setup</Link>
         </section>
       )}
+
+      {showExtras && (
+        <Suspense fallback={<HomeNewsSkeleton />}>
+          <HomeNews supabase={supabase} />
+        </Suspense>
+      )}
+
+      {showExtras && <BizTips start={tipOfTheDay()} />}
 
       {firstPage && !meter.complete && (
         <section aria-labelledby="feed-meter" data-feed="completion" className="card p-4 sm:p-5">
@@ -141,6 +172,20 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
         </Link>
       )}
 
+      {/* Owner, 16 Dec 2026: ecosystem updates, tips and flagship programs, FLAME PH videos, and the MSME of the Day
+          (changes every 8 hours), all before Members to connect with. */}
+      {showExtras && <EcosystemUpdates />}
+      {showExtras && (
+        <Suspense fallback={<HomeVideosSkeleton />}>
+          <HomeVideos />
+        </Suspense>
+      )}
+      {showExtras && (
+        <Suspense fallback={null}>
+          <MsmeOfTheDay supabase={supabase} />
+        </Suspense>
+      )}
+
       {suggested.length > 0 && (
         <section aria-labelledby="feed-suggested">
           <div className="flex items-baseline justify-between gap-2">
@@ -160,12 +205,6 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
           <h2 id="feed-stream-h" className="text-lg font-bold">{cursor ? "Older posts" : "Latest for you"}</h2>
           {cursor && <Link href={keep.size ? `/home?${keep}` : "/home"} className="text-sm font-semibold text-primary underline">Back to newest</Link>}
         </div>
-        {firstPage && (
-          <Link href="/new-post" className="card mt-3 flex min-h-14 items-center gap-3 p-3 text-muted hover:border-primary">
-            <span aria-hidden className="grid size-9 place-items-center rounded-full bg-primary-soft text-primary">✎</span>
-            <span>Share an update, a question or an offer…</span>
-          </Link>
-        )}
         <div className="mt-3"><FeedFilters industry={filters.industry} chapter={filters.chapter} following={filters.following} chapters={chapters} myChapter={p?.chapter_id} /></div>
         {filterName && <p className="mt-2 text-sm text-muted" role="status">Showing posts and activity for: <strong className="text-fg">{filterName}</strong></p>}
         {!page.available && (
