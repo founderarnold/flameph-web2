@@ -6,6 +6,7 @@ import { Avatar } from "./ui";
 import * as I from "./icons";
 import { ACTIONS } from "./EcosystemFrontDoor";
 import { PlatformList } from "./PlatformList";
+import { MenuInstallShare } from "./MenuInstallShare";
 import { viaGo } from "@/lib/ecosystem";
 import { isActive } from "@/lib/member-nav";
 import { SEARCH_EXAMPLES, buildMenuIndex, searchMenu } from "@/lib/menu-search";
@@ -341,6 +342,9 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
               );
             })()}
           </section>
+
+          {/* Right after the goal tiles (owner, 16 Dec 2026): add FLAME PH to the home screen, and share it with a friend. */}
+          <MenuInstallShare signedIn={signedIn} code={member?.code} />
 
           {/* The approved order (owner, 29 Nov 2026): Home first; then, for members, their dashboards and My FLAME Workspace
               near the top; then the ten sections (the goals sit above, as tiles), ending with Ecosystem Platforms and Help & Support. */}

@@ -10,7 +10,7 @@ export const SAMPLE_USER = {
   email_confirmed_at: "2026-10-01T00:00:00Z", created_at: "2026-10-01T00:00:00Z", app_metadata: { provider: "email" }, user_metadata: { full_name: "Sample Member" },
 };
 export const SAMPLE_PROFILE = {
-  id: SAMPLE_USER.id, full_name: "Sample Member", member_code: "FLM-SAMPLE", status: "active", tier: "free", member_type: "business",
+  id: SAMPLE_USER.id, full_name: "Sample Member", member_code: "FP-10023", status: "active", tier: "free", member_type: "business",
   created_at: "2026-10-01T00:00:00Z", onboarded_at: "2026-10-01T00:00:00Z", province: "Metro Manila", city: "Quezon City", region: "NCR",
   consent_privacy: true, consent_marketing: false, hide_from_suggestions: true, closed_at: null, avatar_url: null, business_name: "Sample Store",
   // Phase 4: a photo (served below) and a confirmed email, so the menu shows the full account card.

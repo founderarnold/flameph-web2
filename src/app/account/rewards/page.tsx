@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { CopyLink } from "@/components/CopyLink";
-import { ORG } from "@/lib/site";
+import { ShareInvite } from "@/components/MenuInstallShare";
+import { createAdminClient } from "@/lib/supabase/server";
 import { POINTS } from "@/lib/growth";
 import { mediaUrl } from "@/lib/content";
 import { Notice } from "@/components/ui";
@@ -51,7 +51,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     { name: "Growth Climber", rule: "Reach 5 milestones", got: n.milestone >= 5 },
     { name: "Bayanihan Buyer", rule: "Join a buy-together deal", got: n.deal >= 1 },
   ];
-  const link = `${ORG.url}/join?ref=${p?.member_code ?? ""}`;
+  const friends = await invitedFriends(user.id);
 
   return (
     <div className="max-w-3xl space-y-8">
@@ -67,12 +67,30 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
 
       <section className="card p-5">
         <h2 className="text-xl font-extrabold">Invite fellow entrepreneurs</h2>
-        <p className="mt-1 text-muted">Share your link on Facebook, Viber or your group chats. You get {POINTS.referral} points for each member who joins and confirms their email.</p>
-        <div className="mt-3"><CopyLink url={link} label="Copy invite link" /></div>
-        <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          <a className="btn btn-outline min-h-9 px-3" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`} target="_blank" rel="noopener">Share on Facebook</a>
-          <a className="btn btn-outline min-h-9 px-3" href={`viber://forward?text=${encodeURIComponent(`Sumali ka sa FLAME PH, libre! May member ID, business listing at FLAME AI: ${link}`)}`}>Share on Viber</a>
-        </div>
+        <p className="mt-1 text-muted">Copy your link, or send it by SMS or Messenger. You get {POINTS.referral} points for each friend who joins with it and confirms their email.</p>
+        <div className="mt-3"><ShareInvite code={p?.member_code} signedIn /></div>
+        <h3 className="mt-5 font-bold">Friends who joined with your link</h3>
+        {friends.length === 0 ? <p className="mt-1 text-sm text-muted">No one yet. Share your link to start earning.</p> : (
+          <ul className="mt-2 divide-y divide-line text-[15px]" data-invited-friends>
+            {friends.map((f, i) => (
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span><span className="font-semibold">{f.name}</span> <span className="text-sm text-muted">joined {new Date(f.joined).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}</span></span>
+                {f.counted ? <span className="text-sm font-bold text-ok">+{POINTS.referral} points</span> : <span className="text-sm text-muted">Waiting for email confirmation</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section id="points-tips" className="card scroll-mt-24 p-5" data-points-tips>
+        <h2 className="text-xl font-extrabold">What are FLAME PH reward points?</h2>
+        <p className="mt-1 text-muted">Points are our way of saying salamat for helping the community grow. They are free, and you never pay for them.</p>
+        <ul className="mt-3 space-y-2 text-[15px]">
+          <li>💡 <b>Invite friends.</b> {POINTS.referral} points for every friend who joins with your link and confirms their email. 10 friends = {POINTS.referral * 10} points.</li>
+          <li>💡 <b>Join events and trainings</b> ({POINTS.event} points each), <b>write reviews</b> for other members ({POINTS.review}), <b>reach growth milestones</b> ({POINTS.milestone}) and <b>join buy-together deals</b> ({POINTS.deal}).</li>
+          <li>🎁 <b>Use them</b> on rewards below, like event perks and priority booths, FLAME PH merch and partner discounts. FLAME PH adds new ways to use points for activities, features and events over time.</li>
+          <li>📌 Points have no cash value and can&apos;t be sold or transferred. A friend counts once, and only when they really join.</li>
+        </ul>
       </section>
 
       <section id="catalog" className="scroll-mt-24">
@@ -137,4 +155,17 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
       <p className="text-sm text-muted">See also your <Link href="/account/growth" className="underline">Growth path</Link>.</p>
     </div>
   );
+}
+
+/** Friends who joined with this member's link (profiles.referred_by, set at sign-up). Read with the server key, only rows
+ *  pointing at this signed-in member; shows a first name only. "Counted" = email confirmed, the same rule as my_referrals(). */
+async function invitedFriends(uid: string): Promise<{ name: string; joined: string; counted: boolean }[]> {
+  const admin = createAdminClient();
+  if (!admin) return [];
+  const { data } = await admin.from("profiles").select("id, full_name, created_at").eq("referred_by", uid).order("created_at", { ascending: false }).limit(50);
+  const rows = (data ?? []) as { id: string; full_name: string | null; created_at: string }[];
+  return Promise.all(rows.map(async (r) => {
+    const { data: u } = await admin.auth.admin.getUserById(r.id).catch(() => ({ data: null }));
+    return { name: r.full_name?.trim().split(/\s+/)[0] || "A new member", joined: r.created_at, counted: !!u?.user?.email_confirmed_at };
+  }));
 }
