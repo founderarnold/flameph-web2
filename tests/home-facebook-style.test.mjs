@@ -40,7 +40,7 @@ test("phone header for members: menu button, FLAME PH, then Create before Search
 });
 
 test("bottom tabs: NegosyoDepot and MarketplacePH replace Inbox and Menu, through the /go screen", () => {
-  assert.deepEqual(shell.TABS.map((t) => t.label), ["Home", "Workspace", "Create", "NegosyoDepot", "MarketplacePH"]);
+  assert.deepEqual(shell.TABS.map((t) => t.label), ["NegosyoDepot", "MarketplacePH", "Create", "Workspace", "Home"]);
   assert.equal(shell.NEGOSYODEPOT_TAB, eco.goHref("negosyodepot", "/"));
   assert.equal(shell.MARKETPLACEPH_TAB, eco.goHref("marketplaceph", "/my/listings", "to open your storefront"));
   assert.equal(eco.ecoTarget("marketplaceph", "/my/listings", true), "https://www.marketplaceph.com/auth/flame/start?next=%2Fmy%2Flistings");
@@ -129,4 +129,16 @@ test("a dropped connection while a page loads reloads it by itself (at most twic
   assert.match(e, /if \(navigator\.onLine\) \{ reload\(\); return; \}/);
   assert.match(e, /window\.addEventListener\("online", reload, \{ once: true \}\)/);
   assert.match(e, /reportError\(error\)/, "still reported to Admin > Release");
+});
+
+test("the member's own picture in the post box and Create story: profile photo, else business logo, else a business photo", async () => {
+  const p = await read("src/app/(member)/home/page.tsx");
+  assert.match(p, /for \(const v of \[profile\?\.avatar_path, profile\?\.avatar_url, business\?\.logo_url, photos\[0\]\]\)/);
+  assert.match(p, /avatar: myPicture\(p, biz\)/);
+  assert.match(await read("src/components/home/HomeComposer.tsx"), /<Avatar name=\{name \|\| "Me"\} src=\{avatar\}/);
+  assert.match(await read("src/components/home/HomeStories.tsx"), /me\.avatar/);
+});
+
+test("error reports say where in the code the error happened", async () => {
+  assert.match(await read("src/components/SiteMonitor.tsx"), /\$\{err\.name\}: \$\{err\.message\}\$\{where\(err\)\}/);
 });

@@ -40,7 +40,7 @@ const nav = JSON.parse(await read("src/content/nav.json"));
 const path = (h) => h.replace(/[?#].*$/, "") || "/";
 
 test("bottom bar: the owner's new tabs, members and visitors", () => {
-  assert.deepEqual(shell.TABS.map((t) => t.key), ["home", "workspace", "create", "negosyodepot", "marketplaceph"]);
+  assert.deepEqual(shell.TABS.map((t) => t.key), ["negosyodepot", "marketplaceph", "create", "workspace", "home"]);
   assert.deepEqual(shell.VISITOR_TABS.map((t) => [t.label, t.href]), [["Home", "/"], ["Explore", "/explore"], ["Join Free", "/join"], ["Free Tools", "/benefits"], ["Menu", null]]);
   for (const t of [...shell.TABS, ...shell.VISITOR_TABS]) if (t.href && !t.app) assert.ok(routes.has(t.href), t.href);
   assert.match(bar, /<CreateSheet trigger=/);

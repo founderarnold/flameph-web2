@@ -77,5 +77,16 @@ export function SiteMonitor() {
 
 /** For error screens: report the error that the screen is showing. */
 export function reportError(err: unknown) {
-  if (sentErrors++ < 5) send({ t: "error", m: err instanceof Error ? `${err.name}: ${err.message}` : String(err) });
+  if (sentErrors++ < 5) send({ t: "error", m: (err instanceof Error ? `${err.name}: ${err.message}${where(err)}` : String(err)).slice(0, 300) });
+}
+
+/**
+ * Where in the site's code the error happened (the first line of its trace: file and line), so an error that can't be
+ * repeated on a test copy can still be found (16 Dec 2026, "reading 'map'" on /account/consent). No member data is in it.
+ */
+function where(err: Error): string {
+  const line = (err.stack ?? "").split("\n").map((l) => l.trim()).find((l) => /^at |@/.test(l));
+  if (!line) return "";
+  const at = line.replace(/^at /, "").replace(/https?:\/\/[^/\s)]+/g, "").replace(/\?[^:\s)]*/g, "");
+  return ` @ ${at}`.slice(0, 120);
 }
