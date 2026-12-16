@@ -29,7 +29,7 @@ export function parseChannelFeed(xml: string, limit = 8): ChannelVideo[] {
 }
 
 const get = async (url: string) => {
-  const r = await fetch(url, { signal: AbortSignal.timeout(5000), headers: { "user-agent": "Mozilla/5.0 (compatible; FLAMEPH-Home/1.0)" }, cache: "no-store" });
+  const r = await fetch(url, { signal: AbortSignal.timeout(3000), headers: { "user-agent": "Mozilla/5.0 (compatible; FLAMEPH-Home/1.0)" }, cache: "no-store" });
   return r.ok ? r.text() : null;
 };
 
@@ -45,11 +45,14 @@ async function load(): Promise<ChannelVideo[]> {
 }
 
 /** Newest channel videos, or [] when YouTube can't be reached (the section then shows the channel and reels links only). */
+/**
+ * Kept for 3 hours, and an empty answer too (16 Dec 2026): when YouTube is slow or refuses, the Home page must not wait
+ * for it again on every visit. After the 3 hours the old list keeps showing while a fresh one is fetched in the background,
+ * so only the very first visit ever waits (at most a few seconds, and only for this row; the rest of Home shows at once).
+ */
 const cached = unstable_cache(async () => {
-  const videos = await load();
-  if (!videos.length) throw new Error("no videos"); // not kept: the next visit tries again
-  return videos;
-}, ["flameph-youtube-videos-v1"], { revalidate: 3 * 3600 });
+  try { return await load(); } catch { return []; }
+}, ["flameph-youtube-videos-v2"], { revalidate: 3 * 3600 });
 
 export async function channelVideos(): Promise<ChannelVideo[]> {
   try { return await cached(); } catch { return []; }
