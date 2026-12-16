@@ -33,7 +33,9 @@ export const viewport: Viewport = {
   // Phase 8: lets the phone report its safe areas (home indicator, notch, rounded corners) so the bottom bar, the menu and
   // the Create sheet sit clear of them; without it iPhones report 0 and the tab labels can sit on the home indicator.
   viewportFit: "cover",
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0e121a" }],
+  // One light theme for everyone, iPhones and Safari in dark mode included (owner, 16 Dec 2026).
+  themeColor: "#ffffff",
+  colorScheme: "light",
 };
 
 const jsonLd = {
@@ -71,11 +73,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       }}
     >
       <body className="min-h-screen font-sans antialiased">
-        <Header member={member ? { unread, inbox, latest, staff: !!menu?.staff, workspaces: menu?.roleLinks ?? [] } : undefined} />
+        <Header member={member ? { unread, inbox, latest, staff: !!menu?.staff, workspaces: menu?.roleLinks ?? [], menu: menu ? { labels: barMenu.labels, member: { ...menu, unread } } : undefined } : undefined} />
         <main id="main">{children}</main>
         <PageShareBar />
         <Footer />
-        {/* Phone bar: members Home, Workspace, Create, Inbox, Menu; visitors Home, Explore, Join Free, Free Tools, Menu (owner, 28 Nov 2026). */}
+        {/* Phone bar: members Home, Workspace, Create, NegosyoDepot, MarketplacePH (owner, 16 Dec 2026; their menu button is in the header); visitors Home, Explore, Join Free, Free Tools, Menu (owner, 28 Nov 2026). */}
         {/* A sign-in cookie that no longer opens a session (expired or signed out elsewhere): visitor view, and the menu
             says so and offers Log In back to this page (mobile menu Phase 4). */}
         <MemberBottomBar menu={barMenu} member={member && menu ? { inbox, menu: { ...menu, unread } } : null} sessionEnded={signedIn && !member} />

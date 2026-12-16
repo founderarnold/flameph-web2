@@ -8,19 +8,21 @@ import { EcosystemSwitcher } from "./EcosystemSwitcher";
 import { CountBadge } from "./ui";
 import { HomeButton } from "./shell/HomeButton";
 import { AlertStrip } from "./shell/AlertStrip";
+import { HeaderCreateButton, HeaderMenuButton } from "./shell/HeaderPhoneButtons";
+import type { MenuLabels, MenuMember } from "./MobileMenu";
 import { NAV } from "@/lib/nav";
 import { getDict, getLang } from "@/lib/i18n";
 import type { WorkspaceLink } from "@/lib/mobile-menu";
 
 /** workspaces: My Workspaces, the dashboards this member's approved roles open (Phase 5); the pages still check the role. */
-export type HeaderMember = { unread: number; inbox: number; latest: string | null; staff?: boolean; workspaces?: WorkspaceLink[] };
+export type HeaderMember = { unread: number; inbox: number; latest: string | null; staff?: boolean; workspaces?: WorkspaceLink[]; menu?: { labels: MenuLabels; member: MenuMember } };
 
 /**
  * One header for every page, for visitors and signed-in members alike (owner, 22 Nov 2026).
  * Tablets, laptops and desktops (768px and wider): the FLAME PH logo and the Explore, Benefits, Opportunities, Get Involved,
  * Partner With Us and About menus (in one row from 1280px; on tablets and small laptops the menus sit in a second row). Members also get Messages and Inbox with their counts, and the Account menu.
- * Phones and folding phones: members keep the Home button (FLAME PH mark + "Home"), search and Messages (Inbox is a bottom tab); visitors get
- * the logo, search and Join. The five-tab bottom bar does the rest on phones.
+ * Phones and folding phones, members (Facebook-style, owner 16 Dec 2026): menu button, "FLAME PH" (back to the Home feed),
+ * then Create (+), Search and Messages. Visitors get the logo, search and Join. The five-tab bottom bar does the rest on phones.
  */
 export async function Header({ member }: { member?: HeaderMember }) {
   const [t, lang] = await Promise.all([getDict(), getLang()]);
@@ -30,8 +32,9 @@ export async function Header({ member }: { member?: HeaderMember }) {
       <div className="container-x flex min-h-14 flex-wrap items-center gap-x-2 md:min-h-16 xl:h-[72px] xl:flex-nowrap xl:gap-3">
         {member ? (
           <>
-            <div className="md:hidden">
-              <Suspense fallback={<Link prefetch={false} href="/home" className="inline-flex min-h-11 items-center px-2 font-display text-lg font-extrabold">Home</Link>}>
+            <div className="flex items-center md:hidden">
+              {member.menu && <HeaderMenuButton lang={lang} labels={member.menu.labels} member={member.menu.member} />}
+              <Suspense fallback={<Link prefetch={false} href="/home" className="inline-flex min-h-11 items-center px-1 font-display text-[21px] font-extrabold tracking-tight text-primary min-[360px]:text-2xl">FLAME PH</Link>}>
                 <HomeButton latest={member.latest} />
               </Suspense>
             </div>
@@ -42,7 +45,9 @@ export async function Header({ member }: { member?: HeaderMember }) {
           <Logo priority height={40} className="h-9 w-auto md:h-10 xl:h-11" />
         )}
         <DesktopNav groups={NAV} lang={lang} />
-        <div className="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
+        <div className={`ml-auto flex shrink-0 items-center ${member ? "gap-0 min-[360px]:gap-1" : "gap-1"} lg:gap-2`}>
+          {/* Members' phones: Create (+) comes before Search, then Messages (owner, 16 Dec 2026). */}
+          {member && <HeaderCreateButton />}
           <SiteSearch audience={{ signedIn: !!member, staff: !!member?.staff }} />
           {/* Platform switcher (Phase 7): tablets and computers; phones have it in the menu. */}
           <EcosystemSwitcher signedIn={!!member} />

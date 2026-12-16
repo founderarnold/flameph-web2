@@ -9,6 +9,8 @@ const PATHS: Record<TabKey, React.ReactNode> = {
   explore: <path d="M12 21a9 9 0 100-18 9 9 0 000 18zM15.5 8.5l-2 5-5 2 2-5z" />,
   join: <path d="M10 11a4 4 0 100-8 4 4 0 000 8zM3 21a7 7 0 0114 0M19 8v6M16 11h6" />,
   tools: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
+  negosyodepot: <path d="M3 9l9-5 9 5v11H3zM8 20v-6h8v6" />,
+  marketplaceph: <path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2" />,
 };
 
 export function TabIcon({ k }: { k: TabKey }) {

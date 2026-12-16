@@ -8,6 +8,12 @@ import { HomeNews, HomeNewsSkeleton } from "@/components/home/HomeNews";
 import { BizTips } from "@/components/home/BizTips";
 import { HomeHello } from "@/components/home/HomeHello";
 import { tipOfTheDay } from "@/lib/biz-tips";
+import { HomeComposer } from "@/components/home/HomeComposer";
+import { HomeStories, loadStories } from "@/components/home/HomeStories";
+import { EcosystemUpdates } from "@/components/home/EcosystemUpdates";
+import { HomeVideos, HomeVideosSkeleton } from "@/components/home/HomeVideos";
+import { MsmeOfTheDay } from "@/components/home/MsmeOfTheDay";
+import { mediaUrl } from "@/lib/content";
 import { Notice, buttonClass } from "@/components/ui";
 import { SuggestedMemberCard } from "@/components/shell/MemberCard";
 import { followingIds, suggestedPeople } from "@/lib/suggestions";
@@ -87,6 +93,8 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
   // Home extras (owner, 14 Dec 2026): greeting with quick actions, Negosyo News & Biz Updates with pictures, and
   // Negosyo Smarts (tips, trivia, lessons from global brands). First page, and not while a feed filter is on.
   const showExtras = firstPage && !filterName;
+  const stories = firstPage ? await loadStories(supabase, user.id, new Set([...muted, ...blocked])) : [];
+  const me = { name: (p?.full_name ?? "").trim(), avatar: mediaUrl(p?.avatar_path ?? null) };
   const guideType: MemberType | null = p && isMemberType(p.member_type) ? p.member_type : null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -96,6 +104,10 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
         // Stays in view while the feed scrolls to the result.
         <div role="status" className="sticky top-16 z-30 rounded-xl shadow-md"><Notice tone="ok">{DONE_TEXT[done]}</Notice></div>
       )}
+
+      {/* Like Facebook's home (owner, 16 Dec 2026): "What's on your mind?" with a photo button, then Stories. */}
+      {firstPage && <HomeComposer name={me.name} avatar={me.avatar} />}
+      {firstPage && <HomeStories me={me} stories={stories} />}
 
       {firstPage && <HomeHello first={first} unread={unread} inbox={inbox} />}
 
@@ -160,6 +172,20 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
         </Link>
       )}
 
+      {/* Owner, 16 Dec 2026: ecosystem updates, tips and flagship programs, FLAME PH videos, and the MSME of the Day
+          (changes every 8 hours), all before Members to connect with. */}
+      {showExtras && <EcosystemUpdates />}
+      {showExtras && (
+        <Suspense fallback={<HomeVideosSkeleton />}>
+          <HomeVideos />
+        </Suspense>
+      )}
+      {showExtras && (
+        <Suspense fallback={null}>
+          <MsmeOfTheDay supabase={supabase} />
+        </Suspense>
+      )}
+
       {suggested.length > 0 && (
         <section aria-labelledby="feed-suggested">
           <div className="flex items-baseline justify-between gap-2">
@@ -179,12 +205,6 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
           <h2 id="feed-stream-h" className="text-lg font-bold">{cursor ? "Older posts" : "Latest for you"}</h2>
           {cursor && <Link href={keep.size ? `/home?${keep}` : "/home"} className="text-sm font-semibold text-primary underline">Back to newest</Link>}
         </div>
-        {firstPage && (
-          <Link href="/new-post" className="card mt-3 flex min-h-14 items-center gap-3 p-3 text-muted hover:border-primary">
-            <span aria-hidden className="grid size-9 place-items-center rounded-full bg-primary-soft text-primary">✎</span>
-            <span>Share an update, a question or an offer…</span>
-          </Link>
-        )}
         <div className="mt-3"><FeedFilters industry={filters.industry} chapter={filters.chapter} following={filters.following} chapters={chapters} myChapter={p?.chapter_id} /></div>
         {filterName && <p className="mt-2 text-sm text-muted" role="status">Showing posts and activity for: <strong className="text-fg">{filterName}</strong></p>}
         {!page.available && (
