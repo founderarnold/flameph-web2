@@ -15,7 +15,7 @@ export const ECOSYSTEM_UPDATES: HomeCard[] = [
   },
   {
     key: "marketplaceph", tag: "MarketplacePH.com", title: "Sell online, find customers and hire",
-    text: "List your products and services, set up your storefront, post jobs and find applicants. Opens with your FLAME PH sign-in.",
+    text: "List your products and services, set up your storefront, post jobs and find applicants. Uses your FLAME PH account.",
     href: goHref("marketplaceph", "/my/listings", "to open your storefront", "/home"), cta: "Open my storefront", image: "/ecosystem/marketplaceph-logo.png", contain: true,
   },
   {

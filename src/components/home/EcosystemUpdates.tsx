@@ -49,9 +49,9 @@ export function EcosystemUpdates() {
     <section aria-labelledby="home-eco-h" data-home="ecosystem" className="space-y-5">
       <div>
         <h2 id="home-eco-h" className="text-lg font-bold">FLAME PH Ecosystem Updates</h2>
-        <p className="text-sm text-muted">One FLAME PH sign-in for flameph.org, MarketplacePH and NegosyoDepot.</p>
+        <p className="text-sm text-muted">Your one FLAME PH account works on flameph.org, MarketplacePH and NegosyoDepot.</p>
       </div>
-      <Row id="eco-apps" title="Our ecosystem web apps" sub="What each site helps your business do" cards={ECOSYSTEM_UPDATES} wide />
+      <Row id="eco-apps" title="Our ecosystem web apps" sub="How each website can help your business" cards={ECOSYSTEM_UPDATES} wide />
       <Row id="eco-tips" title="How to use FLAME PH" sub="Quick tips to get more from flameph.org" cards={HOW_TO_TIPS} />
       <Row id="eco-flagships" title="Flagship programs" sub="FLAME PH programs for MSMEs and communities" cards={FLAGSHIP_PROGRAMS} wide more={{ href: "/programs-ecosystem", label: "See all" }} />
     </section>
