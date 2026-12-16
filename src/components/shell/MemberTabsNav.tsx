@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -113,11 +114,11 @@ export type BarMenu = { lang: Lang; labels: MenuLabels };
 
 /**
  * The five-tab bottom bar on phones and folding phones (below 768px). Hidden from 768px up, where the header menus take over.
- * Members: Home, Workspace, Create (+), Inbox, Menu. Visitors: Home, Explore, Join Free, Free Tools, Menu (owner, 28 Nov 2026).
- * Menu opens the phone menu for both. Labels never wrap or cut off; each tap target is at least 56px tall.
+ * Members: Home, Workspace, Create (+), NegosyoDepot, MarketplacePH (owner, 16 Dec 2026; members open the phone menu
+ * with the button at the top left of the header). Visitors: Home, Explore, Join Free, Free Tools, Menu (owner, 28 Nov 2026). Labels never wrap or cut off; each tap target is at least 56px tall.
  */
 export function MemberBottomBar({ menu, member, sessionEnded = false }: { menu: BarMenu; member?: { inbox: number; menu: MenuMember } | null; sessionEnded?: boolean }) {
-  return member ? <MemberBar menu={menu} member={member} /> : <VisitorBar menu={menu} sessionEnded={sessionEnded} />;
+  return member ? <MemberBar member={member} /> : <VisitorBar menu={menu} sessionEnded={sessionEnded} />;
 }
 
 function MenuTab({ menu, member, t, sessionEnded = false }: { menu: BarMenu; member: MenuMember | null; t: Tab; sessionEnded?: boolean }) {
@@ -132,7 +133,10 @@ function MenuTab({ menu, member, t, sessionEnded = false }: { menu: BarMenu; mem
   );
 }
 
-function MemberBar({ menu, member }: { menu: BarMenu; member: { inbox: number; menu: MenuMember } }) {
+/** The logos of the two ecosystem sites on their tabs (owner, 16 Dec 2026). */
+const APP_LOGO = { negosyodepot: "/ecosystem/icons/negosyodepot.webp", marketplaceph: "/ecosystem/icons/marketplaceph.webp" } as const;
+
+function MemberBar({ member }: { member: { inbox: number; menu: MenuMember } }) {
   const pathname = usePathname();
   const onTab = useTabClick();
   useBackToFeed();
@@ -141,7 +145,6 @@ function MemberBar({ menu, member }: { menu: BarMenu; member: { inbox: number; m
     <Bar label="Member tabs">
         {TABS.map((t) => {
           const active = current?.key === t.key;
-          if (t.key === "menu") return <li key={t.key} className="min-w-0"><MenuTab menu={menu} member={member.menu} t={t} /></li>;
           if (t.key === "create") {
             return (
               <li key={t.key} className="min-w-0">
@@ -155,11 +158,24 @@ function MemberBar({ menu, member }: { menu: BarMenu; member: { inbox: number; m
             );
           }
           const href = t.href!;
-          const inbox = t.key === "inbox" ? member.inbox : 0;
+          if (t.app) {
+            // NegosyoDepot and MarketplacePH open through the /go screen, which signs the member in on that site.
+            return (
+              <li key={t.key} className="min-w-0">
+                <Link href={href} prefetch={false} data-tab={t.key} aria-label={`${t.label} (opens ${t.label}.com)`} className={tabClass(false)}>
+                  <Image src={APP_LOGO[t.app]} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-contain" />
+                  {/* Two short lines, so the full names fit on the narrowest phones (320px). */}
+                  <span data-tab-label className="block text-center text-[10.5px] leading-[1.05] min-[360px]:text-[11px]">{t.lines?.[0]}<br />{t.lines?.[1]}</span>
+                </Link>
+              </li>
+            );
+          }
+          // The inbox count now shows on Workspace (the Inbox tab made way for NegosyoDepot, owner 16 Dec 2026).
+          const inbox = t.key === "workspace" ? member.inbox : 0;
           return (
             <li key={t.key} className="min-w-0">
               <Link href={href} prefetch={false} onClick={onTab(href)} aria-current={active ? "page" : undefined} data-tab={t.key}
-                aria-label={inbox ? `${t.label}, ${inbox} new` : undefined} className={tabClass(active)}>
+                aria-label={inbox ? `${t.label}, ${inbox} new in your inbox` : undefined} className={tabClass(active)}>
                 <TabIcon k={t.key} />
                 {inbox > 0 && <span aria-hidden className="absolute left-1/2 top-1 ml-1.5"><CountBadge count={inbox} label="new in your inbox" /></span>}
                 <span data-tab-label>{t.label}</span>

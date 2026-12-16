@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,7 +7,7 @@ import { UnseenDot } from "@/components/ui";
 import { SEEN_EVENT, hasUnseen, readSeen } from "./feed-seen";
 import { scrollBehavior } from "./motion";
 
-/** FLAME PH mark + the word "Home", as one labelled button. From anywhere it returns to the feed; on the feed it scrolls back to the top. */
+/** The words "FLAME PH" (like Facebook's name at the top of its app; owner, 16 Dec 2026), as one labelled Home button. From anywhere it returns to the feed; on the feed it scrolls back to the top. */
 export function HomeButton({ latest }: { latest: string | null }) {
   const pathname = usePathname();
   const search = useSearchParams();
@@ -27,15 +26,14 @@ export function HomeButton({ latest }: { latest: string | null }) {
       prefetch={false}
       data-shell="home"
       aria-current={onFeed ? "page" : undefined}
-      aria-label={unseen ? "Home, new posts" : "Home"}
+      aria-label={unseen ? "FLAME PH Home, new posts" : "FLAME PH Home"}
       onClick={(e) => {
         if (onFeed && !search.toString()) { e.preventDefault(); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }
       }}
-      className="relative -ml-2 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-2 font-display text-lg font-extrabold text-fg hover:bg-bg-soft"
+      className="relative inline-flex min-h-11 shrink-0 items-center rounded-xl px-1 font-display text-[21px] font-extrabold tracking-tight text-primary hover:bg-bg-soft min-[360px]:text-2xl"
     >
-      <Image src="/brand/flameph-icon.png" alt="" width={32} height={32} priority className="h-8 w-8" />
-      <span>Home</span>
-      {unseen && <span className="absolute left-7 top-1.5 leading-none"><UnseenDot label="New posts in your feed" /></span>}
+      <span>FLAME PH</span>
+      {unseen && <span className="absolute -right-1.5 top-1.5 leading-none"><UnseenDot label="New posts in your feed" /></span>}
     </Link>
   );
 }

@@ -24,11 +24,12 @@ const routes = new Set(await pageRoutes());
 const bar = await read("src/components/shell/MemberTabsNav.tsx");
 const sheet = await read("src/components/shell/CreateSheet.tsx");
 
-test("the owner's tabs: visitors Home | Explore | Join Free | Free Tools | Menu, members Home | Workspace | Create | Inbox | Menu", () => {
+test("the owner's tabs: visitors Home | Explore | Join Free | Free Tools | Menu, members Home | Workspace | Create | NegosyoDepot | MarketplacePH", () => {
   assert.deepEqual(shell.VISITOR_TABS.map((t) => t.label), ["Home", "Explore", "Join Free", "Free Tools", "Menu"]);
-  assert.deepEqual(shell.TABS.map((t) => t.label), ["Home", "Workspace", "Create", "Inbox", "Menu"]);
+  assert.deepEqual(shell.TABS.map((t) => t.label), ["Home", "Workspace", "Create", "NegosyoDepot", "MarketplacePH"]);
   // Existing destinations only: Explore is the existing discovery page, Free Tools the free benefits and tools page.
-  for (const t of [...shell.TABS, ...shell.VISITOR_TABS]) if (t.href) assert.ok(routes.has(t.href), t.href);
+  // NegosyoDepot and MarketplacePH go through the existing /go screen.
+  for (const t of [...shell.TABS, ...shell.VISITOR_TABS]) if (t.href) assert.ok(routes.has(t.app ? "/go/[app]" : t.href) || routes.has(t.href), t.href);
   assert.equal(shell.VISITOR_TABS[1].href, "/explore");
   assert.equal(shell.VISITOR_TABS[3].href, "/benefits");
 });
@@ -64,7 +65,8 @@ test("active tab: each tab lights up on the pages behind it", () => {
   const m = (p) => shell.activeTab(p)?.key ?? null;
   assert.equal(m("/home"), "home");
   for (const p of ["/workspace", "/workspace/calculators", "/account", "/account/profile", "/requests", "/requests/abc", "/records"]) assert.equal(m(p), "workspace", p);
-  for (const p of ["/workspace/inbox", "/messages", "/messages/123"]) assert.equal(m(p), "inbox", p);
+  assert.equal(m("/workspace/inbox"), "workspace"); // 16 Dec 2026: the inbox is part of Workspace now
+  for (const p of ["/messages", "/messages/123"]) assert.equal(m(p), null, p); // Messages has its header button
   for (const p of ["/new-post", "/group-order/new", "/requests/new"]) assert.equal(m(p), "create", p);
   for (const p of ["/group-order", "/m/academy", "/accounts", "/news"]) assert.equal(m(p), null, p);
   const v = (p) => shell.activeVisitorTab(p)?.key ?? null;

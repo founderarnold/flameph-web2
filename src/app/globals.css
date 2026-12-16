@@ -37,34 +37,15 @@
   --shadow-raised: 0 8px 24px rgb(20 22 28 / .08);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e121a;
-    --bg-soft: #151b26;
-    --bg-warm: #1c1712;
-    --card: #161c27;
-    --fg: #eef1f7;
-    --fg-muted: #b3bbcb;
-    --border: #2a3242;
-    --primary: #7aa2ff;
-    --primary-fg: #0b1220;
-    --primary-soft: #1a2640;
-    --mph: #8fb2ff;
-    --flame: #ff8a52;
-    --flame-strong: #ffa070;
-    --flame-soft: #2a1a10;
-    --ok: #5fd394;
-    --ok-soft: #12291c;
-    --warn-soft: #2a2310;
-    --warn: #f3c862;
-    --focus: #8fb2ff;
-    --danger: #fca5a5;
-    --danger-soft: #450a0a;
-    --on-danger: #1a0505;
-    --on-flame: #1a0d05;
-    --shadow-raised: 0 8px 24px rgb(0 0 0 / .35);
-  }
-}
+/*
+ * One light theme on every phone and browser (owner, 16 Dec 2026): iPhones and Safari in dark mode used to get a dark
+ * version of the site; now everyone sees the same white background as Android and Chrome. color-scheme: light also keeps
+ * form fields, scroll bars and the date picker light. The dark colours that were here are removed.
+ */
+:root { color-scheme: light; }
+
+/* Tailwind's dark: classes follow a "dark" class that the site never sets, so they no longer switch on with the phone's dark mode. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-bg: var(--bg);
@@ -137,9 +118,6 @@ a { text-underline-offset: 3px; }
   .btn-primary:hover { filter: brightness(1.12); }
   .btn-flame { background: var(--flame-strong); color: #fff; }
   .btn-flame:hover { filter: brightness(1.08); }
-  /* Navigation Phase 9 (WCAG 1.4.3): in dark mode the flame button is a light orange, so white words on it were hard to
-     read (2:1). They use the dark "on flame" colour there (11:1). Light mode is unchanged. */
-  @media (prefers-color-scheme: dark) { .btn-flame { color: var(--on-flame); } }
   .btn-outline { border: 2px solid var(--primary); color: var(--primary); background: transparent; }
   .btn-outline:hover { background: var(--primary-soft); }
   .btn-ghost { color: var(--fg); }

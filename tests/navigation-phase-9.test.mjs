@@ -25,9 +25,10 @@ test("reduced motion: back-to-top jumps instead of a smooth scroll", async () =>
   assert.match(await read("src/components/shell/motion.ts"), /prefers-reduced-motion: reduce/);
 });
 
-test("dark mode contrast: flame buttons use the dark 'on flame' colour; the ecosystem strip follows the theme", async () => {
+test("one light theme (owner, 16 Dec 2026): no dark mode, so flame buttons keep white words; the ecosystem strip follows the theme", async () => {
   const css = await read("src/app/globals.css");
-  assert.match(css, /@media \(prefers-color-scheme: dark\) \{ \.btn-flame \{ color: var\(--on-flame\); \} \}/);
+  assert.doesNotMatch(css, /prefers-color-scheme: dark/);
+  assert.match(css, /\.btn-flame \{ background: var\(--flame-strong\); color: #fff; \}/);
   assert.match(await read("src/components/EcosystemFooter.tsx"), /border-b border-line bg-bg"/);
 });
 
