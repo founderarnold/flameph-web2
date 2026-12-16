@@ -33,6 +33,17 @@ export const metadata = { title: "Home" };
 type SP = { done?: string; focus?: string; before?: string; industry?: string; chapter?: string; who?: string };
 
 /** The Home feed: the member's landing screen and where every finished action returns. */
+type Pic = Record<string, unknown> | null | undefined;
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+function myPicture(profile: Pic, business: Pic): string | null {
+  const photos = Array.isArray(business?.photos) ? business.photos : [];
+  for (const v of [profile?.avatar_path, profile?.avatar_url, business?.logo_url, photos[0]]) {
+    const path = str(v);
+    if (path && (path.startsWith("https://") || !path.includes("://"))) return mediaUrl(path);
+  }
+  return null;
+}
+
 export default async function HomeFeed({ searchParams }: { searchParams: Promise<SP> }) {
   const { supabase, user } = await requireUser("/home");
   const sp = await searchParams;
@@ -94,7 +105,9 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
   // Negosyo Smarts (tips, trivia, lessons from global brands). First page, and not while a feed filter is on.
   const showExtras = firstPage && !filterName;
   const stories = firstPage ? await loadStories(supabase, user.id, new Set([...muted, ...blocked])) : [];
-  const me = { name: (p?.full_name ?? "").trim(), avatar: mediaUrl(p?.avatar_path ?? null) };
+  // The member's own picture (owner, 16 Dec 2026): profile photo, else their business logo, else a business photo;
+  // initials only when they have none.
+  const me = { name: (p?.full_name ?? "").trim(), avatar: myPicture(p, biz) };
   const guideType: MemberType | null = p && isMemberType(p.member_type) ? p.member_type : null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
