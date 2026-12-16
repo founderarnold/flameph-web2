@@ -79,13 +79,16 @@ test("ecosystem section: four sites, tips and flagship programs, all existing pi
   if (H) assert.ok(H.HOW_TO_TIPS.length >= 6 && H.FLAGSHIP_PROGRAMS.length >= 3);
 });
 
-test("videos: newest FLAME PH TV videos from YouTube's feed, Facebook reels link, nothing kept when YouTube fails", async () => {
+test("videos: newest FLAME PH TV videos from YouTube's feed, Facebook reels link, an empty answer kept too", async () => {
   const xml = `<feed><entry><yt:videoId>abcdefghijk</yt:videoId><title>Negosyo &amp; Tips</title><published>2026-12-01T00:00:00+00:00</published></entry>
     <entry><yt:videoId>bad</yt:videoId><title>x</title></entry></feed>`;
   assert.deepEqual(V.parseChannelFeed(xml), [{ id: "abcdefghijk", title: "Negosyo & Tips", published: "2026-12-01T00:00:00+00:00" }]);
   assert.equal(V.YOUTUBE_CHANNEL, "https://www.youtube.com/@flamephtv");
   assert.match(V.FACEBOOK_REELS, /^https:\/\/www\.facebook\.com\/federationofmsmes/);
-  assert.match(await read("src/lib/flameph-videos.ts"), /if \(!videos\.length\) throw/);
+  // An empty answer is kept too, so a slow or refusing YouTube never delays Home on every visit (16 Dec 2026).
+  const src = await read("src/lib/flameph-videos.ts");
+  assert.match(src, /try \{ return await load\(\); \} catch \{ return \[\]; \}/);
+  assert.match(src, /AbortSignal\.timeout\(3000\)/);
 });
 
 test("MSME of the Day changes every 8 hours (12 AM, 8 AM, 4 PM Manila) and gives every business a turn", () => {
@@ -110,4 +113,20 @@ test("MSME of the Day: approved public listings only, opens the mini-website or 
   assert.match(m, /PUBLIC_BUSINESS_FILTERS/);
   assert.match(m, /slug \? minisiteUrl\(slug\) : `\/members\/\$\{encodeURIComponent\(b\.slug\)\}`/);
   assert.doesNotMatch(m, /phone|email|mobile/i, "no contact details");
+});
+
+test("a dropped connection while a page loads reloads it by itself (at most twice a minute)", async () => {
+  const N = await load("src/lib/network-error.ts");
+  for (const m of ["TypeError: network error", "TypeError: Error in input stream", "TypeError: Failed to fetch", "TypeError: Load failed", "ChunkLoadError: Loading chunk 12 failed."]) assert.ok(N.isNetworkError(new Error(m)), m);
+  for (const m of ["TypeError: Cannot read properties of undefined (reading 'map')", "Error: boom"]) assert.ok(!N.isNetworkError(new Error(m)), m);
+  const mem = new Map(); const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.equal(N.mayAutoReload(store, "/home", 1000), true);
+  assert.equal(N.mayAutoReload(store, "/home", 2000), true);
+  assert.equal(N.mayAutoReload(store, "/home", 3000), false, "third reload in a minute is refused");
+  assert.equal(N.mayAutoReload(store, "/home", 62000), true, "allowed again a minute later");
+  assert.equal(N.mayAutoReload(null, "/home"), false);
+  const e = await read("src/app/error.tsx");
+  assert.match(e, /if \(navigator\.onLine\) \{ reload\(\); return; \}/);
+  assert.match(e, /window\.addEventListener\("online", reload, \{ once: true \}\)/);
+  assert.match(e, /reportError\(error\)/, "still reported to Admin > Release");
 });
