@@ -61,7 +61,7 @@ test("missing profile details: initials when no photo or a broken photo, email n
 });
 
 test("verified status is read only: existing columns and the existing is_vetted check; nothing is written", () => {
-  assert.match(data, /select\("full_name, avatar_path, tier, email_verified_at"\)/);
+  assert.match(data, /select\("full_name, avatar_path, tier, email_verified_at(, member_code)?"\)/); // member_code: invite link (16 Dec 2026)
   assert.match(data, /supabase\.rpc\("is_vetted", \{ uid: user\.id \}\)/);
   // Phase 9: the same rule as is_vetted() in the 60-second store (a verified, approved business of their own).
   assert.match(cacheFile, /vetted: rows\.some\(\(b\) => b\.verified === true && b\.verification_status === "approved"\)/);

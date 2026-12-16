@@ -378,6 +378,8 @@ export type MenuMember = {
   profileIncomplete?: boolean;
   /** Unread messages (the same count as the header Messages icon). */
   unread?: number;
+  /** The member's own code (FP-…), for their invite link in "Copy link & share FLAME PH". */
+  code?: string | null;
 };
 
 /**
