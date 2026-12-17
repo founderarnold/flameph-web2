@@ -4,8 +4,8 @@ import { getGrowth, getProvinces, getStats, type Stats } from "@/lib/stats";
 import { getSettings } from "@/lib/settings";
 import { list } from "@/lib/content";
 import { meta } from "@/lib/meta";
-import { communitiesFor, getReach, reachIsShown } from "@/lib/communities-server";
-import { ReachBanner, ReachByPlatform, ReachNote } from "@/components/community/CommunityReach";
+import { communitiesFor, getReach, getReachHistory, reachIsShown } from "@/lib/communities-server";
+import { ReachBanner, ReachByPlatform, ReachGrowth, ReachNote } from "@/components/community/CommunityReach";
 import { CommunityCard } from "@/components/community/CommunityCard";
 import { CommunityDirectory } from "@/components/community/CommunityDirectory";
 
@@ -33,6 +33,7 @@ export default async function Page() {
   const [stats, growth, provinces, settings, stories, reach] = await Promise.all([getStats(), getGrowth(), getProvinces(), getSettings(), list<Story>({ table: "stories_public", order: "created_at" }), getReach()]);
   const shown = reachIsShown(reach) ? reach : null;
   const items = shown ? communitiesFor(shown, "impact") : [];
+  const history = shown ? await getReachHistory(shown) : null;
   const minRatings = settings.stat_thresholds?.ai_helpful_min_ratings ?? 20;
   const max = Math.max(1, ...(growth ?? []).map((g) => Number(g.total)));
   const launch = settings.launch_date ? new Date(settings.launch_date).toLocaleDateString("en-PH", { dateStyle: "long" }) : null;
@@ -47,6 +48,7 @@ export default async function Page() {
       {shown && (
         <Section id="reach-by-platform" title="Community reach by platform" intro={<ReachNote r={shown} />}>
           <ReachByPlatform r={shown} />
+          {history && <div className="mt-6"><h3 className="mb-2 text-lg font-bold">Community reach growth by week</h3><ReachGrowth weeks={history} /></div>}
         </Section>
       )}
       {items.length > 0 && (

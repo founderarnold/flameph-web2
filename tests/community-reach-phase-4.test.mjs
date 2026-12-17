@@ -73,3 +73,42 @@ test("member Home section: big total, where it comes from, facts, biggest commun
   assert.match(h, /track=\{\{ id: c\.id, place: "home" \}\}/, "Join presses are counted like the homepage cards");
   assert.doesNotMatch(h, /you included/, "doesn't claim the reader joined this month");
 });
+
+const H = await import(url(js(await read("src/lib/reach-history.ts"))));
+
+test("growth by week: latest count per community up to each week's end (Manila weeks), only today's communities", () => {
+  assert.equal(H.weekOf("2026-12-17T20:00:00Z"), "2026-12-14", "Thursday night");
+  assert.equal(H.weekOf("2026-12-20T16:30:00Z"), "2026-12-21", "Monday 00:30 in Manila is the next week");
+  const rows = [
+    { community_id: "a", count: 100, observed_at: "2026-12-17T10:00:00Z" },
+    { community_id: "b", count: 50, observed_at: "2026-12-17T11:00:00Z" },
+    { community_id: "x", count: 999, observed_at: "2026-12-17T11:00:00Z" },
+    { community_id: "a", count: 120, observed_at: "2026-12-30T10:00:00Z" },
+    { community_id: "c", count: 10, observed_at: "2027-01-05T10:00:00Z" },
+  ];
+  const w = H.reachByWeek(rows, new Set(["a", "b", "c"]), Date.parse("2027-01-06T00:00:00Z"));
+  assert.deepEqual(w, [
+    { week: "2026-12-14", total: 150, communities: 2 },
+    { week: "2026-12-21", total: 150, communities: 2 },
+    { week: "2026-12-28", total: 170, communities: 2 },
+    { week: "2027-01-04", total: 180, communities: 3 },
+  ]);
+  assert.deepEqual(H.reachByWeek([], new Set(["a"])), []);
+  assert.equal(H.WEEKS_NEEDED, 4);
+});
+
+test("growth chart: waits for enough weeks, server key only on the server, cleared with the total", async () => {
+  const srv = await read("src/lib/communities-server.ts");
+  assert.match(srv, /^import "server-only";/);
+  assert.match(srv, /unstable_cache\(callHistory, \["community-reach-history"\], \{ revalidate: 300, tags: \["stats"\] \}\)/);
+  assert.match(srv, /select\("id, community_id, count, observed_at"\)/, "counts and dates only: no evidence pictures or notes");
+  const c = await read("src/components/community/CommunityReach.tsx");
+  assert.match(c, /if \(counted\.length < WEEKS_NEEDED\)/);
+  const impact = await read("src/app/impact/page.tsx");
+  assert.match(impact, /const history = shown \? await getReachHistory\(shown\) : null;/);
+});
+
+test("growth chart starts once at least half of today's communities had a count", async () => {
+  const c = await read("src/components/community/CommunityReach.tsx");
+  assert.match(c, /const from = weeks\.findIndex\(\(w\) => w\.communities > 0 && w\.communities \* 2 >= now\);/);
+});
