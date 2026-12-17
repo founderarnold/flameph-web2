@@ -101,17 +101,3 @@ export function CommunityGrid({ items, max, moreHref, place }: { items: PublicCo
     </>
   );
 }
-
-/** One compact line for signed-in member Home. */
-export function ReachStrip({ r }: { r: ReachSummary }) {
-  return (
-    <section aria-labelledby="reach-strip-h" className="card flex flex-wrap items-center justify-between gap-3 p-4" data-reach="strip">
-      <div className="min-w-0">
-        <h2 id="reach-strip-h" className="text-sm font-bold uppercase tracking-wide text-flame-strong">FLAME PH community reach</h2>
-        <p className="font-display text-2xl font-extrabold text-primary">{r.approximate ? "about " : ""}{fmtCount(r.reach_total)} <span className="text-base font-bold text-muted">people</span></p>
-        <p className="text-sm text-muted"><Breakdown r={r} /></p>
-      </div>
-      <Link href="/impact#communities" className="btn btn-primary min-h-11 shrink-0">Join our communities</Link>
-    </section>
-  );
-}

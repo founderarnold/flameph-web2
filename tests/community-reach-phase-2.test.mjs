@@ -26,7 +26,7 @@ test("blocks are placed where the plan says and existing sections stay", async (
   assert.match(strip, /Live sa database, hindi hula/);
   assert.ok(strip.indexOf("<ReachBanner") < strip.indexOf("<dl"), "reach card sits above the 4 live cards");
   const impact = await read("src/app/impact/page.tsx");
-  for (const t of ["Member growth by week", "Provinces reached", "Member stories", 'id="reach-by-platform"', 'id="communities"']) assert.ok(impact.includes(t), t);
+  for (const t of ["Registered member growth by week", "Where our registered members live", "Member stories", 'id="reach-by-platform"', 'id="communities"']) assert.ok(impact.includes(t), t);
   const member = await read("src/app/(member)/home/page.tsx");
   assert.match(member, /\{showExtras && <BizTips start=\{tipOfTheDay\(\)\} \/>\}\n\n      \{showExtras && <HomeReach \/>\}/);
 });
