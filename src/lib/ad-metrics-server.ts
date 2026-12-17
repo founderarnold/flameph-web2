@@ -7,7 +7,7 @@ import { fingerprintInput, isRobot, manilaDay, type MetricKind } from "@/lib/ad-
 // The duplicate-guard code is a one-way HMAC of (internet address + browser name, card, place, kind, Manila day) with a
 // server secret. The address and browser name are used only to make that code, in memory, and are never stored or logged.
 
-function secret() {
+export function secret() {
   return process.env.AD_METRIC_SECRET || process.env.CRON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 }
 

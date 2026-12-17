@@ -1,6 +1,8 @@
 import { mediaUrl } from "@/lib/content";
 import { BRANDS, FRESHNESS, METRICS, SCOPES, ctaOf, fmtCount, kindLabel, manila, type Brand, type Freshness, type Metric, type Scope } from "@/lib/communities";
 import { CopyCommunityLink } from "./CopyCommunityLink";
+import { JoinLink } from "./JoinLink";
+import type { Track } from "./track";
 
 // One official FLAME PH community (owner's master prompt, section 9). Used as the preview in Admin (Phase 1), and on the
 // homepage, /impact and member Home in Phase 2. The Join / Follow / Subscribe button opens the real community in a new
@@ -27,7 +29,7 @@ function area(c: CardCommunity) {
 
 /** audience "public" (homepage, /impact, member Home) drops the admin wording ("Stale: please re-check") and says plainly
  *  how old the count is; "admin" (the preview in Admin) keeps the freshness badge. */
-export function CommunityCard({ c, audience = "admin" }: { c: CardCommunity; audience?: "admin" | "public" }) {
+export function CommunityCard({ c, audience = "admin", track }: { c: CardCommunity; audience?: "admin" | "public"; track?: Track }) {
   const logo = mediaUrl(c.logo_path);
   const color = PLATFORM_COLOR[c.platform] ?? PLATFORM_COLOR.other;
   const where = area(c);
@@ -67,9 +69,8 @@ export function CommunityCard({ c, audience = "admin" }: { c: CardCommunity; aud
         <p className="break-all font-mono">{c.url}</p>
       </details>
       <div className="mt-auto space-y-2">
-        <a href={c.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary min-h-11 w-full"
-          aria-label={`${ctaOf(c)} ${c.name} on ${kindLabel(c)} (opens a new tab)`}>{ctaOf(c)}</a>
-        <CopyCommunityLink url={c.url} name={c.name} />
+        <JoinLink href={c.url} label={ctaOf(c)} aria={`${ctaOf(c)} ${c.name} on ${kindLabel(c)} (opens a new tab)`} track={track} />
+        <CopyCommunityLink url={c.url} name={c.name} track={track} />
       </div>
     </article>
   );

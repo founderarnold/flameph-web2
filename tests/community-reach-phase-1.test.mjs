@@ -100,5 +100,5 @@ test("Copy Link button: says Copied only after a real copy, then goes back after
   assert.match(src, /setTimeout\(\(\) => setState\("idle"\), 5000\)/);
   assert.match(src, /role="status" aria-live="polite"/);
   const card = await read("src/components/community/CommunityCard.tsx");
-  assert.match(card, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(await read("src/components/community/JoinLink.tsx"), /target="_blank" rel="noopener noreferrer"/);
 });
