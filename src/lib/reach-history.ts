@@ -4,6 +4,20 @@
 export type CountRow = { community_id: string; count: number; observed_at: string };
 export type ReachWeek = { week: string; total: number; communities: number };
 
+/** Each community's change between its last two saved counts ("up or down since last check"). Missing = only one count. */
+export function changesSinceLastCheck(rows: CountRow[]): Record<string, number> {
+  const last = new Map<string, number[]>();
+  for (const r of [...rows].sort((a, b) => Date.parse(a.observed_at) - Date.parse(b.observed_at))) {
+    const l = last.get(r.community_id) ?? [];
+    l.push(r.count);
+    if (l.length > 2) l.shift();
+    last.set(r.community_id, l);
+  }
+  const out: Record<string, number> = {};
+  for (const [id, l] of last) if (l.length === 2) out[id] = l[1] - l[0];
+  return out;
+}
+
 /** The chart shows once the counts cover this many different weeks; before that a short note says when it will appear. */
 export const WEEKS_NEEDED = 4;
 

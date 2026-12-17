@@ -49,7 +49,7 @@ test("the filters only appear on a long list; the /impact cards are still drawn 
   assert.match(dir, /role="status" aria-live="polite"/);
   assert.doesNotMatch(dir, /fetch\(|supabase/i, "filtering happens in the browser, nothing extra is loaded");
   const impact = await read("src/app/impact/page.tsx");
-  assert.match(impact, /<CommunityDirectory items=\{items\} cards=\{Object\.fromEntries\(items\.map\(\(c\) => \[c\.id, <CommunityCard key=\{c\.id\} c=\{c\} audience="public" track=\{\{ id: c\.id, place: "impact" \}\} \/>\]\)\)\} \/>/);
+  assert.match(impact, /<CommunityDirectory items=\{items\} cards=\{Object\.fromEntries\(items\.map\(\(c\) => \[c\.id, <CommunityCard key=\{c\.id\} c=\{c\} audience="public" track=\{\{ id: c\.id, place: "impact" \}\} change=\{changes\[c\.id\]\} \/>\]\)\)\} \/>/);
 });
 
 test("registered-member figures are labelled apart from the total community reach", async () => {
@@ -105,7 +105,7 @@ test("growth chart: waits for enough weeks, server key only on the server, clear
   const c = await read("src/components/community/CommunityReach.tsx");
   assert.match(c, /if \(counted\.length < WEEKS_NEEDED\)/);
   const impact = await read("src/app/impact/page.tsx");
-  assert.match(impact, /const history = shown \? await getReachHistory\(shown\) : null;/);
+  assert.match(impact, /shown \? await Promise\.all\(\[getReachHistory\(shown\), getCountChanges\(\)\]\)/);
 });
 
 test("growth chart starts once at least half of today's communities had a count", async () => {

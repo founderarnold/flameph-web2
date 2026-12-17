@@ -3,6 +3,7 @@ import * as I from "@/components/icons";
 import { StatusBadge, type Status } from "@/components/StatusBadge";
 import { goHref } from "@/lib/ecosystem";
 import { AWARD_TYPES } from "@/lib/forms";
+import { HomeReachTeaser } from "@/components/community/HomeCommunities";
 
 /**
  * "Quick look" for first-time visitors, placed right below the home page hero.
@@ -142,6 +143,8 @@ export function QuickLook({ afterSpotlight }: { afterSpotlight?: React.ReactNode
   return (
     <section id="quick-look" aria-labelledby="quick-look-h" className="border-b border-line bg-white">
       <div className="container-x py-10 sm:py-14">
+        {/* Community Reach Phase 5: one-line total, right below the hero (hidden until a community is counted). */}
+        <HomeReachTeaser />
         {/* What FLAME PH is, and who it is for */}
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-12">
           <div>

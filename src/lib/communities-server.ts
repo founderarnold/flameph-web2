@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { PublicCommunity, ReachSummary } from "@/lib/communities";
-import { reachByWeek, type CountRow, type ReachWeek } from "@/lib/reach-history";
+import { changesSinceLastCheck, reachByWeek, type CountRow, type ReachWeek } from "@/lib/reach-history";
 
 async function callSummary(): Promise<ReachSummary> {
   const db = createAdminClient();
@@ -69,5 +69,15 @@ export async function getReachHistory(r: ReachSummary): Promise<ReachWeek[] | nu
   } catch (err) {
     console.error("[community-reach] history:", err instanceof Error ? err.message : err);
     return null;
+  }
+}
+
+/** Phase 5: "up or down since last check" per community (id -> change), from the same cached history. Empty on error. */
+export async function getCountChanges(): Promise<Record<string, number>> {
+  try {
+    return changesSinceLastCheck(await cachedHistory());
+  } catch (err) {
+    console.error("[community-reach] changes:", err instanceof Error ? err.message : err);
+    return {};
   }
 }
