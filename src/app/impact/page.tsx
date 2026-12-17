@@ -62,7 +62,7 @@ export default async function Page() {
       )}
       {items.length > 0 && (
         <Section id="communities" title="Join Our Growing FLAME PH Communities" intro="Official FLAME PH groups and pages. Joining or following happens on the platform itself, in a new tab.">
-          <CommunityGrid items={items} />
+          <CommunityGrid items={items} place="impact" />
         </Section>
       )}
       <Section title="Member growth by week">

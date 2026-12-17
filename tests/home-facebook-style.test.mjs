@@ -119,6 +119,12 @@ test("a dropped connection while a page loads reloads it by itself (at most twic
   const N = await load("src/lib/network-error.ts");
   for (const m of ["TypeError: network error", "TypeError: Error in input stream", "TypeError: Failed to fetch", "TypeError: Load failed", "ChunkLoadError: Loading chunk 12 failed."]) assert.ok(N.isNetworkError(new Error(m)), m);
   for (const m of ["TypeError: Cannot read properties of undefined (reading 'map')", "Error: boom"]) assert.ok(!N.isNetworkError(new Error(m)), m);
+  const skew = new TypeError("e[o] is not a function");
+  skew.stack = "TypeError: e[o] is not a function\n    at r (https://www.flameph.org/_next/static/chunks/webpack-b5a68b71ffcc35e0.js:1:127)\n    at 1234 (x.js:1:1)";
+  assert.ok(N.isNetworkError(skew), "a page from before an update can't find the old version's pieces: reload it");
+  const own = new TypeError("x.map is not a function");
+  own.stack = "TypeError: x.map is not a function\n    at Page (https://www.flameph.org/_next/static/chunks/app/page-1.js:1:5)";
+  assert.ok(!N.isNetworkError(own), "a real bug inside a page is still shown, not reloaded");
   const mem = new Map(); const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   assert.equal(N.mayAutoReload(store, "/home", 1000), true);
   assert.equal(N.mayAutoReload(store, "/home", 2000), true);

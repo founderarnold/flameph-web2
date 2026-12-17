@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { sendCommunityClick, type Track } from "./track";
 
 // "Copy Link to Paste to Browser" (owner's master prompt, section 11). Copies the exact community address, never this
 // page's address. Says "Copied" ONLY after the copy really worked, for about 5 seconds, then goes back. If the phone or
 // in-app browser (Facebook, Messenger) won't allow copying, it shows the full link, selected, with how to copy it by hand.
 // Each card has its own button, so copying one never changes another.
 
-export function CopyCommunityLink({ url, name }: { url: string; name: string }) {
+export function CopyCommunityLink({ url, name, track }: { url: string; name: string; track?: Track }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<number | undefined>(undefined);
   const field = useRef<HTMLInputElement>(null);
@@ -30,7 +31,7 @@ export function CopyCommunityLink({ url, name }: { url: string; name: string }) 
       } catch { ok = false; }
     }
     setState(ok ? "copied" : "failed");
-    if (ok) timer.current = window.setTimeout(() => setState("idle"), 5000);
+    if (ok) { timer.current = window.setTimeout(() => setState("idle"), 5000); sendCommunityClick(track, "copy"); }
   }
 
   return (
