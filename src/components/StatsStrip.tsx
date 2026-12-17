@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getStats, type Stats } from "@/lib/stats";
 import { getSettings } from "@/lib/settings";
+import { communitiesFor, getReach, reachIsShown } from "@/lib/communities-server";
+import { ReachBanner } from "@/components/community/CommunityReach";
 
 const fmt = (n: number) => new Intl.NumberFormat("en-PH").format(n);
 
@@ -10,7 +12,7 @@ export function StatValue({ value }: { value: number | null | undefined }) {
 }
 
 export async function StatsStrip() {
-  const [stats, settings] = await Promise.all([getStats(), getSettings()]);
+  const [stats, settings, reach] = await Promise.all([getStats(), getSettings(), getReach()]);
   const threshold = settings.stat_thresholds?.founding_members ?? 50;
   const items: { key: keyof Stats; label: string }[] = [
     { key: "members", label: "Registered members" },
@@ -27,6 +29,8 @@ export async function StatsStrip() {
             {stats ? <>Updated {new Date(stats.generated_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}</> : "Statistics temporarily unavailable"}
           </p>
         </div>
+        {/* Community Reach (Phase 2): only once an approved community has a count; otherwise the strip is unchanged. */}
+        {reachIsShown(reach) && <div className="mt-6"><ReachBanner r={reach} tone="dark" joinHref={communitiesFor(reach, "home").length ? "#communities" : "/impact#communities"} /></div>}
         <dl className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {items.map((it) => (
             <div key={it.key} className="rounded-xl bg-white/10 p-4">

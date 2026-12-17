@@ -4,6 +4,8 @@ import { getGrowth, getProvinces, getStats, type Stats } from "@/lib/stats";
 import { getSettings } from "@/lib/settings";
 import { list } from "@/lib/content";
 import { meta } from "@/lib/meta";
+import { communitiesFor, getReach, reachIsShown } from "@/lib/communities-server";
+import { CommunityGrid, ReachBanner, ReachByPlatform, ReachNote } from "@/components/community/CommunityReach";
 
 export const metadata = meta("Impact", "Live FLAME PH statistics, counted automatically from our member database.", "/impact");
 
@@ -24,7 +26,9 @@ const ROWS: { key: keyof Stats; label: string }[] = [
 type Story = { id: string; member_name: string; business_name: string | null; city: string | null; story: string };
 
 export default async function Page() {
-  const [stats, growth, provinces, settings, stories] = await Promise.all([getStats(), getGrowth(), getProvinces(), getSettings(), list<Story>({ table: "stories_public", order: "created_at" })]);
+  const [stats, growth, provinces, settings, stories, reach] = await Promise.all([getStats(), getGrowth(), getProvinces(), getSettings(), list<Story>({ table: "stories_public", order: "created_at" }), getReach()]);
+  const shown = reachIsShown(reach) ? reach : null;
+  const items = shown ? communitiesFor(shown, "impact") : [];
   const minRatings = settings.stat_thresholds?.ai_helpful_min_ratings ?? 20;
   const max = Math.max(1, ...(growth ?? []).map((g) => Number(g.total)));
   const launch = settings.launch_date ? new Date(settings.launch_date).toLocaleDateString("en-PH", { dateStyle: "long" }) : null;
@@ -33,6 +37,7 @@ export default async function Page() {
       <PageHero status="live" fil="Totoong bilang" title="Impact" path="/impact" intro="Every number here is counted live from the FLAME PH database. On launch day they started at zero." />
       <Section>
         {!stats && <Notice>Statistics are temporarily unavailable. We never show estimated numbers in their place.</Notice>}
+        {shown && <div className="mb-4"><ReachBanner r={shown} tone="light" joinHref={items.length ? "#communities" : "#reach-by-platform"} /></div>}
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {ROWS.map((r) => (
             <div key={r.key} className="card p-4">
@@ -50,6 +55,16 @@ export default async function Page() {
         </dl>
         {stats && <p className="mt-3 text-sm text-muted">Updated {new Date(stats.generated_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}. Refreshes every 5 minutes.</p>}
       </Section>
+      {shown && (
+        <Section id="reach-by-platform" title="Community reach by platform" intro={<ReachNote r={shown} />}>
+          <ReachByPlatform r={shown} />
+        </Section>
+      )}
+      {items.length > 0 && (
+        <Section id="communities" title="Join Our Growing FLAME PH Communities" intro="Official FLAME PH groups and pages. Joining or following happens on the platform itself, in a new tab.">
+          <CommunityGrid items={items} />
+        </Section>
+      )}
       <Section title="Member growth by week">
         {growth && growth.length > 0 ? (
           <figure className="card p-4">

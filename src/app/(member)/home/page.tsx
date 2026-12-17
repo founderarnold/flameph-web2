@@ -6,6 +6,7 @@ import { inboxCount, latestFeedAt, unreadMessages } from "@/lib/member-shell-dat
 import { Suspense } from "react";
 import { HomeNews, HomeNewsSkeleton } from "@/components/home/HomeNews";
 import { BizTips } from "@/components/home/BizTips";
+import { HomeReach } from "@/components/community/HomeReach";
 import { HomeHello } from "@/components/home/HomeHello";
 import { tipOfTheDay } from "@/lib/biz-tips";
 import { HomeComposer } from "@/components/home/HomeComposer";
@@ -139,6 +140,8 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
       )}
 
       {showExtras && <BizTips start={tipOfTheDay()} />}
+
+      {showExtras && <HomeReach />}
 
       {firstPage && !meter.complete && (
         <section aria-labelledby="feed-meter" data-feed="completion" className="card p-4 sm:p-5">
