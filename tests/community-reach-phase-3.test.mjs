@@ -51,3 +51,10 @@ test("the page counts Join and a REAL copy only, same site, never waits, no cook
   for (const [p, place] of [["src/components/community/HomeCommunities.tsx", "home"], ["src/app/impact/page.tsx", "impact"]])
     assert.match(await read(p), new RegExp(`place="${place}"`), p);
 });
+
+test("community cards never push the page wider than a phone (long names and links wrap)", async () => {
+  const grid = await readFile(new URL("../src/components/community/CommunityReach.tsx", import.meta.url), "utf8");
+  const card = await readFile(new URL("../src/components/community/CommunityCard.tsx", import.meta.url), "utf8");
+  assert.match(grid, /<li key=\{c\.id\} className="min-w-0">/);
+  assert.match(card, /<h3 className="[^"]*\[overflow-wrap:anywhere\]/);
+});

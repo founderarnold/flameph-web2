@@ -91,7 +91,7 @@ export function CommunityGrid({ items, max, moreHref, place }: { items: PublicCo
   return (
     <>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((c) => <li key={c.id}><CommunityCard c={c} audience="public" track={{ id: c.id, place }} /></li>)}
+        {shown.map((c) => <li key={c.id} className="min-w-0"><CommunityCard c={c} audience="public" track={{ id: c.id, place }} /></li>)}
       </ul>
       {moreHref && items.length > shown.length && (
         <Link href={moreHref} className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary underline">

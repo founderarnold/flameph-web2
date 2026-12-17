@@ -35,7 +35,7 @@ export function CommunityCard({ c, audience = "admin", track }: { c: CardCommuni
   const where = area(c);
   const counted = c.count != null;
   return (
-    <article className="card flex h-full flex-col gap-3 p-4">
+    <article className="card flex h-full min-w-0 flex-col gap-3 p-4">
       <div className="flex items-start gap-3">
         {logo ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -43,11 +43,11 @@ export function CommunityCard({ c, audience = "admin", track }: { c: CardCommuni
         ) : <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-lg font-extrabold text-white" style={{ background: color }}>{c.name.slice(0, 1).toUpperCase()}</span>}
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-wide" style={{ color }}>{kindLabel(c)}</p>
-          <h3 className="break-words font-bold leading-snug">{c.name}</h3>
+          <h3 className="break-words font-bold [overflow-wrap:anywhere] leading-snug">{c.name}</h3>
           {c.featured && <span className="mt-1 inline-block rounded-full bg-gold/20 px-2 py-0.5 text-xs font-bold text-flame-strong">Featured</span>}
         </div>
       </div>
-      {c.description && <p className="text-sm text-muted">{c.description}</p>}
+      {c.description && <p className="text-sm text-muted [overflow-wrap:anywhere]">{c.description}</p>}
       <p className="text-xs text-muted">{[c.brand ? BRANDS[c.brand as Brand] : null, where].filter(Boolean).join(" · ")}</p>
       <div>
         <p className="font-display text-2xl font-extrabold text-primary">
