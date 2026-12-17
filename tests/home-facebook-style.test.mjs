@@ -57,7 +57,7 @@ test("Home order: composer, stories, greeting … ecosystem, videos, MSME of the
   // Only one "What's on your mind?" box now: the old one inside the feed is gone.
   assert.doesNotMatch(p, /Share an update, a question or an offer/);
   const c = await read("src/components/home/HomeComposer.tsx");
-  assert.match(c, /What&apos;s on your mind\?/);
+  assert.match(c, /What&apos;s your next move\?/); // owner wording, 18 Dec 2026
   assert.match(c, /href="\/new-post#post-photos"/);
   assert.match(await read("src/components/feed/MediaPicker.tsx"), /id="post-photos"/);
 });
