@@ -40,6 +40,7 @@ export function CopyCommunityLink({ url, name, track }: { url: string; name: str
         className={`btn btn-sm min-h-11 w-full whitespace-normal ${state === "copied" ? "border-ok bg-ok-soft text-ok" : "btn-outline"}`}>
         {state === "copied" ? "✓ Copied. Ready to Paste to Browser" : "Copy Link to Paste to Browser"}
       </button>
+      {track && state !== "failed" && <p lang="fil" className="text-center text-xs text-muted">I-paste sa browser kung hindi bumukas ang link.</p>}
       <span className="sr-only" role="status" aria-live="polite">{state === "copied" ? `Link to ${name} copied. Ready to paste in your browser.` : ""}</span>
       {state === "failed" && (
         <div className="rounded-lg border border-warn bg-warn-soft p-2 text-sm" role="alert">

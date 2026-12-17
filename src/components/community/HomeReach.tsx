@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { getReach, reachIsShown } from "@/lib/communities-server";
+import { getCountChanges, getReach, reachIsShown } from "@/lib/communities-server";
 import { getStats } from "@/lib/stats";
 import { POINTS } from "@/lib/growth";
 import { KINDS, METRICS, PLATFORMS, SCOPES, ctaOf, fmtCount, kindLabel, type Kind, type Metric, type Platform, type PublicCommunity, type ReachSummary } from "@/lib/communities";
 import { areaOf } from "@/lib/community-directory";
 import { JoinLink } from "./JoinLink";
+import { ChangeNote } from "./CommunityCard";
 import { ReachNote } from "./CommunityReach";
 
 // Member Home "FLAME PH Community Reach" (owner 17 Dec 2026: "richer and better looking… highlight the total number and
@@ -47,12 +48,12 @@ export function localAreas(list: PublicCommunity[]) {
 }
 
 export async function HomeReach() {
-  const [reach, stats] = await Promise.all([getReach(), getStats()]);
+  const [reach, stats, changes] = await Promise.all([getReach(), getStats(), getCountChanges()]);
   if (!reachIsShown(reach)) return null;
-  return <ReachShowcase r={reach} newThisMonth={stats?.members_this_month ?? null} />;
+  return <ReachShowcase r={reach} newThisMonth={stats?.members_this_month ?? null} changes={changes} />;
 }
 
-export function ReachShowcase({ r, newThisMonth }: { r: ReachSummary; newThisMonth: number | null }) {
+export function ReachShowcase({ r, newThisMonth, changes = {} }: { r: ReachSummary; newThisMonth: number | null; changes?: Record<string, number> }) {
   const segs = segments(r);
   const sum = segs.reduce((s, x) => s + x.total, 0) || 1;
   const list = (r.communities ?? []).filter((c) => c.in_total);
@@ -121,6 +122,7 @@ export function ReachShowcase({ r, newThisMonth }: { r: ReachSummary; newThisMon
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{c.name}</p>
                     <p className="text-sm text-muted">{kindLabel(c)} · {c.approximate ? "about " : ""}{fmtCount(c.count)} {METRICS[c.metric as Metric] ?? c.metric}</p>
+                    {changes[c.id] ? <ChangeNote change={changes[c.id]} className="!mt-0" /> : null}
                   </div>
                   <div className="w-24 shrink-0 sm:w-36">
                     <JoinLink href={c.url} label={ctaOf(c)} aria={`${ctaOf(c)} ${c.name} on ${kindLabel(c)} (opens a new tab)`} track={{ id: c.id, place: "home" }} />

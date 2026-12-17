@@ -2,7 +2,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
-import { BRANDS, KINDS, METRICS, PLATFORM_KEYS, SCOPES, checkUrl, communityErrorKey, parseCount, type AdminCommunity } from "@/lib/communities";
+import { BRANDS, KINDS, METRICS, PLATFORM_KEYS, SCOPES, checkUrl, communityErrorKey, parseCount, readFreshness, type AdminCommunity } from "@/lib/communities";
 
 // Admin > Social media communities (Community Reach Phase 1, 0054). Super admins and admins only (owner decision
 // 17 Dec 2026). The database checks the role and every rule again; these call it with the admin's own sign-in, write
@@ -178,4 +178,17 @@ export async function recordCounts(fd: FormData) {
   const err = await setShown(ctx, shown);
   if (err) go(here, `err=${err}&n=${saved}`);
   go(here, `done=counted&n=${saved}&s=${shown.filter((x) => x.show).length}&h=${shown.filter((x) => !x.show).length}`);
+}
+
+export async function saveCommunityFreshness(fd: FormData) {
+  const ctx = await adminContext([...ADMIN]);
+  const next = readFreshness(fd);
+  if (!next) redirect("/admin/settings?freshness=bad#community-freshness");
+  const { data: before } = await ctx.db.from("settings").select("value").eq("key", "community_reach").maybeSingle();
+  const value = { ...((before?.value as Record<string, unknown>) ?? {}), ...next };
+  const { error } = await ctx.db.from("settings").upsert({ key: "community_reach", value, is_public: true, updated_at: new Date().toISOString() });
+  if (error) redirect("/admin/settings?freshness=failed#community-freshness");
+  await ctx.audit("community_freshness_update", "settings", undefined, { before: before?.value ?? null, after: next });
+  revalidateTag("stats"); revalidateTag("settings");
+  redirect("/admin/settings?freshness=saved#community-freshness");
 }

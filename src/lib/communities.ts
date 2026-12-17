@@ -176,3 +176,12 @@ export function readClick(v: unknown): { id: string; place: ClickPlace; kind: Cl
   return { id: r.i.toLowerCase(), place: r.p as ClickPlace, kind: r.k };
 }
 export type ClickRow = { community_id: string; name: string; platform: Platform; kind: Kind; joins: number; copies: number; home: number | null; impact: number | null };
+
+/** "Current" and "stale" ages for community counts (setting community_reach, created by 0054). Admin > Settings. */
+export function readFreshness(fd: { get(name: string): unknown }): { fresh_days: number; stale_days: number } | null {
+  const fresh = Number(String(fd.get("fresh_days") ?? "").trim());
+  const stale = Number(String(fd.get("stale_days") ?? "").trim());
+  if (!Number.isInteger(fresh) || !Number.isInteger(stale) || fresh < 1 || stale > 365 || fresh >= stale) return null;
+  return { fresh_days: fresh, stale_days: stale };
+}
+

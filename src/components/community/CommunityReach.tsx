@@ -86,13 +86,13 @@ export function ReachByPlatform({ r }: { r: ReachSummary }) {
 }
 
 /** "Join Our Growing FLAME PH Communities" cards. max limits the homepage list; moreHref links to the full list. */
-export function CommunityGrid({ items, max, moreHref, place }: { items: PublicCommunity[]; max?: number; moreHref?: string; place: "home" | "impact" }) {
+export function CommunityGrid({ items, max, moreHref, place, changes = {} }: { items: PublicCommunity[]; max?: number; moreHref?: string; place: "home" | "impact"; changes?: Record<string, number> }) {
   if (!items.length) return null;
   const shown = max ? items.slice(0, max) : items;
   return (
     <>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((c) => <li key={c.id} className="min-w-0"><CommunityCard c={c} audience="public" track={{ id: c.id, place }} /></li>)}
+        {shown.map((c) => <li key={c.id} className="min-w-0"><CommunityCard c={c} audience="public" track={{ id: c.id, place }} change={changes[c.id]} /></li>)}
       </ul>
       {moreHref && items.length > shown.length && (
         <Link href={moreHref} className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary underline">
@@ -115,7 +115,7 @@ export function ReachGrowth({ weeks }: { weeks: ReachWeek[] }) {
   if (counted.length < WEEKS_NEEDED) {
     return (
       <p className="card p-4 text-sm text-muted" data-reach="growth-soon">
-        The weekly growth chart appears once our community counts cover {WEEKS_NEEDED} weeks ({fmtCount(counted.length)} so far). Admins re-check each community every two weeks.
+        The weekly growth chart appears once our community counts cover {WEEKS_NEEDED} weeks ({fmtCount(counted.length)} so far). Admins re-check each community regularly.
       </p>
     );
   }
