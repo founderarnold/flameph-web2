@@ -17,6 +17,7 @@ async function waitingCounts(keys: AdminCountKey[]): Promise<Partial<Record<Admi
     partners: () => db.from("partner_applications").select("id", { count: "exact", head: true }).eq("status", "submitted"),
     privacy: () => db.from("privacy_requests").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"]),
     ai: () => db.from("ai_feedback").select("id", { count: "exact", head: true }).eq("helpful", false).eq("reviewed", false),
+    communities: () => db.from("social_community_counts").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
   };
   const settled = await Promise.allSettled(keys.map((k) => queries[k]()));
   return Object.fromEntries(keys.map((k, i) => [k, settled[i].status === "fulfilled" ? (settled[i].value.count ?? 0) : 0]));

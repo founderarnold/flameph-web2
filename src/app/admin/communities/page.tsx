@@ -31,6 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   // Still named by their web address (the starting list): the website shows the name, so it should be the real one.
   const unnamed = counted_hidden.filter((c) => c.url.replace(/\/+$/, "").toLowerCase().endsWith("/" + c.name.toLowerCase()));
   const needs = all.filter((c) => c.status === "active" && freshnessOf(c.verified_at, fresh, stale) !== "current");
+  const waiting = all.reduce((n, c) => n + (Number(c.pending_counts) || 0), 0);
 
   const tiles: [string, string | number, string?][] = summary ? [
     ["Total FLAME PH community reach", `${summary.approximate ? "about " : ""}${fmtCount(summary.reach_total)}`, "Members + every counted, approved, included community"],
@@ -49,6 +50,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       {sp.done && DONE[sp.done] && <Notice tone="ok">{DONE[sp.done]}</Notice>}
       {sp.err && <Notice tone="danger">{communityError(sp.err)}</Notice>}
       {error && <Notice tone="danger">{communityError(communityErrorKey(error.message))}</Notice>}
+      {waiting > 0 && (
+        <Notice tone="warn"><strong>{waiting} {waiting === 1 ? "count" : "counts"} from chapter leaders {waiting === 1 ? "is" : "are"} waiting for your approval.</strong> {waiting === 1 ? "It doesn't" : "They don't"} change the total until approved. <Link href="/admin/communities/review" className="font-semibold underline">Review now</Link></Notice>
+      )}
       {counted_hidden.length > 0 && (
         <section aria-labelledby="h-hidden" className="card space-y-2 border-warn bg-warn-soft p-4">
           <h2 id="h-hidden" className="text-lg font-bold">Why the website total hasn&apos;t changed</h2>
@@ -63,6 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       <div className="flex flex-wrap gap-2">
         <Link href="/admin/communities/new" className="btn btn-primary btn-sm min-h-11">+ Add a community</Link>
         <Link href="/admin/communities/update" className="btn btn-outline btn-sm min-h-11">Update counts (one screen)</Link>
+        <Link href="/admin/communities/review" className="btn btn-outline btn-sm min-h-11">Waiting for approval{waiting > 0 ? ` (${waiting})` : ""}</Link>
       </div>
 
       {summary && (
@@ -130,6 +135,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                         {c.public_ok ? <span className="rounded-full bg-ok-soft px-2 py-0.5 font-semibold text-ok">Approved for public</span> : <span className="rounded-full bg-bg-soft px-2 py-0.5 text-muted">Not public</span>}
                         {!c.in_total && <span className="rounded-full bg-bg-soft px-2 py-0.5 text-muted">Not in total</span>}
                         {c.featured && <span className="rounded-full bg-gold/20 px-2 py-0.5 font-semibold text-flame-strong">Featured</span>}
+                        {c.chapter_name && <span className="rounded-full bg-bg-soft px-2 py-0.5 text-muted">Chapter: {c.chapter_name}</span>}
+                        {Number(c.pending_counts) > 0 && <Link href="/admin/communities/review" className="rounded-full bg-warn-soft px-2 py-0.5 font-semibold text-warn underline">{c.pending_counts} waiting for approval</Link>}
                         <span className={`rounded-full px-2 py-0.5 font-semibold ${FRESHNESS[f].tone}`}>{FRESHNESS[f].label}</span>
                       </p>
                     </div>

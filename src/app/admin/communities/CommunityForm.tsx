@@ -1,5 +1,7 @@
 import { REGION_OF } from "@/content/ph-regions";
 import { BRANDS, KINDS, METRICS, PLATFORMS, PLATFORM_KEYS, SCOPES, type AdminCommunity } from "@/lib/communities";
+import { mediaUrl } from "@/lib/content";
+import { CoverInput } from "@/components/community/CoverInput";
 import { saveCommunity } from "./actions";
 
 // Add or edit one official community (owner's master prompt, section 13). Plain form: works without JavaScript.
@@ -20,7 +22,10 @@ function Check({ name, children, hint, checked }: { name: string; children: Reac
   );
 }
 
-export function CommunityForm({ c }: { c?: AdminCommunity | null }) {
+export type ChapterOption = { id: string; name: string };
+
+export function CommunityForm({ c, chapters = [] }: { c?: AdminCommunity | null; chapters?: ChapterOption[] }) {
+  const cover = mediaUrl(c?.cover_path);
   return (
     <form action={saveCommunity} className="space-y-5">
       {c && <input type="hidden" name="id" value={c.id} />}
@@ -58,6 +63,21 @@ export function CommunityForm({ c }: { c?: AdminCommunity | null }) {
             <input name="logo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm" /></label>
           {c?.logo_path && <Check name="remove_logo" checked={false} hint="The letter badge shows instead.">Remove the current logo</Check>}
         </div>
+        <div className="space-y-2 rounded-xl border border-line p-3">
+          <label htmlFor="cover-file" className={label}>Cover picture (optional, shown as a wide strip at the top of the card)</label>
+          {cover && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cover} alt="Current cover" className="aspect-[3/1] w-full max-w-md rounded-xl border border-line object-cover" />
+          )}
+          <CoverInput />
+          {c?.cover_path && <Check name="remove_cover" checked={false} hint="The card goes back to the plain look.">Remove the current cover</Check>}
+        </div>
+        <label className={label}>Chapter (area) it belongs to
+          <select name="chapter_id" defaultValue={c?.chapter_id ?? ""} className={input}>
+            <option value="">No chapter (managed by admins only)</option>
+            {chapters.map((ch) => <option key={ch.id} value={ch.id}>{ch.name}</option>)}
+          </select>
+          <span className="text-xs font-normal text-muted">The leaders of this chapter can then enter its counts (an admin approves them) from &ldquo;My area&apos;s communities&rdquo;.</span></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={label}>Ecosystem brand or program
             <select name="brand" defaultValue={c?.brand ?? ""} className={input}>

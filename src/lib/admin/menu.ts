@@ -19,7 +19,7 @@ const PARTNER_NATIONAL: Role[] = ["super_admin", "admin", "national_reviewer"];
 const COMMISSION_DESK: Role[] = ["super_admin", "admin", "national_reviewer", "finance"];
 
 /** A "waiting" number the layout can show next to a row (counted on the server, admins only). */
-export type AdminCountKey = "submissions" | "directory" | "moderation" | "partners" | "privacy" | "ai";
+export type AdminCountKey = "submissions" | "directory" | "moderation" | "partners" | "privacy" | "ai" | "communities";
 
 export type AdminMenuItem = {
   label: string;
@@ -124,6 +124,9 @@ export const ADMIN_MENU: AdminMenuGroup[] = [
       { label: "Social media communities", href: "/admin/communities", hint: "Official groups, pages and channels, their counts and the total community reach", keywords: "community communities facebook group page youtube tiktok followers members subscribers reach impact statistics social media grupo", roles: ADMIN },
       { label: "Update community counts", href: "/admin/communities/update", hint: "Type the latest member and follower counts on one screen", keywords: "count counts update quick bulk followers members bilang", roles: ADMIN, searchOnly: true },
       { label: "Add a community", href: "/admin/communities/new", hint: "Add an official FLAME PH group, page or channel", keywords: "add new community group page channel", roles: ADMIN, searchOnly: true },
+      { label: "Community counts waiting for approval", href: "/admin/communities/review", hint: "Approve or reject counts typed by chapter leaders", keywords: "approve approval pending waiting review counts chapter leader aprubahan", roles: ADMIN, count: "communities" },
+      { label: "My area's communities", href: "/admin/communities/area", hint: "Chapter leaders: your chapter's groups and pages, and their new counts", keywords: "chapter leader my area communities group page count followers members bilang lugar", roles: CHAPTER_DESK },
+      { label: "Add a community for my area", href: "/admin/communities/area/new", hint: "Chapter leaders: add a group or page for your chapter (hidden until an admin approves it)", keywords: "add new community group page chapter", roles: CHAPTER_DESK, searchOnly: true },
       ...ADMIN_TABLES.map((t) => ({ label: t.label, href: `/admin/content/${t.table}`, hint: `Add or edit ${t.label.toLowerCase()}`, keywords: `${t.singular} ${t.table.replace(/_/g, " ")} content edit add`, roles: t.roles })),
     ],
   },
