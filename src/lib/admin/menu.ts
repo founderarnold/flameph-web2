@@ -120,7 +120,12 @@ export const ADMIN_MENU: AdminMenuGroup[] = [
   },
   {
     key: "content", label: "Website content", hint: "Pages, posts, events and lists on the site",
-    items: ADMIN_TABLES.map((t) => ({ label: t.label, href: `/admin/content/${t.table}`, hint: `Add or edit ${t.label.toLowerCase()}`, keywords: `${t.singular} ${t.table.replace(/_/g, " ")} content edit add`, roles: t.roles })),
+    items: [
+      { label: "Social media communities", href: "/admin/communities", hint: "Official groups, pages and channels, their counts and the total community reach", keywords: "community communities facebook group page youtube tiktok followers members subscribers reach impact statistics social media grupo", roles: ADMIN },
+      { label: "Update community counts", href: "/admin/communities/update", hint: "Type the latest member and follower counts on one screen", keywords: "count counts update quick bulk followers members bilang", roles: ADMIN, searchOnly: true },
+      { label: "Add a community", href: "/admin/communities/new", hint: "Add an official FLAME PH group, page or channel", keywords: "add new community group page channel", roles: ADMIN, searchOnly: true },
+      ...ADMIN_TABLES.map((t) => ({ label: t.label, href: `/admin/content/${t.table}`, hint: `Add or edit ${t.label.toLowerCase()}`, keywords: `${t.singular} ${t.table.replace(/_/g, " ")} content edit add`, roles: t.roles })),
+    ],
   },
   {
     key: "settings", label: "Settings and tools", hint: "Site switches, release, AI review",
