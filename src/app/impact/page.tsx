@@ -5,15 +5,19 @@ import { getSettings } from "@/lib/settings";
 import { list } from "@/lib/content";
 import { meta } from "@/lib/meta";
 import { communitiesFor, getReach, reachIsShown } from "@/lib/communities-server";
-import { CommunityGrid, ReachBanner, ReachByPlatform, ReachNote } from "@/components/community/CommunityReach";
+import { ReachBanner, ReachByPlatform, ReachNote } from "@/components/community/CommunityReach";
+import { CommunityCard } from "@/components/community/CommunityCard";
+import { CommunityDirectory } from "@/components/community/CommunityDirectory";
 
 export const metadata = meta("Impact", "Live FLAME PH statistics, counted automatically from our member database.", "/impact");
 
+const fmtN = (n: number) => new Intl.NumberFormat("en-PH").format(n);
+
 const ROWS: { key: keyof Stats; label: string }[] = [
   { key: "members", label: "Registered members" },
-  { key: "members_this_month", label: "New members this month" },
-  { key: "provinces", label: "Provinces reached" },
-  { key: "cities", label: "Cities / municipalities reached" },
+  { key: "members_this_month", label: "New registered members this month" },
+  { key: "provinces", label: "Provinces where members live" },
+  { key: "cities", label: "Cities / municipalities where members live" },
   { key: "businesses", label: "Businesses in directory" },
   { key: "verified_businesses", label: "Verified businesses" },
   { key: "active_chapters", label: "Active chapters" },
@@ -35,9 +39,26 @@ export default async function Page() {
   return (
     <>
       <PageHero status="live" fil="Totoong bilang" title="Impact" path="/impact" intro="Every number here is counted live from the FLAME PH database. On launch day they started at zero." />
-      <Section>
+      {shown && (
+        <Section id="reach" fil="Lahat ng naaabot natin" title="Total community reach" intro="FLAMEPH.org members plus everyone in our official groups and pages.">
+          <ReachBanner r={shown} tone="light" joinHref={items.length ? "#communities" : "#reach-by-platform"} />
+        </Section>
+      )}
+      {shown && (
+        <Section id="reach-by-platform" title="Community reach by platform" intro={<ReachNote r={shown} />}>
+          <ReachByPlatform r={shown} />
+        </Section>
+      )}
+      {items.length > 0 && (
+        <Section id="communities" title="Join Our Growing FLAME PH Communities" intro="Official FLAME PH groups and pages. Joining or following happens on the platform itself, in a new tab.">
+          <CommunityDirectory items={items} cards={Object.fromEntries(items.map((c) => [c.id, <CommunityCard key={c.id} c={c} audience="public" track={{ id: c.id, place: "impact" }} />]))} />
+        </Section>
+      )}
+      {/* 17 Dec 2026 (owner): everything below this line counts FLAMEPH.org sign-ups only, so it must not read as part of the
+          total community reach above. Each heading says "registered members". */}
+      <Section id="members" fil="Sa FLAMEPH.org lang" title="On FLAMEPH.org: registered members and activity"
+        intro={shown ? <>These figures count only sign-ups and activity on FLAMEPH.org itself ({stats ? fmtN(stats.members) : "—"} registered members so far). Members of our Facebook groups and pages are in the total community reach above, not here.</> : "These figures count sign-ups and activity on FLAMEPH.org itself."}>
         {!stats && <Notice>Statistics are temporarily unavailable. We never show estimated numbers in their place.</Notice>}
-        {shown && <div className="mb-4"><ReachBanner r={shown} tone="light" joinHref={items.length ? "#communities" : "#reach-by-platform"} /></div>}
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {ROWS.map((r) => (
             <div key={r.key} className="card p-4">
@@ -55,31 +76,21 @@ export default async function Page() {
         </dl>
         {stats && <p className="mt-3 text-sm text-muted">Updated {new Date(stats.generated_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}. Refreshes every 5 minutes.</p>}
       </Section>
-      {shown && (
-        <Section id="reach-by-platform" title="Community reach by platform" intro={<ReachNote r={shown} />}>
-          <ReachByPlatform r={shown} />
-        </Section>
-      )}
-      {items.length > 0 && (
-        <Section id="communities" title="Join Our Growing FLAME PH Communities" intro="Official FLAME PH groups and pages. Joining or following happens on the platform itself, in a new tab.">
-          <CommunityGrid items={items} place="impact" />
-        </Section>
-      )}
-      <Section title="Member growth by week">
+      <Section title="Registered member growth by week" intro="FLAMEPH.org sign-ups only. Facebook group and page members are not included.">
         {growth && growth.length > 0 ? (
           <figure className="card p-4">
-            <svg viewBox={`0 0 ${Math.max(growth.length * 28, 280)} 180`} role="img" aria-label="Weekly total members since launch" className="h-48 w-full" preserveAspectRatio="none">
+            <svg viewBox={`0 0 ${Math.max(growth.length * 28, 280)} 180`} role="img" aria-label="Weekly total registered FLAMEPH.org members since launch" className="h-48 w-full" preserveAspectRatio="none">
               {growth.map((g, i) => {
                 const h = (Number(g.total) / max) * 150;
-                return <rect key={g.week} x={i * 28 + 4} y={160 - h} width="20" height={Math.max(h, 1)} rx="3" fill="var(--primary)"><title>{`Week of ${g.week}: ${g.total} members (+${g.new_members})`}</title></rect>;
+                return <rect key={g.week} x={i * 28 + 4} y={160 - h} width="20" height={Math.max(h, 1)} rx="3" fill="var(--primary)"><title>{`Week of ${g.week}: ${g.total} registered members (+${g.new_members})`}</title></rect>;
               })}
               <line x1="0" y1="160.5" x2="100%" y2="160.5" stroke="var(--border)" />
             </svg>
-            <figcaption className="text-sm text-muted">Total verified members at the end of each week. Hover or tap a bar for details.</figcaption>
+            <figcaption className="text-sm text-muted">Verified FLAMEPH.org members at the end of each week. Hover or tap a bar for details.</figcaption>
           </figure>
         ) : <p className="text-muted">The chart appears once members start signing up.</p>}
       </Section>
-      <Section title="Provinces reached">
+      <Section title="Where our registered members live" intro="Number of FLAMEPH.org members per province. Facebook group and page members are not included.">
         {provinces && provinces.length > 0 ? (
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {provinces.map((p) => <li key={p.province} className="card flex justify-between p-3"><span>{p.province}</span><b>{p.members}</b></li>)}
@@ -99,7 +110,7 @@ export default async function Page() {
         </Section>
       )}
       <Section>
-        <Notice tone="info">All figures are counted automatically from our member database. {launch ? `FLAME PH launched this platform on ${launch}.` : "The launch date will be shown here once the platform officially launches."}</Notice>
+        <Notice tone="info">Registered member figures are counted automatically from our member database. Community reach is counted by FLAME PH admins from each group or page. {launch ? `FLAME PH launched this platform on ${launch}.` : "The launch date will be shown here once the platform officially launches."}</Notice>
       </Section>
     </>
   );

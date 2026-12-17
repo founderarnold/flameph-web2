@@ -16,7 +16,7 @@ export async function StatsStrip() {
   const threshold = settings.stat_thresholds?.founding_members ?? 50;
   const items: { key: keyof Stats; label: string }[] = [
     { key: "members", label: "Registered members" },
-    { key: "provinces", label: "Provinces reached" },
+    { key: "provinces", label: "Provinces where members live" },
     { key: "businesses", label: "Businesses listed" },
     { key: "ai_answers", label: "Ka-FLAME AI questions answered" },
   ];
@@ -31,7 +31,9 @@ export async function StatsStrip() {
         </div>
         {/* Community Reach (Phase 2): only once an approved community has a count; otherwise the strip is unchanged. */}
         {reachIsShown(reach) && <div className="mt-6"><ReachBanner r={reach} tone="dark" joinHref={communitiesFor(reach, "home").length ? "#communities" : "/impact#communities"} /></div>}
-        <dl className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {/* 17 Dec 2026 (owner): these 4 count FLAMEPH.org sign-ups only, apart from the total community reach above. */}
+        {reachIsShown(reach) && <h3 className="mt-6 text-sm font-bold uppercase tracking-wider text-white/85">On FLAMEPH.org (registered members only)</h3>}
+        <dl className={`${reachIsShown(reach) ? "mt-3" : "mt-6"} grid grid-cols-2 gap-4 lg:grid-cols-4`}>
           {items.map((it) => (
             <div key={it.key} className="rounded-xl bg-white/10 p-4">
               <dt className="text-sm text-white/85">{it.label}</dt>

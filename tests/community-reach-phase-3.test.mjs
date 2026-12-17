@@ -49,7 +49,7 @@ test("the page counts Join and a REAL copy only, same site, never waits, no cook
   assert.match(srv, /isRobot\(/);
   assert.match(srv, /createHmac\("sha256", key\)/);
   for (const [p, place] of [["src/components/community/HomeCommunities.tsx", "home"], ["src/app/impact/page.tsx", "impact"]])
-    assert.match(await read(p), new RegExp(`place="${place}"`), p);
+    assert.match(await read(p), new RegExp(`place(="|: ")${place}"`), p);
 });
 
 test("community cards never push the page wider than a phone (long names and links wrap)", async () => {
