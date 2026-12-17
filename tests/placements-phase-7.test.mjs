@@ -143,7 +143,9 @@ test("the shell is untouched: header, menus, drawer, footer, layout and bottom b
   // 14 Dec 2026 signed-in Home (alert strip under the header, Message button on member cards).
   // 16 Dec 2026 Facebook-style Home: one light theme (layout), menu button + Create in the phone header, new bottom tabs.
   const LATER_OWNER_ASKS = ["src/components/Header.tsx", "src/components/shell/AlertStrip.tsx", "src/components/shell/MemberCard.tsx",
-    "src/app/layout.tsx", "src/components/shell/MemberTabsNav.tsx", "src/components/shell/TabIcon.tsx", "src/components/shell/HomeButton.tsx", "src/components/shell/HeaderPhoneButtons.tsx"];
+    "src/app/layout.tsx", "src/components/shell/MemberTabsNav.tsx", "src/components/shell/TabIcon.tsx", "src/components/shell/HomeButton.tsx", "src/components/shell/HeaderPhoneButtons.tsx",
+    // Owner ask 16 Dec 2026: Add to home screen + Copy link & share buttons in the phone menu (and the invite code it needs).
+    "src/components/MobileMenuBody.tsx", "src/lib/mobile-menu.ts"];
   const all = `${changed}\n${untracked}`.split("\n").filter((f) => !LATER_OWNER_ASKS.includes(f.trim())).join("\n");
   for (const f of ["src/app/layout.tsx", "src/components/Header.tsx", "src/components/Footer.tsx", "src/components/EcosystemFooter.tsx", "src/components/MobileMenu.tsx",
     "src/components/MobileMenuBody.tsx", "src/components/DesktopNav.tsx", "src/components/MemberNav.tsx", "src/components/MemberTabs.tsx", "src/components/AccountMenu.tsx", "src/components/shell/",

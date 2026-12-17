@@ -19,20 +19,20 @@ export const NEGOSYODEPOT_TAB = "/go/negosyodepot?to=%2F";
 export const MARKETPLACEPH_TAB = "/go/marketplaceph?to=%2Fmy%2Flistings&why=to+open+your+storefront";
 
 /**
- * Phone bottom bar for signed-in members: Home, Workspace, Create, NegosyoDepot, MarketplacePH (owner, 16 Dec 2026).
+ * Phone bottom bar for signed-in members: NegosyoDepot, MarketplacePH, Create, Workspace, Home (owner, 16 Dec 2026).
  * Before that (navigation Phase 1; the owner chose these tabs on 28 Nov 2026, replacing the
  * 16/22 Nov bar Group Order, Fulfillment, New Post, Flame POS, More). Group Order, Fulfillment and Flame POS stay as big
  * shortcuts at the top of the Menu, and Start a Group Order is in Create.
  */
 export const TABS: Tab[] = [
-  { key: "home", href: FEED, label: "Home" },
-  { key: "workspace", href: "/workspace", label: "Workspace" },
-  { key: "create", href: null, label: "Create" },
-  // Owner, 16 Dec 2026 (Facebook-style Home): Inbox and Menu make way for the two ecosystem sites. The menu moved to the
-  // button at the top left of the header; the inbox stays in Workspace, the alert strip and the Home quick actions.
+  // Owner, 16 Dec 2026 (second ask): NegosyoDepot, MarketplacePH, Workspace, Home; Create (+) stays in the middle.
   { key: "negosyodepot", href: NEGOSYODEPOT_TAB, label: "NegosyoDepot", app: "negosyodepot", lines: ["Negosyo", "Depot"] },
   { key: "marketplaceph", href: MARKETPLACEPH_TAB, label: "MarketplacePH", app: "marketplaceph", lines: ["Marketplace", "PH"] },
+  { key: "create", href: null, label: "Create" },
+  { key: "workspace", href: "/workspace", label: "Workspace" },
+  { key: "home", href: FEED, label: "Home" },
 ];
+const tab = (k: TabKey) => TABS.find((t) => t.key === k)!;
 
 /** Phone bottom bar for visitors (not signed in). Menu opens the same drawer, with Join and Log in at the top. */
 export const VISITOR_TABS: Tab[] = [
@@ -63,9 +63,9 @@ const under = (pathname: string, base: string) => pathname === base || pathname.
  * lights no tab.
  */
 export const activeTab = (pathname: string) => {
-  if (pathname === FEED) return TABS[0];
-  if (CREATE_PAGES.includes(pathname)) return TABS[2];
-  if (["/workspace", "/account", "/requests", "/records"].some((b) => under(pathname, b))) return TABS[1];
+  if (pathname === FEED) return tab("home");
+  if (CREATE_PAGES.includes(pathname)) return tab("create");
+  if (["/workspace", "/account", "/requests", "/records"].some((b) => under(pathname, b))) return tab("workspace");
   return null;
 };
 

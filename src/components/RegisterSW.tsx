@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { captureInstallPrompt } from "@/lib/install-prompt";
 
 // Phase 11: the site installs one app worker, /push-sw.js (offline page + push notifications for members who turned
 // them on). Any other worker, and caches left by the old flameph.org, are removed.
@@ -8,6 +9,7 @@ const OURS = /^flameph-(shell|static)-/;
 
 export function RegisterSW() {
   useEffect(() => {
+    captureInstallPrompt(); // keeps Chrome's "install" offer for the menu's Add to home screen button
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => {
       const url = (r.active ?? r.waiting ?? r.installing)?.scriptURL ?? "";

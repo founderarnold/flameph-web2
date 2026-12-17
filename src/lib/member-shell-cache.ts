@@ -16,7 +16,7 @@ import { signupKeys, type SignupKey } from "@/lib/role-signups";
  * verification, sign-up approval) shows within a minute. It never decides access: every page still checks for itself.
  */
 export type ShellFacts = {
-  profile: { full_name: string | null; avatar_path: string | null; tier: string | null; email_verified_at: string | null } | null;
+  profile: { full_name: string | null; avatar_path: string | null; tier: string | null; email_verified_at: string | null; member_code?: string | null } | null;
   partner: { status: string | null; categories: string[] | null } | null;
   ownsBusiness: boolean;
   vetted: boolean;
@@ -29,7 +29,7 @@ async function readFacts(userId: string, email: string | null, emailConfirmed: b
   const admin = createAdminClient();
   if (!admin) return null;
   const [profile, partner, owned, signups] = await Promise.all([
-    admin.from("profiles").select("full_name, avatar_path, tier, email_verified_at").eq("id", userId).maybeSingle(),
+    admin.from("profiles").select("full_name, avatar_path, tier, email_verified_at, member_code").eq("id", userId).maybeSingle(),
     admin.from("partner_profiles").select("status, categories").eq("user_id", userId).maybeSingle(),
     // One read answers both "owns a business" (My Workspaces) and "verified business" (the same rule as is_vetted():
     // a business of theirs that is verified and approved).
@@ -52,7 +52,7 @@ async function readFacts(userId: string, email: string | null, emailConfirmed: b
 export async function shellFacts(userId: string, email: string | null, emailConfirmed: boolean): Promise<ShellFacts | null> {
   if (!createAdminClient()) return null;
   try {
-    return await unstable_cache(readFacts, ["member-shell-facts-v1"], { revalidate: 60, tags: [shellTag(userId)] })(userId, email, emailConfirmed);
+    return await unstable_cache(readFacts, ["member-shell-facts-v2"], { revalidate: 60, tags: [shellTag(userId)] })(userId, email, emailConfirmed);
   } catch {
     return null; // the caller falls back to reading with the member's own session
   }

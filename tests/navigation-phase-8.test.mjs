@@ -24,9 +24,9 @@ const routes = new Set(await pageRoutes());
 const bar = await read("src/components/shell/MemberTabsNav.tsx");
 const sheet = await read("src/components/shell/CreateSheet.tsx");
 
-test("the owner's tabs: visitors Home | Explore | Join Free | Free Tools | Menu, members Home | Workspace | Create | NegosyoDepot | MarketplacePH", () => {
+test("the owner's tabs: visitors Home | Explore | Join Free | Free Tools | Menu, members NegosyoDepot | MarketplacePH | Create | Workspace | Home", () => {
   assert.deepEqual(shell.VISITOR_TABS.map((t) => t.label), ["Home", "Explore", "Join Free", "Free Tools", "Menu"]);
-  assert.deepEqual(shell.TABS.map((t) => t.label), ["Home", "Workspace", "Create", "NegosyoDepot", "MarketplacePH"]);
+  assert.deepEqual(shell.TABS.map((t) => t.label), ["NegosyoDepot", "MarketplacePH", "Create", "Workspace", "Home"]);
   // Existing destinations only: Explore is the existing discovery page, Free Tools the free benefits and tools page.
   // NegosyoDepot and MarketplacePH go through the existing /go screen.
   for (const t of [...shell.TABS, ...shell.VISITOR_TABS]) if (t.href) assert.ok(routes.has(t.app ? "/go/[app]" : t.href) || routes.has(t.href), t.href);

@@ -56,7 +56,7 @@ test("More has the groups the owner asked for", async () => {
 
 // ---- Home feed and tabs -----------------------------------------------------------
 test("five tabs in the owner's order (owner chose the new tabs on 16 Dec 2026)", () => {
-  assert.deepEqual(shell.TABS.map((t) => t.label), ["Home", "Workspace", "Create", "NegosyoDepot", "MarketplacePH"]);
+  assert.deepEqual(shell.TABS.map((t) => t.label), ["NegosyoDepot", "MarketplacePH", "Create", "Workspace", "Home"]);
   assert.deepEqual(shell.VISITOR_TABS.map((t) => t.label), ["Home", "Explore", "Join Free", "Free Tools", "Menu"]);
   assert.equal(shell.FEED, "/home");
   assert.equal(shell.activeTab("/home")?.key, "home");

@@ -66,7 +66,7 @@ async function factsFromSession(): Promise<ShellFacts | null> {
   const { supabase, user } = await shellSession();
   if (!supabase || !user) return null;
   const [profile, partner, vetted, owned, signups] = await Promise.all([
-    supabase.from("profiles").select("full_name, avatar_path, tier, email_verified_at").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("full_name, avatar_path, tier, email_verified_at, member_code").eq("id", user.id).maybeSingle(),
     supabase.from("partner_profiles").select("status, categories").eq("user_id", user.id).maybeSingle(),
     supabase.rpc("is_vetted", { uid: user.id }),
     // My Workspaces (Phase 5): MSME brand owners own at least one business. RLS lets a member count only their own rows.
@@ -108,5 +108,6 @@ export const menuMember = cache(async (): Promise<MenuMember | null> => {
     roleLinks: roleLinks({ roles, accredited, categories, ownsBusiness: facts.ownsBusiness, signups: facts.signups }),
     verified: facts.vetted ? "business" : p.email_verified_at ? "email" : null,
     profileIncomplete: !facts.profile || !name || !p.avatar_path,
+    code: p.member_code ?? null,
   };
 });
