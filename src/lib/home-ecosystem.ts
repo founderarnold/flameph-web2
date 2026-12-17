@@ -32,7 +32,7 @@ export const ECOSYSTEM_UPDATES: HomeCard[] = [
 
 /** Tips on using the different parts of flameph.org. */
 export const HOW_TO_TIPS: HomeCard[] = [
-  { key: "post", title: "Post about your business", text: "Tap “What's on your mind?” to share a product, an offer or a question with photos or a video.", href: "/new-post", cta: "Write a post", image: "/heroes/home-needs-grow-brand.png" },
+  { key: "post", title: "Post about your business", text: "Tap “What's your next move?” to share a product, an offer or a question with photos or a video.", href: "/new-post", cta: "Write a post", image: "/heroes/home-needs-grow-brand.png" },
   { key: "listing", title: "Get listed in the Business Directory", text: "Your free listing lets members and visitors find you by industry and city.", href: "/account/business", cta: "Edit my listing", image: "/heroes/free-benefits-directory-listing.png" },
   { key: "group", title: "Save with Group Orders", text: "Join members who need the same supplies and ask suppliers for a bulk price together.", href: "/group-order", cta: "See group orders", image: "/heroes/home-flameph-shared-costs.png" },
   { key: "members", title: "Find suppliers and buyers", text: "Search members by industry, city and chapter, then send them a message.", href: "/members", cta: "Find members", image: "/heroes/home-needs-find-suppliers.png" },
