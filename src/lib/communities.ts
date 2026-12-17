@@ -149,7 +149,8 @@ const ERRORS: Record<string, string> = {
   upload: "The picture couldn't be uploaded. Use a JPG, PNG or WEBP under 4 MB.",
   name: "Please type the community's name (2 to 120 letters).",
   other_name: "For “Other platform”, please type the platform's name.",
-  nothing: "No new counts were typed, so nothing was saved.",
+  nothing: "Nothing was changed: no new counts were typed and no “Show on website” box was changed.",
+  nothing_to_show: "Every counted community is already shown on the website.",
 };
 export const communityError = (k?: string | null) => (k ? ERRORS[k] ?? ERRORS.bad_input : null);
 export function communityErrorKey(message: string): string {

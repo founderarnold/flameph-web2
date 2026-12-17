@@ -3,7 +3,7 @@ import { adminContext } from "@/lib/admin/guard";
 import { Notice } from "@/components/ui";
 import { loadReachSummary } from "@/lib/communities-server";
 import { FRESHNESS, METRICS, PLATFORMS, STATUSES, communityError, communityErrorKey, fmtCount, freshnessOf, kindLabel, manila, type AdminCommunity, type CommunityStatus } from "@/lib/communities";
-import { setCommunityStatus } from "./actions";
+import { setCommunityStatus, showAllCounted } from "./actions";
 
 export const metadata = { title: "Social media communities", robots: { index: false } };
 
@@ -15,9 +15,10 @@ const DONE: Record<string, string> = {
   active: "Community made Active. It shows publicly only once it is also approved for public display (Phase 2 pages).",
   archived: "Community archived. It left the total and public display. Its count history is kept.",
   draft: "Community moved back to Draft (hidden).",
+  shown: "Done. Those communities are now shown on the website and counted in the total. The homepage and Impact page update within a minute.",
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ done?: string; err?: string; show?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ done?: string; err?: string; show?: string; n?: string }> }) {
   const sp = await searchParams;
   const ctx = await adminContext(["super_admin", "admin"]);
   const [{ data, error }, summary] = await Promise.all([ctx.supabase.rpc("community_admin_list"), loadReachSummary()]);
@@ -25,6 +26,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const fresh = summary?.fresh_days ?? 14, stale = summary?.stale_days ?? 45;
   const show = (["active", "draft", "archived"] as CommunityStatus[]).includes(sp.show as CommunityStatus) ? (sp.show as CommunityStatus) : null;
   const groups = (show ? [show] : (["active", "draft", "archived"] as CommunityStatus[])).map((st) => ({ st, list: all.filter((c) => c.status === st) }));
+  const counted_hidden = all.filter((c) => c.status === "active" && c.count != null && !c.public_ok);
+  // Still named by their web address (the starting list): the website shows the name, so it should be the real one.
+  const unnamed = counted_hidden.filter((c) => c.url.replace(/\/+$/, "").toLowerCase().endsWith("/" + c.name.toLowerCase()));
   const needs = all.filter((c) => c.status === "active" && freshnessOf(c.verified_at, fresh, stale) !== "current");
 
   const tiles: [string, string | number, string?][] = summary ? [
@@ -44,6 +48,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       {sp.done && DONE[sp.done] && <Notice tone="ok">{DONE[sp.done]}</Notice>}
       {sp.err && <Notice tone="danger">{communityError(sp.err)}</Notice>}
       {error && <Notice tone="danger">{communityError(communityErrorKey(error.message))}</Notice>}
+      {counted_hidden.length > 0 && (
+        <section aria-labelledby="h-hidden" className="card space-y-2 border-warn bg-warn-soft p-4">
+          <h2 id="h-hidden" className="text-lg font-bold">Why the website total hasn&apos;t changed</h2>
+          <p>{counted_hidden.length} {counted_hidden.length === 1 ? "community has a count but is" : "communities have counts but are"} not yet <strong>approved for public display</strong>. Only approved communities are added to the total and shown on the homepage and Impact page.</p>
+          {unnamed.length > 0 && <p className="text-sm">{unnamed.length} of them still use the web address as the name (for example “{unnamed[0].name}”). The website shows that name, so you may want to type the real name first (open the community, then Edit).</p>}
+          <div className="flex flex-wrap gap-2">
+            <form action={showAllCounted}><button className="btn btn-primary btn-sm min-h-11">Show all {counted_hidden.length} counted on the website</button></form>
+            <Link href="/admin/communities/update" className="btn btn-outline btn-sm min-h-11">Choose one by one</Link>
+          </div>
+        </section>
+      )}
       <div className="flex flex-wrap gap-2">
         <Link href="/admin/communities/new" className="btn btn-primary btn-sm min-h-11">+ Add a community</Link>
         <Link href="/admin/communities/update" className="btn btn-outline btn-sm min-h-11">Update counts (one screen)</Link>

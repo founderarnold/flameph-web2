@@ -2,7 +2,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
-import { BRANDS, KINDS, METRICS, PLATFORM_KEYS, SCOPES, checkUrl, communityErrorKey, parseCount } from "@/lib/communities";
+import { BRANDS, KINDS, METRICS, PLATFORM_KEYS, SCOPES, checkUrl, communityErrorKey, parseCount, type AdminCommunity } from "@/lib/communities";
 
 // Admin > Social media communities (Community Reach Phase 1, 0054). Super admins and admins only (owner decision
 // 17 Dec 2026). The database checks the role and every rule again; these call it with the admin's own sign-in, write
@@ -100,22 +100,82 @@ export async function recordCount(fd: FormData) {
   go(here, "done=counted", "#count");
 }
 
+type Ctx = Awaited<ReturnType<typeof adminContext>>;
+
+/** The full community_save payload for an existing community, with "Show on website" (public_ok) changed. */
+function rowPayload(c: AdminCommunity, publicOk: boolean): Record<string, unknown> {
+  return {
+    name: c.name, platform: c.platform, platform_name: c.platform_name ?? "", kind: c.kind, account_id: c.account_id ?? "", url: c.url,
+    description: c.description ?? "", brand: c.brand ?? "", category: c.category ?? "", scope: c.scope, region: c.region ?? "",
+    province: c.province ?? "", city: c.city ?? "", metric: c.metric, cta_label: c.cta_label ?? "", public_ok: publicOk,
+    featured: c.featured, show_home: c.show_home, show_impact: c.show_impact, in_total: c.in_total, sort_order: c.sort_order,
+    admin_note: c.admin_note ?? "",
+  };
+}
+
+/**
+ * Turns "Show on website" on or off for these communities. Showing a Draft also makes it Active (a community is public
+ * only when it is Active AND approved). Returns an error key, or null. Uses the same database functions as the edit form.
+ */
+async function setShown(ctx: Ctx, changes: { id: string; show: boolean }[]): Promise<string | null> {
+  if (!changes.length) return null;
+  const { data, error } = await ctx.supabase.rpc("community_admin_list");
+  if (error) return communityErrorKey(error.message);
+  const byId = new Map(((data ?? []) as AdminCommunity[]).map((c) => [c.id, c]));
+  for (const ch of changes) {
+    const c = byId.get(ch.id);
+    if (!c) return "not_found";
+    if (c.status === "archived") return "archived";
+    if (ch.show && c.status === "draft") {
+      const r = await ctx.supabase.rpc("community_set_status", { p_id: c.id, p_status: "active" });
+      if (r.error) return communityErrorKey(r.error.message);
+    }
+    if (c.public_ok !== ch.show) {
+      const r = await ctx.supabase.rpc("community_save", { p_id: c.id, p: rowPayload(c, ch.show) });
+      if (r.error) return communityErrorKey(r.error.message);
+    }
+  }
+  await ctx.audit("community_show_on_website", "social_communities", undefined, { changes });
+  return null;
+}
+
+/** Overview button: show on the website every Active community that already has a count but isn't approved yet. */
+export async function showAllCounted() {
+  const ctx = await adminContext([...ADMIN]);
+  const { data, error } = await ctx.supabase.rpc("community_admin_list");
+  if (error) go(BASE, `err=${communityErrorKey(error.message)}`);
+  const ids = ((data ?? []) as AdminCommunity[]).filter((c) => c.status === "active" && c.count != null && !c.public_ok).map((c) => c.id);
+  if (!ids.length) go(BASE, "err=nothing_to_show");
+  const err = await setShown(ctx, ids.map((id) => ({ id, show: true })));
+  if (err) go(BASE, `err=${err}`);
+  go(BASE, `done=shown&n=${ids.length}`);
+}
+
 /** Quick update: every number typed on the one-screen list, saved together (all or nothing). Blank boxes are skipped. */
 export async function recordCounts(fd: FormData) {
   const ctx = await adminContext([...ADMIN]);
   const here = `${BASE}/update`;
   const ids = fd.getAll("id").map((v) => uuid(String(v))).filter((v): v is string => !!v);
   const rows: Record<string, unknown>[] = [];
+  const shown: { id: string; show: boolean }[] = [];
   for (const id of ids) {
+    const was = fd.get(`was_public_${id}`) === "1";
+    if (on(fd, `public_${id}`) !== was) shown.push({ id, show: !was });
     const raw = s(fd.get(`count_${id}`), 20);
     if (!raw) continue;
     const count = parseCount(raw);
     if (count === null) go(here, `err=bad_count&bad=${id}`, `#c-${id}`);
     rows.push({ id, count, approximate: on(fd, `approx_${id}`), method: "manual_check" });
   }
-  if (rows.length === 0) go(here, "err=nothing");
-  const { data, error } = await ctx.supabase.rpc("community_record_counts", { p_rows: rows });
-  if (error) go(here, `err=${communityErrorKey(error.message)}`);
-  await ctx.audit("community_counts_bulk", "social_communities", undefined, { saved: data, ids: rows.map((r) => r.id) });
-  go(here, `done=counted&n=${Number(data) || 0}`);
+  if (rows.length === 0 && shown.length === 0) go(here, "err=nothing");
+  let saved = 0;
+  if (rows.length) {
+    const { data, error } = await ctx.supabase.rpc("community_record_counts", { p_rows: rows });
+    if (error) go(here, `err=${communityErrorKey(error.message)}`);
+    saved = Number(data) || 0;
+    await ctx.audit("community_counts_bulk", "social_communities", undefined, { saved: data, ids: rows.map((r) => r.id) });
+  }
+  const err = await setShown(ctx, shown);
+  if (err) go(here, `err=${err}&n=${saved}`);
+  go(here, `done=counted&n=${saved}&s=${shown.filter((x) => x.show).length}&h=${shown.filter((x) => !x.show).length}`);
 }
