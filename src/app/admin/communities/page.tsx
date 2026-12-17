@@ -4,6 +4,7 @@ import { Notice } from "@/components/ui";
 import { loadReachSummary } from "@/lib/communities-server";
 import { FRESHNESS, METRICS, PLATFORMS, STATUSES, communityError, communityErrorKey, fmtCount, freshnessOf, kindLabel, manila, type AdminCommunity, type CommunityStatus } from "@/lib/communities";
 import { setCommunityStatus, showAllCounted } from "./actions";
+import { ClickReport } from "./ClickReport";
 
 export const metadata = { title: "Social media communities", robots: { index: false } };
 
@@ -18,7 +19,7 @@ const DONE: Record<string, string> = {
   shown: "Done. Those communities are now shown on the website and counted in the total. The homepage and Impact page update within a minute.",
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ done?: string; err?: string; show?: string; n?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ done?: string; err?: string; show?: string; n?: string; clicks?: string }> }) {
   const sp = await searchParams;
   const ctx = await adminContext(["super_admin", "admin"]);
   const [{ data, error }, summary] = await Promise.all([ctx.supabase.rpc("community_admin_list"), loadReachSummary()]);
@@ -102,6 +103,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           </ul>
         </section>
       )}
+
+      <ClickReport supabase={ctx.supabase} days={sp.clicks === "30" ? 30 : 7} />
 
       <nav aria-label="Show" className="flex flex-wrap gap-2">
         <Link href="/admin/communities" aria-current={!show ? "page" : undefined} className={`chip min-h-11 ${!show ? "bg-primary text-primary-fg" : ""}`}>All</Link>

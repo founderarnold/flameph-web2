@@ -85,13 +85,13 @@ export function ReachByPlatform({ r }: { r: ReachSummary }) {
 }
 
 /** "Join Our Growing FLAME PH Communities" cards. max limits the homepage list; moreHref links to the full list. */
-export function CommunityGrid({ items, max, moreHref }: { items: PublicCommunity[]; max?: number; moreHref?: string }) {
+export function CommunityGrid({ items, max, moreHref, place }: { items: PublicCommunity[]; max?: number; moreHref?: string; place: "home" | "impact" }) {
   if (!items.length) return null;
   const shown = max ? items.slice(0, max) : items;
   return (
     <>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((c) => <li key={c.id}><CommunityCard c={c} audience="public" /></li>)}
+        {shown.map((c) => <li key={c.id}><CommunityCard c={c} audience="public" track={{ id: c.id, place }} /></li>)}
       </ul>
       {moreHref && items.length > shown.length && (
         <Link href={moreHref} className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary underline">

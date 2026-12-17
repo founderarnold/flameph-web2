@@ -11,7 +11,7 @@ export async function HomeCommunities() {
   return (
     <Section id="communities" title="Join Our Growing FLAME PH Communities"
       intro="Official FLAME PH groups and pages. Joining or following happens on the platform itself, in a new tab.">
-      <CommunityGrid items={items} max={6} moreHref="/impact#communities" />
+      <CommunityGrid items={items} max={6} moreHref="/impact#communities" place="home" />
     </Section>
   );
 }

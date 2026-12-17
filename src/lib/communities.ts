@@ -160,3 +160,19 @@ export function communityErrorKey(message: string): string {
   if (/check constraint|violates/i.test(message)) return "bad_input";
   return "bad_input";
 }
+
+// Phase 3 (0055): Join / Copy Link presses. Numbers only, counted by the website's server (see community-clicks-server).
+export const CLICK_PLACES = ["home", "impact"] as const;
+export type ClickPlace = (typeof CLICK_PLACES)[number];
+export type ClickKind = "join" | "copy";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A press message from the page ({i: community id, p: page, k: "join" | "copy"}). Anything else is ignored. */
+export function readClick(v: unknown): { id: string; place: ClickPlace; kind: ClickKind } | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>;
+  if (typeof r.i !== "string" || !UUID_RE.test(r.i)) return null;
+  if (typeof r.p !== "string" || !(CLICK_PLACES as readonly string[]).includes(r.p)) return null;
+  if (r.k !== "join" && r.k !== "copy") return null;
+  return { id: r.i.toLowerCase(), place: r.p as ClickPlace, kind: r.k };
+}
+export type ClickRow = { community_id: string; name: string; platform: Platform; kind: Kind; joins: number; copies: number; home: number | null; impact: number | null };
