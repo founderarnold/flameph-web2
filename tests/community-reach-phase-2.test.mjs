@@ -42,3 +42,17 @@ test("honest wording: total reach, not unique people; older counts are said; app
   assert.match(card, /Count coming soon/);
   assert.match(card, /older count/);
 });
+
+test("counted but not approved communities are explained, and admins can show them on the website in one step", async () => {
+  const overview = await read("src/app/admin/communities/page.tsx");
+  assert.match(overview, /Why the website total hasn&apos;t changed/);
+  assert.match(overview, /c\.status === "active" && c\.count != null && !c\.public_ok/);
+  const update = await read("src/app/admin/communities/update/page.tsx");
+  assert.match(update, /name=\{`public_\$\{c\.id\}`\} defaultChecked=\{c\.public_ok\}/);
+  assert.match(update, /name=\{`was_public_\$\{c\.id\}`\}/);
+  const actions = await read("src/app/admin/communities/actions.ts");
+  assert.match(actions, /export async function showAllCounted\(\)/);
+  assert.match(actions, /adminContext\(\[\.\.\.ADMIN\]\);\n  const \{ data, error \} = await ctx\.supabase\.rpc\("community_admin_list"\);/);
+  assert.match(actions, /ctx\.audit\("community_show_on_website"/);
+  assert.match(actions, /p_status: "active"/);
+});
