@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StatsStrip } from "@/components/StatsStrip";
+import { HomeCommunities } from "@/components/community/HomeCommunities";
 import { PrincipleDiagram } from "@/components/PrincipleDiagram";
 import { HowWeHelp } from "@/components/HowWeHelp";
 import { FeatureCard, Grid, Initials, Section } from "@/components/ui";
@@ -92,6 +93,7 @@ export default async function Home() {
       </Section>
 
       <StatsStrip />
+      <HomeCommunities />
 
       {(upcoming.length > 0 || posts.length > 0) && (
         <Section title="Pinakabago" intro="Upcoming events and news from FLAME PH.">

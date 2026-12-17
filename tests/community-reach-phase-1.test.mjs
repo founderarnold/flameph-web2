@@ -81,11 +81,11 @@ test("the owner's 33 starting links go in as hidden drafts", () => {
   assert.match(sql, /'draft',\n\s+'From the owner''s starting list/);
 });
 
-test("admin pages are admins only and nothing public reads the registry yet", async () => {
+test("admin pages are admins only; public pages read only the summary (Phase 2), never the tables", async () => {
   for (const p of ["page.tsx", "new/page.tsx", "[id]/page.tsx", "update/page.tsx", "actions.ts"])
     assert.match(await read(`src/app/admin/communities/${p}`), /adminContext\(\[("super_admin", "admin"|\.\.\.ADMIN)\]\)/, p);
   for (const p of ["src/app/page.tsx", "src/app/impact/page.tsx", "src/components/StatsStrip.tsx", "src/app/(member)/home/page.tsx"])
-    assert.doesNotMatch(await read(p), /communit/i, p);
+    assert.doesNotMatch(await read(p), /social_communit|community_admin_list|community_history/, p);
   const actions = await read("src/app/admin/communities/actions.ts");
   assert.match(actions, /revalidateTag\("stats"\)/);
   assert.match(actions, /ctx\.audit\(/);

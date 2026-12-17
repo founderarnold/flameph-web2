@@ -25,7 +25,9 @@ function area(c: CardCommunity) {
   return c.scope ? SCOPES[c.scope as Scope] ?? "" : "";
 }
 
-export function CommunityCard({ c }: { c: CardCommunity }) {
+/** audience "public" (homepage, /impact, member Home) drops the admin wording ("Stale: please re-check") and says plainly
+ *  how old the count is; "admin" (the preview in Admin) keeps the freshness badge. */
+export function CommunityCard({ c, audience = "admin" }: { c: CardCommunity; audience?: "admin" | "public" }) {
   const logo = mediaUrl(c.logo_path);
   const color = PLATFORM_COLOR[c.platform] ?? PLATFORM_COLOR.other;
   const where = area(c);
@@ -49,10 +51,16 @@ export function CommunityCard({ c }: { c: CardCommunity }) {
         <p className="font-display text-2xl font-extrabold text-primary">
           {counted ? <>{c.approximate ? "about " : ""}{fmtCount(c.count)}</> : "—"} <span className="text-sm font-semibold text-muted">{METRICS[c.metric as Metric] ?? c.metric}</span>
         </p>
-        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span className={`rounded-full px-2 py-0.5 font-semibold ${FRESHNESS[c.freshness].tone}`}>{FRESHNESS[c.freshness].label}</span>
-          {c.verified_at && <span>Checked {manila(c.verified_at)}</span>}
-        </p>
+        {audience === "admin" ? (
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span className={`rounded-full px-2 py-0.5 font-semibold ${FRESHNESS[c.freshness].tone}`}>{FRESHNESS[c.freshness].label}</span>
+            {c.verified_at && <span>Checked {manila(c.verified_at)}</span>}
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-muted">
+            {!counted ? "Count coming soon" : <>Checked {manila(c.verified_at, false)}{c.freshness !== "current" && <> · older count</>}</>}
+          </p>
+        )}
       </div>
       <details className="text-xs">
         <summary className="min-h-11 cursor-pointer truncate py-2 text-muted" title={c.url}>{c.url.replace(/^https:\/\/(www\.)?/, "")}</summary>
