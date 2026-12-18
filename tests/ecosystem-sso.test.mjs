@@ -97,6 +97,10 @@ test("sign-in to a site: the hub needs state + nonce, gives only a one-time tick
   assert.match(token, /readSiteCall\(admin, req, "sso-token"\)/);
   assert.match(token, /consumeTicket\(admin, claims\.code, client, "to_site"\)/);
   assert.match(token, /nonce: ticket\.nonce/);
+  // Sites also get the member type the member picked (NegosyoDepot Home suggests a starting point from it), logged like name and email.
+  assert.match(token, /admin\.from\("profiles"\)\.select\("member_type"\)\.eq\("id", ticket\.user_id\)\.maybeSingle\(\)/);
+  assert.match(token, /member_type: \(profile\?\.member_type as string \| undefined\) \?\? null/);
+  assert.match(token, /"sign_in", \["name", "email", "member_type"\], "ok"/);
   const lib = await read("src/lib/ecosystem-sso.ts");
   // Single use: one statement that only matches an unused, unexpired ticket; the second use finds nothing.
   assert.match(lib, /\.is\("used_at", null\)\.gt\("expires_at", new Date\(\)\.toISOString\(\)\)\s*\.select/);
@@ -229,7 +233,7 @@ test("sign-in steps wait long enough for the hub (a 4-second limit wasted ticket
   assert.match(await txt("marketplaceph", "proxy.ts"), /since: link\.since \}, 4000\)/);
   assert.match(await txt("negosyodepot", "app/api/me/route.ts"), /since: session\.since \}, 4000\)/);
   // The hub answers the swap faster: the independent lookups run together.
-  assert.match(await route("api/sso/token/route.ts"), /await Promise\.all\(\[\s*switchOn\(admin, "sso"\),\s*admin\.auth\.admin\.getUserById\(ticket\.user_id\),\s*linkSub\(admin, client, ticket\.user_id\),\s*\]\)/);
+  assert.match(await route("api/sso/token/route.ts"), /await Promise\.all\(\[\s*switchOn\(admin, "sso"\),\s*admin\.auth\.admin\.getUserById\(ticket\.user_id\),\s*linkSub\(admin, client, ticket\.user_id\),\s*admin\.from\("profiles"\)\.select\("member_type"\)\.eq\("id", ticket\.user_id\)\.maybeSingle\(\),\s*\]\)/);
 });
 
 const haveMP = existsSync(sibling("managerspizza", "lib/flame-core.ts"));
