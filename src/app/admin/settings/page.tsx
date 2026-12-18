@@ -7,8 +7,9 @@ import { sponsorFlags } from "@/lib/sponsor-flags";
 import { pilotSettings } from "@/lib/workshops";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
 import { Notice } from "@/components/ui";
+import { saveCommunityFreshness } from "../communities/actions";
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string; pilot?: string; sponsor?: string; alerts?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; switches?: string; pilot?: string; sponsor?: string; alerts?: string; freshness?: string }> }) {
   const sp = await searchParams;
   const { db, user } = await adminContext(["super_admin", "admin"]);
   const { data } = await db.from("settings").select("key,value");
@@ -19,6 +20,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const pilot = pilotSettings((data ?? []).find((r) => r.key === "workshop_pilot")?.value);
   const sponsor = sponsorFlags((data ?? []).find((r) => r.key === "sponsor_pilot")?.value);
   const alerts = alertFlags((data ?? []).find((r) => r.key === "phone_alerts")?.value);
+  const fresh = ((data ?? []).find((r) => r.key === "community_reach")?.value ?? {}) as { fresh_days?: number; stale_days?: number };
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-primary">Settings</h1>
@@ -75,6 +77,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <label className="flex items-start gap-3"><input type="checkbox" name="public_feed" defaultChecked={sponsor.public_feed} className="mt-1 h-5 w-5" />
           <span><strong>Ecosystem feed on</strong> <span className="text-sm text-muted">www.flameph.org/api/sponsors/feed lists the cards an admin shared by hand, for the other FLAME PH websites and the social media team. Off: the feed is empty. It never posts anything.</span></span></label>
         <button className="btn btn-primary">Save sponsor switches</button>
+      </form>
+      {/* Community Reach Phase 5: the "current" and "stale" ages for community counts (owner chose 14 and 45 days). */}
+      <form action={saveCommunityFreshness} id="community-freshness" className="card scroll-mt-24 space-y-3 p-5" aria-labelledby="fresh-h">
+        <h2 id="fresh-h" className="font-bold">Community counts: when is a count too old?</h2>
+        {sp.freshness === "saved" && <Notice tone="ok">Saved. The website uses the new numbers now.</Notice>}
+        {sp.freshness === "bad" && <Notice tone="warn">Please type whole numbers: “current” from 1 day, “stale” up to 365 days, and “stale” bigger than “current”.</Notice>}
+        {sp.freshness === "failed" && <Notice tone="warn">That didn&apos;t save. Please try again.</Notice>}
+        <p className="text-sm text-muted">A count checked within the first number of days is current. After it, admins see “Update recommended”, and after the second number “Stale”. Visitors see “older count”, and the total says it includes older counts.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className="label" htmlFor="fresh_days">Current for up to (days)</label><input id="fresh_days" name="fresh_days" type="number" min={1} max={364} step={1} required defaultValue={fresh.fresh_days ?? 14} className="input" /></div>
+          <div><label className="label" htmlFor="stale_days">Stale after (days)</label><input id="stale_days" name="stale_days" type="number" min={2} max={365} step={1} required defaultValue={fresh.stale_days ?? 45} className="input" /></div>
+        </div>
+        <button className="btn btn-primary">Save count ages</button>
       </form>
       <form action={saveSettings} className="space-y-6">
         <fieldset className="card space-y-3 p-5"><legend className="px-1 font-bold">Official social media (leave empty to hide)</legend>

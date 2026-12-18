@@ -4,7 +4,7 @@ import { adminContext } from "@/lib/admin/guard";
 import { Notice } from "@/components/ui";
 import { CommunityCard } from "@/components/community/CommunityCard";
 import { loadReachSummary } from "@/lib/communities-server";
-import { METRICS, STATUSES, communityError, fmtCount, freshnessOf, manila, type AdminCommunity } from "@/lib/communities";
+import { METRICS, REVIEW, STATUSES, communityError, fmtCount, freshnessOf, manila, type AdminCommunity, type ReviewStatus } from "@/lib/communities";
 import { CommunityForm } from "../CommunityForm";
 import { recordCount, setCommunityStatus } from "../actions";
 
@@ -17,15 +17,18 @@ const DONE: Record<string, string> = {
   active: "Community is Active.", archived: "Community archived. Its history is kept.", draft: "Moved back to Draft (hidden).",
 };
 
-type Hist = { id: number; count: number; change: number | null; approximate: boolean; observed_at: string; verified_at: string; method: string; evidence_path: string | null; note: string | null; entered_by_name: string | null };
+type Hist = { id: number; count: number; change: number | null; approximate: boolean; observed_at: string; verified_at: string; method: string; evidence_path: string | null; note: string | null; entered_by_name: string | null;
+  /** 0056: approved / pending / rejected (missing before 0056 is applied = approved). */
+  review_status?: ReviewStatus; reviewed_by_name?: string | null; review_note?: string | null };
 const METHOD: Record<string, string> = { manual_check: "Checked on the platform", screenshot: "Screenshot attached", platform_insights: "Platform insights", other: "Other" };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; err?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const ctx = await adminContext(["super_admin", "admin"]);
-  const [{ data: list }, { data: hist }, summary] = await Promise.all([
+  const [{ data: list }, { data: hist }, summary, { data: chapters }] = await Promise.all([
     ctx.supabase.rpc("community_admin_list"), ctx.supabase.rpc("community_history", { p_id: id }), loadReachSummary(),
+    ctx.db.from("chapters").select("id, name").order("name"),
   ]);
   const c = ((list ?? []) as AdminCommunity[]).find((x) => x.id === id);
   if (!c) notFound();
@@ -47,6 +50,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.done && DONE[sp.done] && <Notice tone="ok">{DONE[sp.done]}</Notice>}
       {sp.err && <Notice tone="danger">{communityError(sp.err)}</Notice>}
       {c.admin_note && <Notice tone="info">Admin note: {c.admin_note}</Notice>}
+      {c.chapter_name && <p className="text-sm text-muted">Chapter: <b className="text-fg">{c.chapter_name}</b>. Its chapter leaders can enter counts; you approve them.</p>}
+      {(c.pending_counts ?? 0) > 0 && <Notice tone="warn">{c.pending_counts} count(s) from a chapter leader {c.pending_counts === 1 ? "is" : "are"} waiting for approval. <Link href="/admin/communities/review" className="font-semibold underline">Review now</Link></Notice>}
 
       <div className="flex flex-wrap gap-2">
         <a href={c.url} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm min-h-11">Open the community to check its count ↗</a>
@@ -94,17 +99,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       <section aria-labelledby="h-hist" className="space-y-2">
         <h2 id="h-hist" className="text-xl font-extrabold">Count history ({history.length})</h2>
-        <p className="text-sm text-muted">Every count ever saved. Counts can&apos;t be edited or deleted; a wrong one is fixed by saving a new count.</p>
+        <p className="text-sm text-muted">Every count ever saved. Counts can&apos;t be edited or deleted; a wrong one is fixed by saving a new count. Counts from chapter leaders show &ldquo;Waiting for approval&rdquo; until an admin decides.</p>
         {history.length === 0 ? <p className="card p-4 text-muted">No counts yet.</p> : (
           <ul className="grid gap-2">
             {history.map((h) => (
               <li key={h.id} className="card flex flex-wrap items-baseline gap-x-4 gap-y-1 p-3 text-sm">
-                <b className="font-display text-lg">{h.approximate ? "~" : ""}{fmtCount(h.count)}</b>
+                <b className={`font-display text-lg ${h.review_status === "rejected" ? "line-through opacity-60" : ""}`}>{h.approximate ? "~" : ""}{fmtCount(h.count)}</b>
+                {h.review_status && h.review_status !== "approved" && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${REVIEW[h.review_status].tone}`}>{REVIEW[h.review_status].label}</span>}
                 {h.change != null && h.change !== 0 && <span className={`font-semibold ${h.change > 0 ? "text-ok" : "text-danger"}`}>{h.change > 0 ? "▲" : "▼"} {fmtCount(Math.abs(h.change))}</span>}
                 <span className="text-muted">Checked {manila(h.observed_at)} · saved {manila(h.verified_at)}{h.entered_by_name ? ` by ${h.entered_by_name}` : ""}</span>
                 <span className="text-muted">{METHOD[h.method] ?? h.method}</span>
                 {evidence.get(h.id) && <a href={evidence.get(h.id)!} target="_blank" rel="noopener" className="font-semibold text-primary underline">View screenshot</a>}
                 {h.note && <span className="w-full text-muted">Note: {h.note}</span>}
+                {h.review_status === "rejected" && <span className="w-full text-danger">Not approved{h.reviewed_by_name ? ` by ${h.reviewed_by_name}` : ""}{h.review_note ? `: ${h.review_note}` : ""}. It is not in the total.</span>}
               </li>
             ))}
           </ul>
@@ -113,7 +120,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       <section aria-labelledby="h-edit" className="space-y-2">
         <h2 id="h-edit" className="text-xl font-extrabold">Edit details</h2>
-        <CommunityForm c={c} />
+        <CommunityForm c={c} chapters={chapters ?? []} />
       </section>
     </div>
   );

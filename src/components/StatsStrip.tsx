@@ -24,7 +24,7 @@ export async function StatsStrip() {
     <section aria-labelledby="stats-h" className="bg-primary text-white">
       <div className="container-x py-10">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="stats-h" className="text-2xl font-extrabold">Live sa database, hindi hula</h2>
+          <h2 id="stats-h" className="scroll-mt-24 text-2xl font-extrabold">Live sa database, hindi hula</h2>
           <p className="text-sm text-white/80">
             {stats ? <>Updated {new Date(stats.generated_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}</> : "Statistics temporarily unavailable"}
           </p>

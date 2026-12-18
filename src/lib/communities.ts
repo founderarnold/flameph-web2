@@ -116,12 +116,14 @@ export type AdminCommunity = {
   sort_order: number; admin_note: string | null; created_at: string; updated_at: string; archived_at: string | null;
   count: number | null; approximate: boolean | null; observed_at: string | null; verified_at: string | null;
   previous_count: number | null; counts_saved: number;
+  /** Phase 6 (0056): the chapter (area) it belongs to, its cover picture and counts waiting for an admin's approval. */
+  chapter_id: string | null; chapter_name: string | null; cover_path: string | null; pending_counts: number;
 };
 
 /** The public fields of one community, as community_reach_summary() returns them. */
 export type PublicCommunity = {
   id: string; name: string; platform: Platform; platform_name: string | null; kind: Kind; url: string; description: string | null;
-  logo_path: string | null; brand: Brand | null; category: string | null; scope: Scope; region: string | null; province: string | null;
+  logo_path: string | null; cover_path?: string | null; brand: Brand | null; category: string | null; scope: Scope; region: string | null; province: string | null;
   city: string | null; metric: Metric; cta_label: string | null; featured: boolean; show_home: boolean; show_impact: boolean;
   in_total: boolean; count: number | null; approximate: boolean | null; verified_at: string | null; freshness: Freshness; created_at: string;
 };
@@ -136,7 +138,10 @@ export type ReachSummary = {
 };
 
 const ERRORS: Record<string, string> = {
-  not_allowed: "Only super admins and admins can manage communities.",
+  not_allowed: "You don't have access to that. Chapter leaders manage only their own chapter's communities; showing a community on the website, featuring and archiving are for admins.",
+  not_draft: "This community is already Active, so only an admin can change its details. You can still enter its new count.",
+  bad_chapter: "Please choose the chapter this community belongs to.",
+  already_decided: "Someone already approved or rejected that count. The list below is up to date.",
   bad_url: "That web address isn't allowed for this platform. It must start with https:// and be on the platform's own website.",
   duplicate_url: "This community is already in the list (same web address).",
   duplicate_account: "Another community already uses this platform account or group ID.",
@@ -145,8 +150,10 @@ const ERRORS: Record<string, string> = {
   archived: "This community is archived. Restore it first to enter a new count.",
   not_found: "That community wasn't found. It may have been removed.",
   bad_input: "Something in the form wasn't filled in correctly. Please check and try again.",
-  missing_db: "The community list isn't switched on yet: database change 0054 still needs the owner's GO.",
+  missing_db: "This part isn't switched on yet: its database change still needs the owner's GO.",
   upload: "The picture couldn't be uploaded. Use a JPG, PNG or WEBP under 4 MB.",
+  nothing_selected: "Please tick at least one count first.",
+  no_counts: "Nothing was sent. Please type at least one number.",
   name: "Please type the community's name (2 to 120 letters).",
   other_name: "For “Other platform”, please type the platform's name.",
   nothing: "Nothing was changed: no new counts were typed and no “Show on website” box was changed.",
@@ -176,3 +183,50 @@ export function readClick(v: unknown): { id: string; place: ClickPlace; kind: Cl
   return { id: r.i.toLowerCase(), place: r.p as ClickPlace, kind: r.k };
 }
 export type ClickRow = { community_id: string; name: string; platform: Platform; kind: Kind; joins: number; copies: number; home: number | null; impact: number | null };
+
+/** "Current" and "stale" ages for community counts (setting community_reach, created by 0054). Admin > Settings. */
+export function readFreshness(fd: { get(name: string): unknown }): { fresh_days: number; stale_days: number } | null {
+  const fresh = Number(String(fd.get("fresh_days") ?? "").trim());
+  const stale = Number(String(fd.get("stale_days") ?? "").trim());
+  if (!Number.isInteger(fresh) || !Number.isInteger(stale) || fresh < 1 || stale > 365 || fresh >= stale) return null;
+  return { fresh_days: fresh, stale_days: stale };
+}
+
+
+// Phase 6 (0056): chapter leaders manage their own area; their counts wait for an admin's approval; cover pictures.
+
+/** One community as "My area's communities" shows it (community_area_list). */
+export type AreaCommunity = {
+  id: string; name: string; platform: Platform; platform_name: string | null; kind: Kind; account_id: string | null; url: string;
+  description: string | null; category: string | null; scope: Scope; region: string | null; province: string | null; city: string | null;
+  metric: Metric; status: CommunityStatus; public_ok: boolean; chapter_id: string; chapter_name: string; logo_path: string | null;
+  cover_path: string | null; count: number | null; approximate: boolean | null; verified_at: string | null;
+  pending_count: number | null; pending_at: string | null; last_rejected_at: string | null;
+};
+
+/** One count waiting for approval (community_pending_counts, admins only). */
+export type PendingCount = {
+  id: number; community_id: string; community_name: string; platform: Platform; kind: Kind; url: string; metric: Metric;
+  chapter_name: string | null; count: number; current_count: number | null; approximate: boolean; observed_at: string; created_at: string;
+  method: string; evidence_path: string | null; note: string | null; entered_by_name: string | null;
+};
+
+export type ReviewStatus = "approved" | "pending" | "rejected";
+export const REVIEW: Record<ReviewStatus, { label: string; tone: string }> = {
+  approved: { label: "Approved", tone: "bg-ok-soft text-ok" },
+  pending: { label: "Waiting for approval", tone: "bg-warn-soft text-warn" },
+  rejected: { label: "Not approved", tone: "bg-danger-soft text-danger" },
+};
+
+/** Cover pictures: a wide 3 : 1 banner, made smaller in the phone before upload (CoverInput), kept in the media bucket. */
+export const COVER = { width: 1200, height: 400, folder: "communities/covers" } as const;
+
+/** A change between an approved count and a new one, as a signed number and a percent (null when there is no old count). */
+export function countChange(next: number, current: number | null | undefined): { diff: number; pct: number | null } | null {
+  if (current == null) return null;
+  return { diff: next - current, pct: current > 0 ? Math.round(((next - current) / current) * 1000) / 10 : null };
+}
+
+/** A jump this big (up or down by more than half, or more than 50,000) is worth a second look before approving. */
+export const bigJump = (next: number, current: number | null | undefined) =>
+  current != null && (Math.abs(next - current) > 50_000 || (current > 0 && Math.abs(next - current) / current > 0.5));
