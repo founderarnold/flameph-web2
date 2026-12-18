@@ -55,7 +55,11 @@ export function communitiesFor(r: ReachSummary, place: "home" | "impact"): Publi
 async function callHistory(): Promise<CountRow[]> {
   const db = createAdminClient();
   if (!db) throw new Error("Supabase server client is not configured");
-  const { data, error } = await db.from("social_community_counts").select("id, community_id, count, observed_at").order("observed_at").order("id").limit(20000);
+  // Approved counts only (0056): a chapter leader's count waiting for approval, or one not approved, never shows.
+  const q = () => db.from("social_community_counts").select("id, community_id, count, observed_at").order("observed_at").order("id").limit(20000);
+  let { data, error } = await q().eq("review_status", "approved");
+  // Before 0056 is applied there is no approval mark yet, and every count is an admin's.
+  if (error && /review_status/.test(error.message)) ({ data, error } = await q());
   if (error) throw new Error(`community count history failed: ${error.message}`);
   return (data ?? []).map((r) => ({ community_id: String(r.community_id), count: Number(r.count), observed_at: String(r.observed_at) }));
 }

@@ -2,7 +2,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
-import { BRANDS, KINDS, METRICS, PLATFORM_KEYS, SCOPES, checkUrl, communityErrorKey, parseCount, readFreshness, type AdminCommunity } from "@/lib/communities";
+import { BRANDS, COVER, KINDS, METRICS, PLATFORM_KEYS, SCOPES, checkUrl, communityErrorKey, parseCount, readFreshness, type AdminCommunity } from "@/lib/communities";
 
 // Admin > Social media communities (Community Reach Phase 1, 0054). Super admins and admins only (owner decision
 // 17 Dec 2026). The database checks the role and every rule again; these call it with the admin's own sign-in, write
@@ -47,8 +47,9 @@ export async function saveCommunity(fd: FormData) {
   if (!url.ok) go(here, "err=bad_url");
   const brand = s(fd.get("brand"), 20);
   const scope = s(fd.get("scope"), 20);
-  let logo: string | null = null;
+  let logo: string | null = null, cover: string | null = null;
   try { logo = await upload(ctx, "media", "community-logos", fd.get("logo")); } catch { go(here, "err=upload"); }
+  try { cover = await upload(ctx, "media", COVER.folder, fd.get("cover")); } catch { go(here, "err=upload"); }
   const payload: Record<string, unknown> = {
     name, platform, kind, metric, url: url.ok ? url.url : "",
     platform_name: platform === "other" ? s(fd.get("platform_name"), 40) : "",
@@ -62,9 +63,13 @@ export async function saveCommunity(fd: FormData) {
   };
   if (logo) payload.logo_path = logo;
   else if (on(fd, "remove_logo")) payload.logo_path = "";
+  // Phase 6 (0056): the chapter (area) and the cover picture. Only sent by forms that have these boxes.
+  if (fd.has("chapter_id")) payload.chapter_id = uuid(s(fd.get("chapter_id"), 40)) ?? "";
+  if (cover) payload.cover_path = cover;
+  else if (on(fd, "remove_cover")) payload.cover_path = "";
   const { data, error } = await ctx.supabase.rpc("community_save", { p_id: id, p: payload });
   if (error) go(here, `err=${communityErrorKey(error.message)}`);
-  await ctx.audit(id ? "community_edit" : "community_add", "social_communities", data as string, { platform, kind, url: payload.url, public_ok: payload.public_ok, in_total: payload.in_total });
+  await ctx.audit(id ? "community_edit" : "community_add", "social_communities", data as string, { platform, kind, url: payload.url, public_ok: payload.public_ok, in_total: payload.in_total, chapter_id: payload.chapter_id, cover: payload.cover_path });
   go(`${BASE}/${data}`, `done=${id ? "saved" : "added"}`);
 }
 
@@ -191,4 +196,24 @@ export async function saveCommunityFreshness(fd: FormData) {
   await ctx.audit("community_freshness_update", "settings", undefined, { before: before?.value ?? null, after: next });
   revalidateTag("stats"); revalidateTag("settings");
   redirect("/admin/settings?freshness=saved#community-freshness");
+}
+
+/**
+ * Phase 6 (0056): approve or reject counts typed by chapter leaders (Admin > Community counts waiting for approval).
+ * Ticked ids, or one id from a row's own button. All or nothing. Approved counts go into the total at once.
+ */
+export async function reviewCounts(fd: FormData) {
+  const ctx = await adminContext([...ADMIN]);
+  const here = `${BASE}/review`;
+  // The pressed button: "approved" / "rejected" for the ticked rows, or "approved:<id>" / "rejected:<id>" for one row.
+  const [decision, one = ""] = s(fd.get("act"), 40).split(":");
+  if (decision === "noop") return redirect(here);   // Enter pressed in a reason box: do nothing
+  if (decision !== "approved" && decision !== "rejected") go(here, "err=bad_input");
+  const ids = (one ? [one] : fd.getAll("pick").map(String)).filter((v) => /^\d{1,18}$/.test(v)).map(Number);
+  if (ids.length === 0) go(here, "err=nothing_selected");
+  const note = s(fd.get(one ? `note_${one}` : "note"), 300);
+  const { data, error } = await ctx.supabase.rpc("community_review_counts", { p_ids: ids, p_decision: decision, p_note: note || null });
+  if (error) go(here, `err=${communityErrorKey(error.message)}`);
+  await ctx.audit(decision === "approved" ? "community_counts_approve" : "community_counts_reject", "social_community_counts", undefined, { ids, note: note || null });
+  go(here, `done=${decision}&n=${Number(data) || 0}`);
 }
