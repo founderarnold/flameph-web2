@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
-const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
+const read = async (p) => (await readFile(new URL(`../${p}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const toUrl = (js) => `data:text/javascript;base64,${Buffer.from(js).toString("base64")}`;
 const load = async (p, swap = (s) => s) => import(toUrl(ts.transpileModule(swap(await read(p)), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText));
 const SQL = () => read("supabase/migrations/0028_privacy_security.sql");

@@ -1,12 +1,32 @@
 // Workshop Pilot Phase 7: ad placements without touching the shell. The database rules are tested on a local copy
 // with supabase/tests/0051-database-tests.sql; this file checks the app side, the mounts and the migration's safety.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { execSync } from "node:child_process";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
+const root = fileURLToPath(new URL("..", import.meta.url));
+async function filesContaining(paths, pattern) {
+  const matches = [];
+  async function visit(path) {
+    const full = resolve(root, path);
+    const entries = await readdir(full, { withFileTypes: true });
+    for (const entry of entries) {
+      const child = join(path, entry.name);
+      if (entry.isDirectory()) await visit(child);
+      else if (entry.isFile() && pattern.test(await read(child))) matches.push(child.replaceAll("\\", "/"));
+    }
+  }
+  for (const path of paths) {
+    if (/\.[a-z]+$/i.test(path)) { if (pattern.test(await read(path))) matches.push(path); }
+    else await visit(path);
+  }
+  return matches.sort();
+}
 const load = async (p) => {
   const js = ts.transpileModule(await read(p), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   return import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`);
@@ -97,7 +117,7 @@ test("slots: collapsed when empty, labelled, no pop-ups, autoplay or sticky ads"
 });
 
 test("mounted only at the approved anchors", async () => {
-  const used = execSync("grep -rl 'PlacementSlot\\|MeetTheSponsors' src/app src/components", { cwd: new URL("..", import.meta.url) }).toString().trim().split("\n").sort();
+  const used = await filesContaining(["src/app", "src/components"], /PlacementSlot|MeetTheSponsors/);
   assert.deepEqual(used, [
     "src/app/chapters/[region]/page.tsx", "src/app/chapters/page.tsx", "src/app/page.tsx", "src/app/workshops/[slug]/page.tsx",
     "src/components/QuickLook.tsx", "src/components/sponsors/PlacementSlot.tsx",
@@ -111,8 +131,8 @@ test("mounted only at the approved anchors", async () => {
   assert.ok(ev.indexOf("<MeetTheSponsors") > ev.indexOf("<EventSeat"), "after the details and the register box");
   // Never in sign-up, log in, registration or check-in screens.
   for (const dir of ["src/app/join", "src/app/login", "src/app/auth", "src/app/verify", "src/components/EventSeat.tsx"]) {
-    const out = execSync(`grep -rl 'PlacementSlot\\|MeetTheSponsors\\|placementCards' ${dir} || true`, { cwd: new URL("..", import.meta.url) }).toString().trim();
-    assert.equal(out, "", dir);
+    const found = await filesContaining([dir], /PlacementSlot|MeetTheSponsors|placementCards/);
+    assert.deepEqual(found, [], dir);
   }
 });
 

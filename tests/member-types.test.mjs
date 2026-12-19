@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const read = (f) => readFile(new URL(`../${f}`, import.meta.url), "utf8");
+const read = async (f) => (await readFile(new URL(`../${f}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
 test("0042 only widens the allowed profile types and keeps every existing one", async () => {
   const sql = await read("supabase/migrations/0042_more_member_types.sql");
