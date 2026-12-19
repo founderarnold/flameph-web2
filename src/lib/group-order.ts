@@ -18,6 +18,41 @@ export type Progress = { deal_id: string; members: number; quantity: number; req
 
 export type Stage = "open" | "deadline_passed" | "sent" | "quoted" | "accepted" | "confirmed" | "closed";
 
+/** What another FLAME PH app may fill in on "Start a group order" (from a NegosyoDepot supplier profile). */
+export type GroupOrderPrefill = { title: string; unit: string; price: string; minQuantity: string; quantity: string; from: "negosyodepot" | null };
+
+/**
+ * Reads ?title, unit, price, min_quantity, quantity and from from the address. Everything is checked and trimmed to the
+ * form's own limits; anything else is left empty. These are only starting values: the member sees and can change each
+ * one, and the action checks them again when the form is sent.
+ */
+export function groupOrderPrefill(sp: Record<string, string | string[] | undefined>): GroupOrderPrefill {
+  const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v : ""; };
+  const text = (k: string, max: number) => one(k).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  const whole = (k: string, max: number) => { const v = one(k).trim(); return /^\d{1,6}$/.test(v) && Number(v) >= 1 && Number(v) <= max ? String(Number(v)) : ""; };
+  const price = one("price").trim();
+  return {
+    title: text("title", GO_TITLE_MAX),
+    unit: text("unit", 30),
+    price: /^\d{1,9}(\.\d{1,2})?$/.test(price) ? price : "",
+    minQuantity: whole("min_quantity", 100000),
+    quantity: whole("quantity", GO_MAX_QTY),
+    from: one("from") === "negosyodepot" ? "negosyodepot" : null,
+  };
+}
+
+/** The same values back as a query string, so signing in returns to the filled-in form. */
+export function prefillQuery(p: GroupOrderPrefill): string {
+  const q = new URLSearchParams();
+  if (p.title) q.set("title", p.title);
+  if (p.unit) q.set("unit", p.unit);
+  if (p.price) q.set("price", p.price);
+  if (p.minQuantity) q.set("min_quantity", p.minQuantity);
+  if (p.quantity) q.set("quantity", p.quantity);
+  if (p.from) q.set("from", p.from);
+  return q.toString();
+}
+
 /** Manila's date today, as YYYY-MM-DD. */
 export const manilaToday = (now = Date.now()) => new Date(now + 8 * 3600000).toISOString().slice(0, 10);
 

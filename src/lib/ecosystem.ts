@@ -23,7 +23,7 @@ export const ECO_APPS: Record<AppKey, EcoApp> = {
   negosyodepot: {
     key: "negosyodepot", name: "NegosyoDepot", url: "https://www.negosyodepot.com", focus: "B2B products, suppliers and business packages", fil: "Negosyo packages at supplier",
     signIn: (next) => `/auth/flame/start?mode=login&next=${encodeURIComponent(next)}`,
-    paths: /^\/(#\/(|explore|find|post|looking-for|partners|grow|scale|sell-business|funder-finder|investor-funder|ecosystem|faq|fulfillment(\/(network|providers|provider-register|provider-list|cost-estimator|start|order-fulfillment|self-fulfill|partner-onboarding|pricing|quote-checklist|trust|guides|b2b|online-selling|optional-services|costs))?))?$/,
+    paths: /^\/(#\/(|explore|find|suppliers|post|looking-for|partners|grow|scale|sell-business|funder-finder|investor-funder|ecosystem|faq|fulfillment(\/(network|providers|provider-register|provider-list|cost-estimator|start|order-fulfillment|self-fulfill|partner-onboarding|pricing|quote-checklist|trust|guides|b2b|online-selling|optional-services|costs))?))?$/,
   },
 };
 
