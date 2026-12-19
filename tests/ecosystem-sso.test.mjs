@@ -146,7 +146,7 @@ test("badge API: signed, rate limited, at most 50, rebuilt field by field; no CO
   assert.match(api, /readSiteCall\(admin, req, "badges"\)/);
   assert.match(api, /checkRateLimit\(req, "ecosystem_api"/);
   assert.match(api, /subs\.length > 50/);
-  assert.match(api, /\{ sub: r\.sub, shown: true, verified: !!r\.verified, level: r\.badge_level, counted: r\.counted \?\? 0, categories: r\.categories \?\? \{\}, memberSince: r\.member_since \}/);
+  assert.match(api, /\{ sub: r\.sub, shown: true, verified: !!r\.verified, level: r\.badge_level, counted: r\.counted \?\? 0, categories: r\.categories \?\? \{\}, memberSince: r\.member_since,\s*accredited: r\.accredited === true, partnerRoles: r\.accredited === true \? \(r\.partner_roles \?\? \[\]\)\.filter\(\(x\) => PARTNER_ROLES\.has\(x\)\) : \[\] \}/);
   assert.doesNotMatch(api, /Access-Control-Allow|export async function GET/);
 });
 
