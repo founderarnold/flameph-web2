@@ -7,6 +7,7 @@ import { mediaUrl } from "@/lib/content";
 import { Notice } from "@/components/ui";
 import { redeemReward } from "../actions";
 import { reputation } from "@/lib/records-server";
+import { pointLevel, SITE_POINTS } from "@/lib/ecosystem-points";
 
 export default async function Rewards({ searchParams }: { searchParams: Promise<{ redeem?: string }> }) {
   const sp = await searchParams;
@@ -19,11 +20,13 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     supabase.from("member_milestones").select("key", { count: "exact", head: true }).eq("user_id", user.id),
     supabase.from("deal_participants").select("deal_id", { count: "exact", head: true }).eq("user_id", user.id),
   ]);
-  const [{ data: pts }, { data: items }, { data: claims }, rep] = await Promise.all([
+  const [{ data: pts }, { data: items }, { data: claims }, rep, { data: siteRows }] = await Promise.all([
     supabase.rpc("member_points"),
     supabase.from("reward_items").select("*").eq("published", true).order("points_cost").limit(100),
     supabase.from("reward_redemptions").select("id, item_title, points, status, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
     reputation(supabase, user.id),
+    // Points from NegosyoDepot (0059). Before that update the table is missing and this is simply empty.
+    supabase.from("ecosystem_point_events").select("event_type, points").eq("user_id", user.id).eq("status", "counted"),
   ]);
   const n = {
     referral: Number(refs.data ?? 0), review: reviews.count ?? 0, event: regs.count ?? 0, milestone: ms.count ?? 0, deal: deals.count ?? 0, record: rep?.counted ?? 0,
@@ -36,7 +39,10 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     { key: "deal" as const, label: "Buy-together deals joined", hint: "Save money with other members." },
     { key: "record" as const, label: "Transaction records counted", hint: "Deals both members confirmed. A voided record no longer counts." },
   ];
-  const total = rows.reduce((s, r) => s + n[r.key] * POINTS[r.key], 0);
+  const site = ((siteRows ?? []) as { event_type: string; points: number }[]);
+  const siteTotal = site.reduce((sum, x) => sum + Number(x.points || 0), 0);
+  const total = rows.reduce((s, r) => s + n[r.key] * POINTS[r.key], 0) + siteTotal;
+  const level = pointLevel(total);
   const balance = Number((Array.isArray(pts) ? pts[0] : pts)?.balance ?? total);
   const spent = total - balance;
   type Item = { id: string; title: string; description: string | null; points_cost: number; stock: number | null; photo_path: string | null };
@@ -63,6 +69,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
         <p className="text-sm font-bold uppercase text-flame-strong">Your points</p>
         <p className="font-display text-5xl font-extrabold tabular-nums text-primary">{balance}</p>
         <p className="mt-2 text-sm text-muted">{total} earned{spent > 0 ? `, ${spent} used` : ""}. Spend them on rewards below.</p>
+        <p className="mt-2 text-[15px]" data-points-level><b>Level: {level.name}</b>{level.next ? <span className="text-muted"> · {level.toNext} more points to {level.next}</span> : null}</p>
       </section>
 
       <section className="card p-5">
@@ -88,6 +95,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
         <ul className="mt-3 space-y-2 text-[15px]">
           <li>💡 <b>Invite friends.</b> {POINTS.referral} points for every friend who joins with your link and confirms their email. 10 friends = {POINTS.referral * 10} points.</li>
           <li>💡 <b>Join events and trainings</b> ({POINTS.event} points each), <b>write reviews</b> for other members ({POINTS.review}), <b>reach growth milestones</b> ({POINTS.milestone}) and <b>join buy-together deals</b> ({POINTS.deal}).</li>
+          <li>💡 <b>Use NegosyoDepot.</b> {SITE_POINTS.first_listing_approved.points} points when your first listing is approved, {SITE_POINTS.deal_confirmed.points} for each deal both sides confirm, {SITE_POINTS.quote_answered_fast.points} for answering a quote request within 48 hours, and {SITE_POINTS.referral_first_listing.points} when a friend you invited gets their first listing approved. Up to 100 points a day from NegosyoDepot.</li>
           <li>🎁 <b>Use them</b> on rewards below, like event perks and priority booths, FLAME PH merch and partner discounts. FLAME PH adds new ways to use points for activities, features and events over time.</li>
           <li>📌 Points have no cash value and can&apos;t be sold or transferred. A friend counts once, and only when they really join.</li>
         </ul>
@@ -136,6 +144,13 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
                   <td className="px-4 py-2 text-right font-bold tabular-nums">{n[r.key] * POINTS[r.key]}</td>
                 </tr>
               ))}
+              {siteTotal > 0 && (
+                <tr className="border-b border-line last:border-0" data-site-points>
+                  <td className="px-4 py-2"><p className="font-semibold">NegosyoDepot activity</p><p className="text-sm text-muted">Listings approved, quick quote answers and deals confirmed on NegosyoDepot. A cancelled deal no longer counts.</p></td>
+                  <td className="px-4 py-2 text-right tabular-nums">{site.length}</td>
+                  <td className="px-4 py-2 text-right font-bold tabular-nums">{siteTotal}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
