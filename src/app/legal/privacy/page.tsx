@@ -14,6 +14,7 @@ const COLLECT: [string, string, string][] = [
   ["Transaction records and ratings", "Only if you turn on consent 2", "Consent"],
   ["Business documents for vetting", "Only if you turn on consent 4", "Consent"],
   ["Badge and record counts shared with MarketplacePH and NegosyoDepot", "Only if you turn on consent 3", "Consent"],
+  ["Alerts from NegosyoDepot: what happened (for example a new quote) and the listing title, never the message", "Showing it in your FLAME PH Inbox and notifying you as you chose in Settings", "Contract (your membership)"],
   ["Marketing emails and push", "Only if you turn on consent 5", "Consent"],
   ["Questions to Ka-FLAME AI", "Answering you, safety and quality review", "Contract; legitimate interest"],
   ["Technical data: hashed IP, device, cookies needed for sign-in, privacy-friendly page analytics", "Security, abuse prevention, keeping the site working", "Legitimate interest; legal obligation"],
@@ -44,6 +45,7 @@ export default function Page() {
       <h2>3. What moves between the ecosystem web apps</h2>
       <p><strong>For sign-in only:</strong> your account identity (name and verified email) when you choose to sign in to another ecosystem site.</p>
       <p><strong>Only with consent 3:</strong> your verified status, badge level, confirmed record count and category mix, account creation date (month and year), and whether you are a FLAME PH accredited partner and in which roles (supplier, service provider, toll manufacturer). Your badge shows on those sites only after your account is 3 months old. If you turn consent 3 off, your badge is removed from those sites <strong>within 15 minutes</strong>. Every time one of those sites receives any of this, it is recorded, and you can ask us for that record.</p>
+      <p><strong>Alerts from NegosyoDepot:</strong> when another member sends you an inquiry, RFQ, quote, offer or deal-room message on NegosyoDepot, NegosyoDepot tells FLAME PH which member the alert is for (using the private code FLAME PH gave it for you), what happened, the listing or requirement title, and a link back. The message itself stays on NegosyoDepot. We show the alert in your FLAME PH Inbox and notify you by phone or email only as you chose under &ldquo;Alerts from NegosyoDepot&rdquo; in <Link href="/account/settings">Settings</Link> (phone on and email off unless you change them). Alerts are not sent between members who blocked each other, and each one is logged.</p>
       <p><strong>Never shared:</strong> private messages, vetting documents, amounts in records, and other members&apos; contact details.</p>
       <p>Every cross-site data access is logged for audit.</p>
 
