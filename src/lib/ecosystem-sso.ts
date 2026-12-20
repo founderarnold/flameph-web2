@@ -28,11 +28,12 @@ export const sha256 = (v: string) => createHash("sha256").update(v).digest("hex"
 export const validNonce = (v: string | null | undefined): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(v);
 export const validSub = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
-export async function switchOn(admin: SupabaseClient, name: "badges" | "sso"): Promise<boolean> {
+/** "alerts" (0058): other sites may add short alerts to a member's Inbox. ON unless an admin turns it off. */
+export async function switchOn(admin: SupabaseClient, name: "badges" | "sso" | "alerts"): Promise<boolean> {
   const { data, error } = await admin.from("settings").select("value").eq("key", "ecosystem").maybeSingle();
-  if (error || !data) return name === "sso"; // before 0025: sign-in as today, badges off
+  if (error || !data) return name !== "badges"; // before 0025: sign-in as today, badges off
   const v = (data.value as Record<string, unknown> | null)?.[name];
-  return typeof v === "boolean" ? v : name === "sso";
+  return typeof v === "boolean" ? v : name !== "badges";
 }
 
 export async function log(admin: SupabaseClient, client: string, userId: string | null, purpose: string, fields: string[], result: string, reason?: string) {

@@ -10,8 +10,8 @@ import { unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
 // and an email. Push and email follow the member's choices in Settings; every email has a working unsubscribe.
 // Never throws. Runs on the server only (the in-app list can only be written with the server key).
 
-const KIND: Record<NotifyType, "message" | "lead" | "quote" | "request" | "record" | "workshop" | "application" | "staff"> = {
-  messages: "message", leads: "lead", quotes: "quote", requests: "request", records: "record", workshops: "workshop", applications: "application", staff: "staff",
+const KIND: Record<NotifyType, "message" | "lead" | "quote" | "request" | "record" | "workshop" | "application" | "staff" | "site"> = {
+  messages: "message", leads: "lead", quotes: "quote", requests: "request", records: "record", workshops: "workshop", applications: "application", staff: "staff", sites: "site",
 };
 // Before the 0053 database update the in-app list only knows the older kinds; these two are saved as a general notice.
 const OLD_KIND: Partial<Record<NotifyType, "notice">> = { applications: "notice", staff: "notice" };

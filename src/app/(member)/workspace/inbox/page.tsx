@@ -17,7 +17,7 @@ type Inquiry = { id: string; name: string; message: string; product_name: string
 type Note = { id: number; kind: string; title: string; body: string | null; url: string | null; created_at: string; read_at: string | null };
 const BACK = "/workspace/inbox";
 // What each notice is about, shown as a small label so the important ones stand out.
-const NOTE_LABEL: Record<string, string> = { application: "Your application", staff: "Admin alert", workshop: "Workshops", record: "Records", lead: "Lead", quote: "Quote", request: "Friend request", notice: "Update", message: "Message" };
+const NOTE_LABEL: Record<string, string> = { site: "NegosyoDepot", application: "Your application", staff: "Admin alert", workshop: "Workshops", record: "Records", lead: "Lead", quote: "Quote", request: "Friend request", notice: "Update", message: "Message" };
 const btn = "btn min-h-11 px-3 text-sm";
 
 function Section({ id, title, count, all, children }: { id: string; title: string; count: number; all?: { href: string; label: string }; children: React.ReactNode }) {
@@ -73,7 +73,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto max-w-2xl space-y-4">
       <Link href="/workspace" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary"><span aria-hidden>←</span> Workspace</Link>
       <h1 className="text-2xl font-extrabold sm:text-3xl">Business inbox</h1>
-      <p className="text-muted">Leads, quote requests, member requests, records, Friend requests and notifications in one place. Choose how we tell you in <Link href="/account/settings#notifications" className="font-semibold text-primary underline">Settings</Link>.</p>
+      <p className="text-muted">Leads, quote requests, member requests, records, Friend requests, notifications and NegosyoDepot alerts in one place. Choose how we tell you in <Link href="/account/settings#notifications" className="font-semibold text-primary underline">Settings</Link>.</p>
       {note && <div role="status"><Notice tone="ok">{note}</Notice></div>}
       <PushToggle userId={user.id} compact />
       {/* The number on the FLAME PH app icon: what is still waiting after this visit (notices are now seen). */}
@@ -139,7 +139,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
       <Section id="notifications" title="Notifications" count={unreadNotes}>
         {notesErr ? <p className="mt-2 text-sm text-muted">Notifications appear here after FLAME PH finishes a database update.</p>
-          : list.length === 0 ? <p className="mt-2 text-sm text-muted">Nothing yet. New leads, quote requests, Friend requests and updates on your applications show up here.</p> : (
+          : list.length === 0 ? <p className="mt-2 text-sm text-muted">Nothing yet. New leads, quote requests, Friend requests, updates on your applications and alerts from NegosyoDepot show up here.</p> : (
           <ul className="mt-1 divide-y divide-line">
             {list.map((n) => (
               <li key={n.id} className={n.read_at ? "" : "-mx-2 rounded-md border-l-4 border-primary bg-primary-soft px-2"}>
