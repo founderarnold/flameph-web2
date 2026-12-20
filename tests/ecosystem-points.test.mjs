@@ -48,10 +48,10 @@ test("points and caps match the database rules", () => {
 });
 
 test("levels go by points earned and say how far the next one is", () => {
-  assert.deepEqual(P.pointLevel(0), { name: "Ka-FLAME Starter", step: 1, of: 5, next: "Ka-FLAME Bronze", toNext: 100 });
+  assert.deepEqual(P.pointLevel(0), { name: "Ka-FLAME Starter", step: 1, of: 5, next: "Ka-FLAME Bronze", toNext: 100, min: 0, nextMin: 100 });
   assert.equal(P.pointLevel(100).name, "Ka-FLAME Bronze");
   assert.equal(P.pointLevel(299).toNext, 1);
-  assert.deepEqual(P.pointLevel(5000), { name: "Ka-FLAME Platinum", step: 5, of: 5, next: null, toNext: 0 });
+  assert.deepEqual(P.pointLevel(5000), { name: "Ka-FLAME Platinum", step: 5, of: 5, next: null, toNext: 0, min: 1500, nextMin: null });
   assert.equal(P.pointLevel(-5).name, "Ka-FLAME Starter");
 });
 

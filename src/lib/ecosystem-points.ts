@@ -30,7 +30,7 @@ export function pointLevel(earned: number) {
   const e = Math.max(0, Math.floor(Number(earned) || 0));
   const i = POINT_LEVELS.reduce((at, l, k) => (e >= l.min ? k : at), 0);
   const next = POINT_LEVELS[i + 1] ?? null;
-  return { name: POINT_LEVELS[i].name, step: i + 1, of: POINT_LEVELS.length, next: next?.name ?? null, toNext: next ? next.min - e : 0 };
+  return { name: POINT_LEVELS[i].name, step: i + 1, of: POINT_LEVELS.length, next: next?.name ?? null, toNext: next ? next.min - e : 0, min: POINT_LEVELS[i].min, nextMin: next?.min ?? null };
 }
 
 export type PointResult = "added" | "duplicate" | "capped" | "voided" | "already" | "missing" | "invalid" | "off" | "unknown_member" | "skipped" | "failed";
