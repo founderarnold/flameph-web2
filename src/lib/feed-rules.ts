@@ -21,6 +21,17 @@ export const REACTIONS = {
 export type ReactionKind = keyof typeof REACTIONS;
 export const isReaction = (v: unknown): v is ReactionKind => typeof v === "string" && v in REACTIONS;
 
+/** What a post's reaction buttons show: the member's own reaction and the count of each kind. */
+export type ShownReaction = { mine: ReactionKind | null; count: Record<ReactionKind, number> };
+/** After pressing `k`: pressing your current reaction takes it back, another one replaces it. Counts move with it. */
+export function nextReaction(now: ShownReaction, k: ReactionKind): ShownReaction {
+  const mine = now.mine === k ? null : k;
+  const count = { ...now.count };
+  if (now.mine) count[now.mine] = Math.max(0, count[now.mine] - 1);
+  if (mine) count[mine] += 1;
+  return { mine, count };
+}
+
 export const POST_MAX = 2000;
 export const COMMENT_MAX = 1000;
 export const PAGE_SIZE = 10;

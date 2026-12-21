@@ -112,10 +112,38 @@ test("Home feed: posts, comments, reactions, share, filters and Show older posts
   assert.match(home, /<PostCard /);
   assert.match(home, /<ActivityCard /);
   const card = await read("src/components/feed/PostCard.tsx");
-  assert.match(card, /action=\{reactToPost\}/);
+  assert.match(card, /<PostReactions /);
   assert.match(card, /<CommentForm /);
   assert.match(card, /<ShareButton /);
-  assert.match(card, /aria-pressed=\{stats\.mine === k\}/);
+  const reactions = await read("src/components/feed/PostReactions.tsx");
+  assert.match(reactions, /action=\{reactToPost\}/); // still a plain form before JavaScript loads
+  assert.match(reactions, /aria-pressed=\{mine === k\}/);
+});
+
+test("reacting and commenting never reload Home at a new address (owner, 21 Dec 2026: the feed went blank on phones)", async () => {
+  const reactions = await read("src/components/feed/PostReactions.tsx");
+  assert.match(reactions, /^"use client";/);
+  assert.match(reactions, /e\.preventDefault\(\)/); // the press is handled on the page, not by a form post
+  assert.match(reactions, /saveReaction\(postId, next\.mine\)/);
+  assert.match(reactions, /setShown\(saved\.current\)/); // goes back if it was not saved
+  const actions = await read("src/app/account/feed-actions.ts");
+  const save = actions.slice(actions.indexOf("export async function saveReaction"), actions.indexOf("export async function reactToPost"));
+  assert.doesNotMatch(save, /redirect\(|revalidatePath\(/);
+  const comment = actions.slice(actions.indexOf("export async function addComment"), actions.indexOf("export async function deleteComment"));
+  assert.doesNotMatch(comment, /redirect\(/);
+  assert.match(comment, /return \{ done: data\?\.status === "hidden" \? "comment-held" : "commented"/);
+  assert.match(await read("src/components/feed/CommentForm.tsx"), /DONE_TEXT\[state\.done\]/);
+});
+
+test("a reaction press: adds, replaces or takes back, and the counts follow", () => {
+  const zero = { mine: null, count: { like: 2, love: 0, helpful: 1 } };
+  const liked = R.nextReaction(zero, "like");
+  assert.deepEqual(liked, { mine: "like", count: { like: 3, love: 0, helpful: 1 } });
+  const loved = R.nextReaction(liked, "love");
+  assert.deepEqual(loved, { mine: "love", count: { like: 2, love: 1, helpful: 1 } });
+  assert.deepEqual(R.nextReaction(loved, "love"), { mine: null, count: { like: 2, love: 0, helpful: 1 } });
+  assert.deepEqual(R.nextReaction({ mine: "helpful", count: { like: 0, love: 0, helpful: 0 } }, "helpful").count.helpful, 0);
+  assert.deepEqual(zero.count, { like: 2, love: 0, helpful: 1 }); // the old state is left as it was
 });
 
 test("investor and funder posts always show the warning, on the post and its replies", async () => {
