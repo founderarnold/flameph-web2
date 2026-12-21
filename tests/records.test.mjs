@@ -52,11 +52,15 @@ test("padding: only the first 3 per pair count until both businesses are vetted;
   // Badge, reputation and points come from counted records only, so a void takes them back.
   assert.match(sql, /coalesce\(\(select r\.counted from public\.member_reputation\(uid\) r\), 0\) \* 20/);
   assert.equal(R.badgeLevel(0), null);
-  assert.equal(R.badgeLevel(1), "Bronze");
-  assert.equal(R.badgeLevel(5), "Silver");
-  assert.equal(R.badgeLevel(15), "Gold");
-  assert.equal(R.badgeLevel(40), "Platinum");
-  assert.equal(R.nextBadge(3).name, "Silver");
+  assert.equal(R.badgeLevel(1), "1+ deals");
+  assert.equal(R.badgeLevel(5), "5+ deals");
+  assert.equal(R.badgeLevel(15), "15+ deals");
+  assert.equal(R.badgeLevel(40), "40+ deals");
+  assert.equal(R.nextBadge(3).name, "5+ deals");
+  // The database still sends the old words; members never see them.
+  assert.equal(R.badgeLabel("Bronze"), "1+ deals");
+  assert.equal(R.badgeLabel("Platinum"), "40+ deals");
+  assert.equal(R.badgeLabel(null), null);
 });
 
 test("ratings and endorsement tags: same list in the app and the database; amounts are never verified", () => {

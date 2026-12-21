@@ -26,13 +26,19 @@ export const TAG_KEYS = Object.keys(RECORD_TAGS) as RecordTag[];
 export const MAX_TAGS = 5;
 export const cleanTags = (v: unknown[]): RecordTag[] => [...new Set(v.filter((t): t is RecordTag => typeof t === "string" && t in RECORD_TAGS))].slice(0, MAX_TAGS);
 
-/** Badge levels, from counted records only (so a voided record or one over the pair limit never earns a level). */
+/** Badge levels, from counted records only (so a voided record or one over the pair limit never earns a level). Named by
+ *  the number of confirmed deals; the old Bronze-to-Platinum names were removed 2026-12-21 so they are not mixed up with
+ *  reward point levels. The database (0025 ecosystem_badge_level) still returns the old words; badgeLabel() turns them
+ *  into these names, so no database update is needed. */
 export const BADGE_LEVELS = [
-  { min: 40, name: "Platinum" },
-  { min: 15, name: "Gold" },
-  { min: 5, name: "Silver" },
-  { min: 1, name: "Bronze" },
+  { min: 40, name: "40+ deals" },
+  { min: 15, name: "15+ deals" },
+  { min: 5, name: "5+ deals" },
+  { min: 1, name: "1+ deals" },
 ] as const;
+const OLD_BADGE_NAMES: Record<string, string> = { Platinum: "40+ deals", Gold: "15+ deals", Silver: "5+ deals", Bronze: "1+ deals" };
+/** The badge name to show, from what the database returns (old words or new). */
+export const badgeLabel = (v: string | null | undefined): string | null => (v ? OLD_BADGE_NAMES[v] ?? v : null);
 export const badgeLevel = (counted: number): string | null => BADGE_LEVELS.find((b) => counted >= b.min)?.name ?? null;
 export const nextBadge = (counted: number) => [...BADGE_LEVELS].reverse().find((b) => counted < b.min) ?? null;
 

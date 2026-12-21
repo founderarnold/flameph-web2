@@ -48,11 +48,11 @@ test("points and caps match the database rules", () => {
 });
 
 test("levels go by points earned and say how far the next one is", () => {
-  assert.deepEqual(P.pointLevel(0), { name: "Ka-FLAME Starter", step: 1, of: 5, next: "Ka-FLAME Bronze", toNext: 100, min: 0, nextMin: 100 });
-  assert.equal(P.pointLevel(100).name, "Ka-FLAME Bronze");
+  assert.deepEqual(P.pointLevel(0), { name: "Spark", step: 1, of: 5, next: "Kindle", toNext: 100, min: 0, nextMin: 100 });
+  assert.equal(P.pointLevel(100).name, "Kindle");
   assert.equal(P.pointLevel(299).toNext, 1);
-  assert.deepEqual(P.pointLevel(5000), { name: "Ka-FLAME Platinum", step: 5, of: 5, next: null, toNext: 0, min: 1500, nextMin: null });
-  assert.equal(P.pointLevel(-5).name, "Ka-FLAME Starter");
+  assert.deepEqual(P.pointLevel(5000), { name: "Beacon", step: 5, of: 5, next: null, toNext: 0, min: 1500, nextMin: null });
+  assert.equal(P.pointLevel(-5).name, "Spark");
 });
 
 test("event endpoint: signed single-use call, allowed sites, limits, switch, active members, log", () => {
@@ -94,4 +94,9 @@ test("Rewards shows the level and NegosyoDepot points", () => {
   assert.match(rewards, /pointLevel\(total\)/);
   assert.match(rewards, /NegosyoDepot activity/);
   assert.match(rewards, /ecosystem_point_events/);
+});
+
+test("one points system: no metal level names, four sites listed", () => {
+  for (const l of P.POINT_LEVELS) assert.doesNotMatch(l.name, /bronze|silver|gold|platinum/i);
+  assert.deepEqual(P.ECOSYSTEM_SITES.map((s) => s.name), ["FLAME PH", "NegosyoDepot", "MarketplacePH", "Manager's Pizza"]);
 });

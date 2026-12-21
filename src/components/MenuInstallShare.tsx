@@ -163,7 +163,7 @@ export function PointsTip({ signedIn }: { signedIn: boolean }) {
       ) : (
         <p className="mt-1"><Link href="/join" className="font-semibold text-primary underline">Join free</Link> to get your own invite link. Every friend who joins with it gives you <b>{p} points</b>.</p>
       )}
-      <p className="mt-1 text-muted">Use points on FLAME PH rewards like event perks, merch and partner discounts.{" "}
+      <p className="mt-1 text-muted">One balance on FLAME PH, NegosyoDepot, MarketplacePH and Manager&apos;s Pizza. Use your points anywhere in the FLAME PH ecosystem, on rewards like event perks, merch and partner discounts.{" "}
         <Link href={signedIn ? "/account/rewards#points-tips" : "/join"} className="font-semibold text-primary underline">{signedIn ? "See my points" : "Learn more"}</Link>
       </p>
     </div>
