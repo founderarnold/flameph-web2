@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth";
 import { getLang } from "@/lib/i18n";
 import { meta } from "@/lib/meta";
 import { CalculatorPicker } from "./CalculatorPicker";
+import type { SavedResult } from "@/lib/calculator-results";
 
 export const metadata = meta(
   "Free Business Calculators for MSMEs",
@@ -22,14 +23,21 @@ const NEXT_STEPS = [
 
 const FAQ = [
   { q: "Libre ba talaga?", a: "Oo. Libre para sa lahat ng FLAME PH members, at libre rin ang membership. Mag-sign in lang. Walang kailangang i-install; gumagana sa cellphone." },
-  { q: "Saan napupunta ang mga numero ko?", a: "Nananatili sa device mo. Hindi namin ipinapadala o sine-save ang mga inilagay mo sa calculator." },
+  { q: "Saan napupunta ang mga numero ko?", a: "Nananatili sa device mo. Hindi namin ipinapadala o sine-save ang mga inilagay mo sa calculator, maliban kung pindutin mo ang “I-save sa account” (Calculators Plus). Ikaw lang ang nakakakita ng mga na-save mo, hanggang i-share mo ang isa." },
+  { q: "Ano ang Calculators Plus?", a: "Kapag umabot ka na ng 100 reward points, puwede mong i-save ang resulta sa FLAME PH account mo, ikumpara ang hanggang 3 nang magkatabi, at i-share ang isa bilang link na may FLAME PH na larawan. Libre pa rin ang lahat ng calculator para sa lahat." },
   { q: "Tama ba ang SSS, PhilHealth at Pag-IBIG rates?", a: "Ginamit namin ang pinakabagong rate na alam namin at nakasulat ito sa ilalim ng calculator. I-verify pa rin sa accountant bago gamitin sa payroll." },
   { q: "Puwede bang i-PDF o i-share?", a: "Oo. Pindutin ang “I-download (PDF)” para i-save bilang PDF, o “I-share” para ipadala sa Messenger o Viber." },
 ];
 
 export default async function Page() {
-  const [lang, { user }] = await Promise.all([getLang(), getSession()]);
+  const [lang, { user, supabase }] = await Promise.all([getLang(), getSession()]);
   const signedIn = !!user;
+  // Calculators Plus (0062): points earned in total and this member's saved results. Before 0062 the list is empty.
+  const [pts, saved] = user && supabase ? await Promise.all([
+    supabase.rpc("member_points").then((r) => Number((Array.isArray(r.data) ? r.data[0] : r.data)?.earned ?? 0)),
+    supabase.from("calculator_results").select("id, calculator, title, lang, inputs, outputs, shared, created_at").eq("user_id", user.id)
+      .order("created_at", { ascending: false }).limit(60).then((r) => (r.data ?? []) as SavedResult[]),
+  ]) : [0, [] as SavedResult[]];
   return (
     <>
       <PageHero
@@ -51,7 +59,7 @@ export default async function Page() {
 
       <Section id="calculators" title="Pumili ng calculator" intro="Para sa sari-sari store, carinderia, online seller, service business, distributor at franchisee.">
         <Suspense fallback={<div className="card p-6 text-muted">Naglo-load ang calculator…</div>}>
-          <CalculatorPicker lang={lang === "fil" ? "tl" : undefined} signedIn={signedIn} />
+          <CalculatorPicker lang={lang === "fil" ? "tl" : undefined} signedIn={signedIn} earned={pts} saved={saved} />
         </Suspense>
         <p className="mt-3 text-sm text-muted">
           Tantiya lang ito para sa pagpaplano, hindi payong pang-buwis, legal o accounting. Kailangan ng eksperto?{" "}
@@ -74,7 +82,7 @@ export default async function Page() {
           ))}
         </div>
         <div className="mt-6">
-          <Notice tone="info">Ang mga calculator ay gumagana sa browser mo. Walang numerong ipinapadala sa FLAME PH.</Notice>
+          <Notice tone="info">Ang mga calculator ay gumagana sa browser mo. Walang numerong ipinapadala sa FLAME PH, maliban sa resultang ikaw mismo ang mag-save sa account mo.</Notice>
         </div>
       </Section>
     </>

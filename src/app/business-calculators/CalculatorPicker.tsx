@@ -5,17 +5,20 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CALCULATOR_GROUPS } from "@/lib/calculators";
+import { cleanResult, type CalcResult, type SavedResult } from "@/lib/calculator-results";
+import { CalcPlus } from "./CalcPlus";
 
 const ALL = CALCULATOR_GROUPS.flatMap((g) => g.items);
 const find = (id: string | null) => ALL.find((c) => c.id === id);
 
 // Calculators are standalone pages served to members at /calculators/<id>; they report their height so the iframe never scrolls inside.
-export function CalculatorPicker({ lang, signedIn }: { lang?: "tl"; signedIn: boolean }) {
+export function CalculatorPicker({ lang, signedIn, earned = 0, saved = [] }: { lang?: "tl"; signedIn: boolean; earned?: number; saved?: SavedResult[] }) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const [active, setActive] = useState(find(params.get("calc"))?.id ?? "markup-margin");
   const [height, setHeight] = useState(1100);
+  const [latest, setLatest] = useState<CalcResult | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const area = useRef<HTMLDivElement>(null);
 
@@ -30,6 +33,7 @@ export function CalculatorPicker({ lang, signedIn }: { lang?: "tl"; signedIn: bo
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
       if (e.data?.type === "flame-calc-height" && typeof e.data.height === "number") setHeight(Math.ceil(e.data.height));
+      if (e.data?.type === "flame-calc-result") setLatest(cleanResult(e.data));
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -37,6 +41,7 @@ export function CalculatorPicker({ lang, signedIn }: { lang?: "tl"; signedIn: bo
 
   const choose = (id: string) => {
     setActive(id);
+    setLatest(null);
     router.replace(`${pathname}?calc=${id}`, { scroll: false });
     area.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -97,6 +102,7 @@ export function CalculatorPicker({ lang, signedIn }: { lang?: "tl"; signedIn: bo
           </div>
         )}
       </div>
+      {signedIn && <CalcPlus calculator={active} calculatorTitle={current.title} latest={latest?.calculator === active ? latest : null} earned={earned} initial={saved} />}
     </>
   );
 }
