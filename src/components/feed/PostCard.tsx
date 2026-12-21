@@ -8,7 +8,8 @@ import { InvestorWarning } from "./InvestorWarning";
 import { ShareButton } from "./ShareButton";
 import { PostMedia } from "./PostMedia";
 import { INVESTOR_PROFILE_LABEL, REGISTRATION_LABEL_MEANING, registrationLabel, type InvestorLabel } from "@/lib/investor";
-import { postShareMessage, sharePath, sharedKind } from "@/lib/share-message";
+import { postShareMessage, previewAllowed, sharePath, sharedKind } from "@/lib/share-message";
+import { shareSig } from "@/lib/share-link-server";
 
 /** Link to the report form for one post, comment, member or listing. */
 export const reportHref = (type: string, id: string, back: string) => `/report?${new URLSearchParams({ type, id, back })}`;
@@ -80,7 +81,9 @@ export function PostCard({ post, stats, comments, viewerId, back, detail = false
   const investor = post.kind === "investor" || Boolean(post.author_investor);
   const mine = post.author_id === viewerId;
   // Shared links say what they are: from FLAME PH, the kind of post and who posted it (share-message.ts).
-  const share = postShareMessage({ kind: sharedKind(post.kind), investor, author: name, body: post.body });
+  // The author's own share link is signed, so its chat preview shows the post's first words and photo (share-link-server.ts).
+  const sig = mine && previewAllowed(post) ? shareSig(post.id, post.author_id) : "";
+  const share = postShareMessage({ kind: sharedKind(post.kind), investor, author: name, body: post.body, rich: Boolean(sig) });
   const total = stats.likes + stats.loves + stats.helpful;
   const count: Record<ReactionKind, number> = { like: stats.likes, love: stats.loves, helpful: stats.helpful };
   return (
@@ -123,7 +126,7 @@ export function PostCard({ post, stats, comments, viewerId, back, detail = false
             </form>
           ))}
           {detail ? <span /> : <Link href={`/posts/${post.id}#comments`} className="btn btn-ghost min-h-11 w-full flex-col gap-0 px-1 text-xs"><span aria-hidden className="text-base leading-none">💬</span>Comment</Link>}
-          <ShareButton path={sharePath(post.id, investor ? "investor" : sharedKind(post.kind))} title={share.title} text={share.text} />
+          <ShareButton path={sharePath(post.id, investor ? "investor" : sharedKind(post.kind), sig)} title={share.title} text={share.text} rich={Boolean(sig)} />
         </div>
       )}
 

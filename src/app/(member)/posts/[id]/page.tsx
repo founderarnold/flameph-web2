@@ -16,23 +16,35 @@ import { setPostShareSites } from "@/app/account/feed-actions";
 import { SHARE_SITES, SHARE_SITE_KEYS, cleanShareSites } from "@/lib/shared-stories";
 import { sharedKind, sharedPostPreview } from "@/lib/share-message";
 import { SharedPostWelcome } from "@/components/feed/SharedPostWelcome";
+import { loadSharedPeek } from "@/lib/share-link-server";
 
-// Shared links: members only, never indexed. The link preview in Messenger, Viber or Facebook says it is a FLAME PH post and
-// what kind (from ?k= in the link). It never reads the post, so no post text, name or photo is in the preview.
-export async function generateMetadata({ searchParams }: { searchParams: Promise<{ k?: string }> }) {
-  const { title, description } = sharedPostPreview(sharedKind((await searchParams).k));
-  return { title, description, robots: { index: false }, openGraph: { title, description, siteName: "FLAME PH", images: ["/brand/flameph-social-preview.png"] } };
+// Shared links: never indexed. The link preview in Messenger, Viber, WhatsApp or Facebook says it is a FLAME PH post and what
+// kind (from ?k= in the link). Only when the post's author shared it (signed s= in the link, share-link-server.ts) and the
+// post is for all members and not an investor or funder post does the preview show its first words, the author and a photo.
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ k?: string; s?: string }> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const kind = sharedKind(sp.k);
+  const peek = await loadSharedPeek(id, sp.s);
+  const { title, description } = peek ?? sharedPostPreview(kind);
+  const card = `/api/share-card?${new URLSearchParams({ id, k: peek?.kind ?? kind, ...(peek && sp.s ? { s: sp.s } : {}) })}`;
+  const images = [{ url: card, width: 1200, height: 630, alt: title }];
+  return {
+    title, description, robots: { index: false },
+    openGraph: { title, description, siteName: "FLAME PH", type: "article" as const, images },
+    twitter: { card: "summary_large_image" as const, title, description, images: [card] },
+  };
 }
 const COMMENTS_PAGE = 30;
 
 /** One member post with all its comments (members only). Shared links open here. */
-export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ before?: string; delete?: string; focus?: string; done?: string; note?: string; k?: string }> }) {
+export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ before?: string; delete?: string; focus?: string; done?: string; note?: string; k?: string; s?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  // Signed out (someone who got the link in a chat): a page that says what this is and asks them to log in. Nothing of the post shows.
+  // Signed out (someone who got the link in a chat): a page that says what this is and asks them to log in. Nothing of the post
+  // shows, except a short peek (first words, author, photo) when the author shared the link themselves.
   const session = await getSession();
-  if (!session.user || !session.supabase) return <SharedPostWelcome next={`/posts/${id}`} kind={sharedKind(sp.k)} />;
+  if (!session.user || !session.supabase) return <SharedPostWelcome next={`/posts/${id}`} kind={sharedKind(sp.k)} peek={await loadSharedPeek(id, sp.s)} />;
   const { supabase, user } = session;
   const post = await getPost(supabase, id);
   if (!post) notFound();

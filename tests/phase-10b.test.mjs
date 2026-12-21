@@ -120,20 +120,27 @@ test("the warning survives every rendering path", async () => {
   const page = await read("src/app/(member)/posts/[id]/page.tsx");
   assert.match(page, /\{investor && <div className="mt-2"><InvestorWarning compact \/><\/div>\}/);                         // top of the reply thread
   assert.match(page, /\{investor && comments\.length > 2 && <div className="mt-3"><InvestorWarning compact \/><\/div>\}/);   // bottom of a long thread
-  // Shared links: members only, never indexed. Signed out: a page saying what it is (no post content), then log in.
-  // The link preview says "Shared FLAME PH post: <kind>" from ?k= in the link only, never from the post.
+  // Shared links: members only, never indexed. Signed out: a page saying what it is, then log in.
+  // The link preview says "Shared FLAME PH post: <kind>" from ?k= in the link. Only a link the author shared (signed s=) may
+  // show the post's words and photo, and never for an investor or funder post (previewAllowed, rich link previews 22 Dec 2026).
   const meta = page.slice(page.indexOf("export async function generateMetadata"), page.indexOf("const COMMENTS_PAGE"));
-  assert.match(meta, /sharedPostPreview\(sharedKind\(\(await searchParams\)\.k\)\)/);
+  assert.match(meta, /const peek = await loadSharedPeek\(id, sp\.s\);/);
+  assert.match(meta, /peek \?\? sharedPostPreview\(kind\)/);
   assert.match(meta, /robots: \{ index: false \}/);
-  assert.doesNotMatch(meta, /getPost|supabase|params\)/);
-  assert.match(page, /if \(!session\.user \|\| !session\.supabase\) return <SharedPostWelcome next=\{`\/posts\/\$\{id\}`\} kind=\{sharedKind\(sp\.k\)\} \/>;/);
-  assert.ok(page.indexOf("SharedPostWelcome next") < page.indexOf("getPost(supabase"), "the post is never read for a signed-out visitor");
+  assert.doesNotMatch(meta, /getPost|supabase/);
+  const server = await read("src/lib/share-link-server.ts");
+  assert.match(server, /if \(!sigMatches\(sig, row\.id, row\.author_id\) \|\| !previewAllowed\(row\)\) return null;/);
+  assert.match(await read("src/lib/share-message.ts"), /p\.kind !== "investor" && !p\.author_investor/);
+  assert.match(page, /if \(!session\.user \|\| !session\.supabase\) return <SharedPostWelcome next=\{`\/posts\/\$\{id\}`\} kind=\{sharedKind\(sp\.k\)\} peek=\{await loadSharedPeek\(id, sp\.s\)\} \/>;/);
+  assert.ok(page.indexOf("SharedPostWelcome next") < page.indexOf("getPost(supabase"), "the full post is never read for a signed-out visitor");
   assert.match(await read("src/middleware.ts"), /"\/posts\/:path\*"/);
   // The share sheet and the copied link say it is a FLAME PH post, its kind and who posted it; an investor post adds the short warning and the reminder link.
-  assert.match(card, /<ShareButton path=\{sharePath\(post\.id, investor \? "investor" : sharedKind\(post\.kind\)\)\} title=\{share\.title\} text=\{share\.text\} \/>/);
+  assert.match(card, /const sig = mine && previewAllowed\(post\) \? shareSig\(post\.id, post\.author_id\) : "";/);
+  assert.match(card, /<ShareButton path=\{sharePath\(post\.id, investor \? "investor" : sharedKind\(post\.kind\), sig\)\} title=\{share\.title\} text=\{share\.text\} rich=\{Boolean\(sig\)\} \/>/);
   const share = await read("src/components/feed/ShareButton.tsx");
   assert.match(share, /navigator\.share\(text \? \{ title, text, url \} : \{ title, url \}\)/);
-  assert.match(share, /navigator\.clipboard\.writeText\(text \? `\$\{text\}\\n\\n\$\{url\}` : url\)/);
+  assert.match(share, /const full = text \? `\$\{text\}\\n\\n\$\{url\}` : url;/);
+  assert.match(share, /navigator\.clipboard\.writeText\(full\)/);
   // Emails: the weekly digest adds the full warning under an investor post's excerpt. Push never carries post text.
   const digest = await read("src/app/api/cron/digest/route.ts");
   assert.match(digest, /withWarning\(`- \$\{g\.author_name/);

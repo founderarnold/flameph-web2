@@ -21,6 +21,8 @@ export async function middleware(request: NextRequest) {
   if (path === "/api/ads/m") return response;
   // Shared stories (0060): read by the other FLAME PH sites, public and cached, so it never uses the sign-in.
   if (path === "/api/ecosystem/stories") return response;
+  // Shared post link previews: the picture chat apps fetch, public and cached, so it never uses the sign-in.
+  if (path === "/api/share-card") return response;
   const isHome = path === "/";
   const memberTab = MEMBER_REWRITES[path];
   // "?view=public" also opens the public page of a tab (/fulfillment, /pos, /bizconsult-ai, /academy, /volunteering) for members.
