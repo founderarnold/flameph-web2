@@ -109,8 +109,8 @@ export function Composer({ kind: startKind, category: startCategory, group = nul
 
       {check.kind === "investor" && (
         <div>
-          <p className="mb-2 text-sm font-semibold">{investorAuthor ? "Your profile type is Investor or funder, so this warning is always shown on your posts and their replies. It can't be removed or hidden:" : kind === "investor" ? "This warning is always shown on your post and its replies:" : "Your post mentions investment or funding, so this warning will be shown on it and its replies:"}</p>
-          <InvestorWarning />
+          <p className="mb-2 text-sm font-semibold">{investorAuthor ? "Your profile type is Investor or funder, so this warning is always shown on your posts and their replies. It can't be removed. Members see the short form, with the full reminder one tap away:" : kind === "investor" ? "This warning is always shown on your post and its replies. Members see the short form, with the full reminder one tap away:" : "Your post mentions investment or funding, so this warning will be shown on it and its replies. Members see the short form, with the full reminder one tap away:"}</p>
+          <InvestorWarning open />
         </div>
       )}
       {check.held && (

@@ -61,11 +61,6 @@ export const REGISTRATION_LABEL_MEANING_TL =
   "Hindi ito endorsement, rekomendasyon, pag-apruba o garantiya ng FLAME PH sa taong ito, sa negosyo nila, sa anumang alok o sa anumang kita. " +
   "Hindi sinusuri ng FLAME PH ang mga alok o kung sumusunod ang mga ito sa batas. Alamin muna sa SEC bago mag-invest.";
 
-/** Text for the phone's share sheet. An investor/funder post never leaves without the warning. */
-export function shareText(investor: boolean): string | undefined {
-  return investor ? `${INVESTOR_WARNING_EN}\n\n${INVESTOR_WARNING_TL}` : undefined;
-}
-
 /** For emails and other plain-text places: the excerpt, then the full warning in both languages. */
 export function withWarning(text: string, investor: boolean): string {
   return investor ? `${text}\n\n${INVESTOR_WARNING_EN}\n\n${INVESTOR_WARNING_TL}` : text;

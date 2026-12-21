@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { decodeCursor, encodeCursor } from "@/lib/feed-rules";
 import { COMMENT_COLUMNS, getPost, groupTags, investorLabels, missing0026, postExtras, statsOf, type FeedComment } from "@/lib/feed-data";
 import { relationship } from "@/lib/people";
@@ -14,16 +14,26 @@ import { Notice } from "@/components/ui";
 import { DONE_TEXT, type FeedDone } from "@/lib/member-shell";
 import { setPostShareSites } from "@/app/account/feed-actions";
 import { SHARE_SITES, SHARE_SITE_KEYS, cleanShareSites } from "@/lib/shared-stories";
+import { sharedKind, sharedPostPreview } from "@/lib/share-message";
+import { SharedPostWelcome } from "@/components/feed/SharedPostWelcome";
 
-export const metadata = { title: "Post", robots: { index: false } };
+// Shared links: members only, never indexed. The link preview in Messenger, Viber or Facebook says it is a FLAME PH post and
+// what kind (from ?k= in the link). It never reads the post, so no post text, name or photo is in the preview.
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ k?: string }> }) {
+  const { title, description } = sharedPostPreview(sharedKind((await searchParams).k));
+  return { title, description, robots: { index: false }, openGraph: { title, description, siteName: "FLAME PH", images: ["/brand/flameph-social-preview.png"] } };
+}
 const COMMENTS_PAGE = 30;
 
 /** One member post with all its comments (members only). Shared links open here. */
-export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ before?: string; delete?: string; focus?: string; done?: string; note?: string }> }) {
+export default async function PostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ before?: string; delete?: string; focus?: string; done?: string; note?: string; k?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { supabase, user } = await requireUser(`/posts/${id}`);
+  // Signed out (someone who got the link in a chat): a page that says what this is and asks them to log in. Nothing of the post shows.
+  const session = await getSession();
+  if (!session.user || !session.supabase) return <SharedPostWelcome next={`/posts/${id}`} kind={sharedKind(sp.k)} />;
+  const { supabase, user } = session;
   const post = await getPost(supabase, id);
   if (!post) notFound();
 

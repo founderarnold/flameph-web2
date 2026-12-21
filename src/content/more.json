@@ -205,6 +205,7 @@
     }
   ],
   "notListed": {
+    "/reminders/investor": "The full investor and funder reminder; opened from \"Read the full reminder\" on an investor or funder post, from shared post links and from the Community Guidelines.",
     "/partner-us/apply/[id]": "One member's own partner application; opened from My partner applications (/partner-us/apply).",
     "/get-involved/sponsor-event/applications/[app_id]": "One sponsor's own application and offer; opened from Your sponsor applications on Sponsor an Event (Workshop Pilot Phase 5).",
     "/account/campaigns": "Workshop Pilot campaign builder (Phase 6), behind the campaigns switch; opened from a confirmed sponsor application and Sponsor an Event. Not in menus during the pilot (no menu changes).",

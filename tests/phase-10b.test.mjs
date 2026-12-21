@@ -87,11 +87,25 @@ test("the warning: owner's exact words, English and Taglish, with no way to clos
   assert.match(L.INVESTOR_WARNING_EN, /^INVESTOR \/ FUNDER POST\. .*RA 8799.*No transaction is made within FLAME PH\.$/);
   assert.match(L.INVESTOR_WARNING_TL, /^POST NG INVESTOR \/ FUNDER\. .*Walang transaksyon na ginagawa sa loob ng FLAME PH\.$/);
   const box = await read("src/components/feed/InvestorWarning.tsx");
-  assert.doesNotMatch(box, /use client|onClick|useState|className=\{?[^"`]*props|hidden|<details|aria-hidden|display: ?none|dismiss/i);
+  // Owner request 21 Dec 2026: the short form always shows; the full text opens from "Read the full reminder" (no close button,
+  // no JavaScript, nothing the poster controls), and also has its own public page.
+  assert.doesNotMatch(box, /use client|onClick|useState|className=\{?[^"`]*props|aria-hidden="?true|display: ?none|dismiss/i);
+  assert.match(L.INVESTOR_SHORT_EN, /^Investor or funder post\. FLAME PH does not check or endorse this offer.*SEC/);
+  assert.match(L.INVESTOR_SHORT_TL, /Hindi sinusuri o ine-endorse ng FLAME PH.*SEC/);
+  assert.match(box, /<p><span aria-hidden>⚠️ <\/span><strong>\{INVESTOR_SHORT_EN\}<\/strong><\/p>\n\s*<p lang="fil" className="mt-1">\{INVESTOR_SHORT_TL\}<\/p>/);
+  assert.match(box, /<details open=\{open\}[^>]*>\s*<summary[^>]*>[\s\S]*Read the full reminder · Basahin ang buong paalala/);
   assert.match(box, /\{INVESTOR_WARNING_EN\}/);
   assert.match(box, /\{INVESTOR_WARNING_TL\}/);
-  // The only prop is "compact" (smaller text). The poster's text is plain text: no HTML or styling can reach the page.
-  assert.match(box, /\{ compact = false \}: \{ compact\?: boolean \}/);
+  assert.match(box, /href=\{INVESTOR_REMINDER_PATH\}/);
+  // Props: "compact" (smaller text) and "open" (full text showing at first). The poster's text is plain text: no HTML or styling can reach the page.
+  assert.match(box, /\{ compact = false, open = false \}: \{ compact\?: boolean; open\?: boolean \}/);
+  const reminder = await read("src/app/reminders/investor/page.tsx");
+  assert.match(reminder, /\{INVESTOR_WARNING_EN\}/);
+  assert.match(reminder, /\{INVESTOR_WARNING_TL\}/);
+  assert.equal(L.INVESTOR_REMINDER_PATH, "/reminders/investor");
+  // The poster sees the full text before posting, and so does a member choosing the Investor or funder profile type.
+  assert.match(await read("src/components/feed/Composer.tsx"), /<InvestorWarning open \/>/);
+  assert.match(await read("src/components/profile/ProfileTypePicker.tsx"), /<InvestorWarning compact open \/>/);
   for (const f of ["src/components/feed/PostCard.tsx", "src/app/(member)/posts/[id]/page.tsx", "src/app/forum/[category]/page.tsx"]) {
     assert.doesNotMatch(await read(f), /dangerouslySetInnerHTML/, f);
   }
@@ -106,17 +120,20 @@ test("the warning survives every rendering path", async () => {
   const page = await read("src/app/(member)/posts/[id]/page.tsx");
   assert.match(page, /\{investor && <div className="mt-2"><InvestorWarning compact \/><\/div>\}/);                         // top of the reply thread
   assert.match(page, /\{investor && comments\.length > 2 && <div className="mt-3"><InvestorWarning compact \/><\/div>\}/);   // bottom of a long thread
-  // Shared links: members only (sign-in first), never indexed, and no post text in the link preview.
-  assert.match(page, /export const metadata = \{ title: "Post", robots: \{ index: false \} \};/);
-  assert.doesNotMatch(page, /generateMetadata/);
+  // Shared links: members only, never indexed. Signed out: a page saying what it is (no post content), then log in.
+  // The link preview says "Shared FLAME PH post: <kind>" from ?k= in the link only, never from the post.
+  const meta = page.slice(page.indexOf("export async function generateMetadata"), page.indexOf("const COMMENTS_PAGE"));
+  assert.match(meta, /sharedPostPreview\(sharedKind\(\(await searchParams\)\.k\)\)/);
+  assert.match(meta, /robots: \{ index: false \}/);
+  assert.doesNotMatch(meta, /getPost|supabase|params\)/);
+  assert.match(page, /if \(!session\.user \|\| !session\.supabase\) return <SharedPostWelcome next=\{`\/posts\/\$\{id\}`\} kind=\{sharedKind\(sp\.k\)\} \/>;/);
+  assert.ok(page.indexOf("SharedPostWelcome next") < page.indexOf("getPost(supabase"), "the post is never read for a signed-out visitor");
   assert.match(await read("src/middleware.ts"), /"\/posts\/:path\*"/);
-  // The share sheet and the copied link carry the full warning in both languages.
-  assert.match(card, /<ShareButton path=\{`\/posts\/\$\{post\.id\}`\} title=\{investor \? `Investor or funder post by \$\{name\}` : title\} text=\{shareText\(investor\)\} \/>/);
+  // The share sheet and the copied link say it is a FLAME PH post, its kind and who posted it; an investor post adds the short warning and the reminder link.
+  assert.match(card, /<ShareButton path=\{sharePath\(post\.id, investor \? "investor" : sharedKind\(post\.kind\)\)\} title=\{share\.title\} text=\{share\.text\} \/>/);
   const share = await read("src/components/feed/ShareButton.tsx");
   assert.match(share, /navigator\.share\(text \? \{ title, text, url \} : \{ title, url \}\)/);
   assert.match(share, /navigator\.clipboard\.writeText\(text \? `\$\{text\}\\n\\n\$\{url\}` : url\)/);
-  assert.equal(I.shareText(true), `${L.INVESTOR_WARNING_EN}\n\n${L.INVESTOR_WARNING_TL}`);
-  assert.equal(I.shareText(false), undefined);
   // Emails: the weekly digest adds the full warning under an investor post's excerpt. Push never carries post text.
   const digest = await read("src/app/api/cron/digest/route.ts");
   assert.match(digest, /withWarning\(`- \$\{g\.author_name/);

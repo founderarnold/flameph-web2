@@ -3,7 +3,8 @@ import { useState } from "react";
 
 /**
  * Share a post: the phone's share sheet (Messenger, Viber, SMS…) where there is one, otherwise copy the link.
- * text: for an investor/funder post, the full warning in English and Taglish travels with the link (and is copied with it).
+ * text: a note saying the post comes from FLAME PH, its kind and who posted it (share-message.ts); for an investor/funder post
+ * it carries the short warning and the link to the full reminder. It travels with the link and is copied with it.
  */
 export function ShareButton({ path, title, text }: { path: string; title: string; text?: string }) {
   const [msg, setMsg] = useState("");
@@ -12,7 +13,7 @@ export function ShareButton({ path, title, text }: { path: string; title: string
     try {
       if (navigator.share) { await navigator.share(text ? { title, text, url } : { title, url }); return; }
       await navigator.clipboard.writeText(text ? `${text}\n\n${url}` : url);
-      setMsg(text ? "Link copied with the investor warning. Only FLAME PH members can open it." : "Link copied. Only FLAME PH members can open it.");
+      setMsg("Link copied, with a note saying it is a FLAME PH post and what kind. Only FLAME PH members can open it.");
     } catch {
       // The member closed the share sheet.
     }
