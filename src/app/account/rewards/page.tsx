@@ -7,7 +7,7 @@ import { mediaUrl } from "@/lib/content";
 import { Notice } from "@/components/ui";
 import { redeemReward } from "../actions";
 import { reputation } from "@/lib/records-server";
-import { FLAME_POINTS, POINT_UNLOCKS, pointLevel, pointUnlocks, SITE_POINTS, SOCIAL_POINTS_DAY } from "@/lib/ecosystem-points";
+import { FLAME_POINTS, MINISITE_PASS, minisitePass, POINT_UNLOCKS, pointLevel, pointUnlocks, SITE_POINTS, SOCIAL_POINTS_DAY } from "@/lib/ecosystem-points";
 import { EcosystemPointsNote } from "@/components/EcosystemPointsNote";
 
 export default async function Rewards({ searchParams }: { searchParams: Promise<{ redeem?: string }> }) {
@@ -43,6 +43,8 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
   const events = ((siteRows ?? []) as { client: string; event_type: string; points: number; created_at: string }[]);
   const weekAgo = Date.now() - 7 * 86400000;
   const thisWeek = events.filter((x) => Date.parse(x.created_at) >= weekAgo).reduce((sum, x) => sum + Number(x.points || 0), 0);
+  const monthAgo = Date.now() - MINISITE_PASS.days * 86400000;
+  const last30 = events.filter((x) => Date.parse(x.created_at) >= monthAgo).reduce((sum, x) => sum + Number(x.points || 0), 0);
   const site = events.filter((x) => x.client !== "flameph");
   const siteTotal = site.reduce((sum, x) => sum + Number(x.points || 0), 0);
   const activity = events.filter((x) => x.client === "flameph");
@@ -102,6 +104,10 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
                   <span className={`text-sm font-bold ${st.unlocked ? "text-ok" : "text-muted"}`}>{st.unlocked ? (st.live ? "Unlocked" : "Unlocked · opens soon") : `${st.toGo} more points`}</span>
                 </div>
                 <p className="text-sm text-muted">{u.tool}: {u.extras}.</p>
+                {u.key === "minisite_plus" && st.unlocked && (() => {
+                  const pass = minisitePass(total, last30);
+                  return <p className="mt-1 text-sm font-semibold" data-minisite-pass>{pass.active ? `Your pass renews: you earned ${pass.last30} points in the last 30 days.` : `Earn ${pass.toRenew} more points this month to keep your 30-day pass going.`}</p>;
+                })()}
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`${u.name} progress`} aria-valuemin={0} aria-valuemax={u.min} aria-valuenow={Math.min(total, u.min)}>
                   <div className={`h-full rounded-full ${st.unlocked ? "bg-ok" : "bg-flame"}`} style={{ width: `${Math.max(3, Math.min(100, Math.round((total / u.min) * 100)))}%` }} />
                 </div>
