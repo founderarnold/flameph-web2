@@ -50,7 +50,7 @@ export const SOCIAL_POINTS_DAY = 60;
  */
 export const POINT_UNLOCKS = [
   { key: "calculators_plus", min: 100, name: "Calculators Plus", tool: "Business calculators", extras: "Save your results to your account and compare them side by side", live: false },
-  { key: "minisite_plus", min: 300, name: "Mini website Plus", tool: "Mini website", extras: "More pages, more themes, and no FLAME PH footer", live: false },
+  { key: "minisite_plus", min: 300, name: "Mini website Plus", tool: "Mini website", extras: "The Basic plan free for 30 days at a time: no FLAME PH badge, a sales funnel section, more benefits and FAQs, more AI rewrites and a premium address. It renews while you earn 50 points a month", live: true },
   { key: "pos_plus", min: 750, name: "POS Plus", tool: "FLAME POS", extras: "More staff accounts and more branches", live: false },
 ] as const;
 export type UnlockKey = (typeof POINT_UNLOCKS)[number]["key"];
@@ -59,6 +59,20 @@ export type UnlockKey = (typeof POINT_UNLOCKS)[number]["key"];
 export function pointUnlocks(earned: number) {
   const e = Math.max(0, Math.floor(Number(earned) || 0));
   return POINT_UNLOCKS.map((u) => ({ key: u.key, name: u.name, min: u.min, unlocked: e >= u.min, toGo: Math.max(0, u.min - e), live: u.live as boolean }));
+}
+
+/**
+ * Mini website Plus is a 30-day pass (owner, 21 Dec 2026): the Basic plan of the mini website builder, free, for members
+ * with 300 points earned in total. Each pass lasts 30 days and renews while the member stays active: at least 50 points
+ * earned in the last 30 days. A member who stops earning keeps the pass until it ends, and can always pay for Basic.
+ */
+export const MINISITE_PASS = { min: 300, days: 30, activeMin: 50 };
+
+/** Whether a member qualifies for a new or renewed 30-day pass now. */
+export function minisitePass(earned: number, last30: number) {
+  const e = Math.max(0, Math.floor(Number(earned) || 0)), r = Math.max(0, Math.floor(Number(last30) || 0));
+  const unlocked = e >= MINISITE_PASS.min;
+  return { unlocked, active: unlocked && r >= MINISITE_PASS.activeMin, last30: r, toUnlock: Math.max(0, MINISITE_PASS.min - e), toRenew: Math.max(0, MINISITE_PASS.activeMin - r) };
 }
 
 /** Levels go by points earned in total (spending points never lowers a level). Precious metal and gem names (owner,

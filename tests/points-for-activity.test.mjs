@@ -118,3 +118,16 @@ test("earning is visible: +N points pop-up, unlock card, this week's points", as
   assert.match(rewards, /to go for \{nextUnlock\.name\}/);
   assert.match(digest, /You earned \$\{pts\} reward points this week/);
 });
+
+test("mini website pass: 300 in total to unlock, renews with 50 in the last 30 days", async () => {
+  assert.deepEqual(P.MINISITE_PASS, { min: 300, days: 30, activeMin: 50 });
+  assert.deepEqual(P.minisitePass(299, 500), { unlocked: false, active: false, last30: 500, toUnlock: 1, toRenew: 0 });
+  assert.equal(P.minisitePass(300, 50).active, true);
+  assert.deepEqual(P.minisitePass(900, 10), { unlocked: true, active: false, last30: 10, toUnlock: 0, toRenew: 40 });
+  const route = await read("src/app/api/pages/pass/route.ts");
+  assert.match(route, /verifySiteMessage\(PAGES_CLIENT, "pass", token\)/);
+  assert.match(route, /member_id_for_verified_email/);
+  assert.match(route, /status !== "active"/);
+  assert.doesNotMatch(route, /full_name|member_code|balance/);
+  assert.match(rewards, /data-minisite-pass/);
+});
