@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { recordPostShare } from "@/app/account/feed-actions";
 
 /**
  * Share a post: the phone's share sheet (Messenger, Viber, SMS…) where there is one; otherwise a short list of chat apps
@@ -7,8 +8,9 @@ import { useEffect, useRef, useState } from "react";
  * text: a note saying the post comes from FLAME PH, its kind and who posted it (share-message.ts); for an investor/funder post
  * it carries the short warning and the link to the full reminder. It travels with the link and is copied with it.
  * rich: the author's own signed link, whose chat preview shows the post's first words and photo (share-link-server.ts).
+ * postId: the post, so a share (share sheet, a chat app or Copy link) earns reward points (0061). Saved in the background.
  */
-export function ShareButton({ path, title, text, rich = false }: { path: string; title: string; text?: string; rich?: boolean }) {
+export function ShareButton({ path, title, text, rich = false, postId }: { path: string; title: string; text?: string; rich?: boolean; postId?: string }) {
   const [msg, setMsg] = useState("");
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
@@ -24,10 +26,11 @@ export function ShareButton({ path, title, text, rich = false }: { path: string;
   }, [open]);
 
   const full = text ? `${text}\n\n${url}` : url;
+  const shared = () => { if (postId) void recordPostShare(postId).catch(() => {}); };
   const share = async () => {
     setMsg("");
     if (typeof navigator.share === "function") {
-      try { await navigator.share(text ? { title, text, url } : { title, url }); return; } catch (e) {
+      try { await navigator.share(text ? { title, text, url } : { title, url }); shared(); return; } catch (e) {
         // The member closed the share sheet: nothing to do. Any other failure: show the list instead.
         if ((e as Error)?.name === "AbortError") return;
       }
@@ -37,6 +40,7 @@ export function ShareButton({ path, title, text, rich = false }: { path: string;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(full);
+      shared();
       setMsg(rich ? "Link copied with a note. The chat will show a preview of your post." : "Link copied, with a note saying it is a FLAME PH post and what kind. Only FLAME PH members can open it.");
     } catch {
       setMsg("Could not copy. Press and hold the link in your address bar to copy it.");
@@ -66,7 +70,7 @@ export function ShareButton({ path, title, text, rich = false }: { path: string;
           <p className="px-1 pb-2 text-xs text-muted">{rich ? "Your post's first words and photo show in the chat preview." : "The chat shows a FLAME PH card with the kind of post. Members log in to read it."}</p>
           <div className="grid grid-cols-2 gap-1">
             {apps.map((a) => (
-              <a key={a.label} href={a.href} target={a.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => setOpen(false)}
+              <a key={a.label} href={a.href} target={a.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" onClick={() => { shared(); setOpen(false); }}
                 className="btn btn-outline min-h-11 px-2 text-sm">{a.label}</a>
             ))}
           </div>

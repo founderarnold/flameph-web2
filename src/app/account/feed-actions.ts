@@ -151,3 +151,20 @@ export async function reactToPost(fd: FormData) {
   else await requireUser("/home");
   redirect(withFocus(back(fd), postId ? `post-${postId}` : "feed-stream"));
 }
+
+/**
+ * The Share button tells FLAME PH a member shared a post (0061), so the database can give the reward points: 2 to the
+ * member who shares, 1 to the author when someone else shares it. One row per member and post, so sharing the same post
+ * again adds nothing. Members may only add their own row, for a post they can see. Never shows an error: sharing works
+ * the same whether or not this is saved.
+ */
+export async function recordPostShare(postId: string): Promise<void> {
+  const id = uuid(typeof postId === "string" ? postId.slice(0, 40) : "");
+  if (!id) return;
+  try {
+    const { supabase, user } = await requireUser("/home");
+    await supabase.from("post_shares").upsert({ post_id: id, user_id: user.id }, { onConflict: "post_id,user_id", ignoreDuplicates: true });
+  } catch {
+    // Signed out or the table isn't there yet (before 0061): nothing to record.
+  }
+}

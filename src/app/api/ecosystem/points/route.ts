@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
 import { log, readSiteCall, switchOn, userForSub, validSub } from "@/lib/ecosystem-sso";
-import { pointLevel, POINT_SOURCES } from "@/lib/ecosystem-points";
+import { pointLevel, pointUnlocks, POINT_SOURCES } from "@/lib/ecosystem-points";
 
 const HUB = "https://www.flameph.org";
 
@@ -10,8 +10,9 @@ const HUB = "https://www.flameph.org";
  * A member's own FLAME PH points, for another FLAME PH site to show that member (NegosyoDepot's Me tab). Server-to-server
  * only, signed with the site's key, single use (readSiteCall). The site shows the answer only to that signed-in member.
  *   POST { client, token }   token purpose "points", claims { sub }
- * Answers { found, balance, earned, level, fromSite, code, invite, redeem } or { found: false }.
+ * Answers { found, balance, earned, level, unlocks, fromSite, code, invite, redeem } or { found: false }.
  *   level     the points level (by points earned in total) and how many points to the next one
+ *   unlocks   the Plus extras points unlock (0061): [{ key, name, min, unlocked, toGo, live }]
  *   fromSite  points counted from this site's events
  *   code      the member's FLAME PH member code, so the site can show the member their own invite link
  *   invite    that invite link on flameph.org; redeem: the Rewards page
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
   const code = typeof profile.member_code === "string" && /^FP-\d{1,10}$/.test(profile.member_code) ? profile.member_code : null;
   await log(admin, call.client, userId, "points_check", ["balance", "level", "member_code"], "ok");
   return NextResponse.json({
-    found: true, balance, earned, level: pointLevel(earned),
+    found: true, balance, earned, level: pointLevel(earned), unlocks: pointUnlocks(earned),
     fromSite: ((site ?? []) as { points: number }[]).reduce((s, x) => s + Number(x.points || 0), 0),
     code, invite: code ? `${HUB}/join?ref=${code}` : null, redeem: `${HUB}/account/rewards`,
   }, { headers: { "Cache-Control": "no-store" } });

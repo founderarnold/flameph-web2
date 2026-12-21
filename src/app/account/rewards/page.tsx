@@ -7,7 +7,7 @@ import { mediaUrl } from "@/lib/content";
 import { Notice } from "@/components/ui";
 import { redeemReward } from "../actions";
 import { reputation } from "@/lib/records-server";
-import { pointLevel, SITE_POINTS } from "@/lib/ecosystem-points";
+import { FLAME_POINTS, POINT_UNLOCKS, pointLevel, pointUnlocks, SITE_POINTS, SOCIAL_POINTS_DAY } from "@/lib/ecosystem-points";
 import { EcosystemPointsNote } from "@/components/EcosystemPointsNote";
 
 export default async function Rewards({ searchParams }: { searchParams: Promise<{ redeem?: string }> }) {
@@ -26,8 +26,8 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     supabase.from("reward_items").select("*").eq("published", true).order("points_cost").limit(100),
     supabase.from("reward_redemptions").select("id, item_title, points, status, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
     reputation(supabase, user.id),
-    // Points from NegosyoDepot (0059). Before that update the table is missing and this is simply empty.
-    supabase.from("ecosystem_point_events").select("event_type, points").eq("user_id", user.id).eq("status", "counted"),
+    // Points from NegosyoDepot (0059) and from FLAME PH activity (0061). Before 0059 the table is missing and this is empty.
+    supabase.from("ecosystem_point_events").select("client, event_type, points").eq("user_id", user.id).eq("status", "counted"),
   ]);
   const n = {
     referral: Number(refs.data ?? 0), review: reviews.count ?? 0, event: regs.count ?? 0, milestone: ms.count ?? 0, deal: deals.count ?? 0, record: rep?.counted ?? 0,
@@ -40,10 +40,14 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     { key: "deal" as const, label: "Buy-together deals joined", hint: "Save money with other members." },
     { key: "record" as const, label: "Transaction records counted", hint: "Deals both members confirmed. A voided record no longer counts." },
   ];
-  const site = ((siteRows ?? []) as { event_type: string; points: number }[]);
+  const events = ((siteRows ?? []) as { client: string; event_type: string; points: number }[]);
+  const site = events.filter((x) => x.client !== "flameph");
   const siteTotal = site.reduce((sum, x) => sum + Number(x.points || 0), 0);
-  const total = rows.reduce((s, r) => s + n[r.key] * POINTS[r.key], 0) + siteTotal;
+  const activity = events.filter((x) => x.client === "flameph");
+  const activityTotal = activity.reduce((sum, x) => sum + Number(x.points || 0), 0);
+  const total = rows.reduce((s, r) => s + n[r.key] * POINTS[r.key], 0) + siteTotal + activityTotal;
   const level = pointLevel(total);
+  const unlocks = pointUnlocks(total);
   const balance = Number((Array.isArray(pts) ? pts[0] : pts)?.balance ?? total);
   const spent = total - balance;
   type Item = { id: string; title: string; description: string | null; points_cost: number; stock: number | null; photo_path: string | null };
@@ -73,6 +77,28 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
         <p className="mt-2 text-[15px]" data-points-level><b>Level: {level.name}</b>{level.next ? <span className="text-muted"> · {level.toNext} more points to {level.next}</span> : null}</p>
       </section>
 
+      <section className="card p-5" data-point-unlocks>
+        <h2 className="text-xl font-extrabold">Unlock Plus extras with points</h2>
+        <p className="mt-1 text-muted">FLAME POS, the business calculators and your mini website stay free. Points you earn unlock extras on top, and they stay unlocked even after you use points on rewards.</p>
+        <ul className="mt-3 space-y-3">
+          {POINT_UNLOCKS.map((u, i) => {
+            const st = unlocks[i];
+            return (
+              <li key={u.key} className="rounded-xl border border-line p-3" data-unlock={u.key}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold">{u.name} <span className="font-normal text-muted">· {u.min} points</span></p>
+                  <span className={`text-sm font-bold ${st.unlocked ? "text-ok" : "text-muted"}`}>{st.unlocked ? (st.live ? "Unlocked" : "Unlocked · opens soon") : `${st.toGo} more points`}</span>
+                </div>
+                <p className="text-sm text-muted">{u.tool}: {u.extras}.</p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`${u.name} progress`} aria-valuemin={0} aria-valuemax={u.min} aria-valuenow={Math.min(total, u.min)}>
+                  <div className={`h-full rounded-full ${st.unlocked ? "bg-ok" : "bg-flame"}`} style={{ width: `${Math.max(3, Math.min(100, Math.round((total / u.min) * 100)))}%` }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
       <EcosystemPointsNote />
 
       <section className="card p-5">
@@ -98,6 +124,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
         <ul className="mt-3 space-y-2 text-[15px]">
           <li>💡 <b>Invite friends.</b> {POINTS.referral} points for every friend who joins with your link and confirms their email. 10 friends = {POINTS.referral * 10} points.</li>
           <li>💡 <b>Join events and trainings</b> ({POINTS.event} points each), <b>write reviews</b> for other members ({POINTS.review}), <b>reach growth milestones</b> ({POINTS.milestone}) and <b>join buy-together deals</b> ({POINTS.deal}).</li>
+          <li>💡 <b>Be active on FLAME PH.</b> {FLAME_POINTS.member_profile_complete.points} points for a complete profile, {FLAME_POINTS.business_listed.points} for each business in the directory (up to 3), {FLAME_POINTS.mph_store_opened.total} for opening your MarketplacePH storefront, {FLAME_POINTS.group_buy_posted.points} for starting a group buy, {FLAME_POINTS.post_created.points} for a post ({FLAME_POINTS.post_created.points + FLAME_POINTS.post_media.points} with a photo or video), {FLAME_POINTS.story_shared.points} for showing it as a story, {FLAME_POINTS.friend_added.points} for a new friend, and 1 for each follow, like, love or comment you give and each follower, like, love or share you get. Sharing a post gives {FLAME_POINTS.post_shared.points}. Up to {SOCIAL_POINTS_DAY} points a day from social activity, and 100 a day in all. Unliking, unfollowing or deleting takes the points back.</li>
           <li>💡 <b>Use NegosyoDepot.</b> {SITE_POINTS.first_listing_approved.points} points when your first listing is approved, {SITE_POINTS.deal_confirmed.points} for each deal both sides confirm, {SITE_POINTS.quote_answered_fast.points} for answering a quote request within 48 hours, and {SITE_POINTS.referral_first_listing.points} when a friend you invited gets their first listing approved. Up to 100 points a day from NegosyoDepot.</li>
           <li>🎁 <b>Use them anywhere in the FLAME PH ecosystem</b>, on rewards below, like event perks and priority booths, FLAME PH merch and partner discounts. FLAME PH adds new ways to use points for activities, features and events over time.</li>
           <li>📌 Points have no cash value and can&apos;t be sold or transferred. A friend counts once, and only when they really join.</li>
@@ -147,6 +174,13 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
                   <td className="px-4 py-2 text-right font-bold tabular-nums">{n[r.key] * POINTS[r.key]}</td>
                 </tr>
               ))}
+              {activityTotal > 0 && (
+                <tr className="border-b border-line last:border-0" data-activity-points>
+                  <td className="px-4 py-2"><p className="font-semibold">FLAME PH activity</p><p className="text-sm text-muted">Your profile, businesses, posts, stories, friends, follows, likes, comments, shares, group buys and MarketplacePH storefront.</p></td>
+                  <td className="px-4 py-2 text-right tabular-nums">{activity.length}</td>
+                  <td className="px-4 py-2 text-right font-bold tabular-nums">{activityTotal}</td>
+                </tr>
+              )}
               {siteTotal > 0 && (
                 <tr className="border-b border-line last:border-0" data-site-points>
                   <td className="px-4 py-2"><p className="font-semibold">NegosyoDepot activity</p><p className="text-sm text-muted">Listings approved, quick quote answers and deals confirmed on NegosyoDepot. A cancelled deal no longer counts.</p></td>
