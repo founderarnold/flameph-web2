@@ -19,6 +19,8 @@ export async function middleware(request: NextRequest) {
   if (path === "/api/monitor") return response;
   // Workshop Pilot Phase 8: sponsor / ad view and click counts (/api/ads/m) never use the sign-in either.
   if (path === "/api/ads/m") return response;
+  // Shared stories (0060): read by the other FLAME PH sites, public and cached, so it never uses the sign-in.
+  if (path === "/api/ecosystem/stories") return response;
   const isHome = path === "/";
   const memberTab = MEMBER_REWRITES[path];
   // "?view=public" also opens the public page of a tab (/fulfillment, /pos, /bizconsult-ai, /academy, /volunteering) for members.

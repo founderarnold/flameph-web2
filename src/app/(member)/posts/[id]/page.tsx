@@ -12,6 +12,8 @@ import { InvestorWarning } from "@/components/feed/InvestorWarning";
 import { FeedFocus } from "@/components/shell/FeedFocus";
 import { Notice } from "@/components/ui";
 import { DONE_TEXT, type FeedDone } from "@/lib/member-shell";
+import { setPostShareSites } from "@/app/account/feed-actions";
+import { SHARE_SITES, SHARE_SITE_KEYS, cleanShareSites } from "@/lib/shared-stories";
 
 export const metadata = { title: "Post", robots: { index: false } };
 const COMMENTS_PAGE = 30;
@@ -48,6 +50,11 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const done = sp.done && sp.done in DONE_TEXT ? (sp.done as FeedDone) : null;
   const investor = post.kind === "investor" || Boolean(post.author_investor);
   const labels = await investorLabels(supabase, [post, ...comments]);
+  // Shared stories (0060): the author sees where the post also shows and can change it. Before 0060: nothing shown.
+  const canShare = mine && post.status === "published" && (post.audience ?? "members") === "members" && !post.group_id;
+  const shared = canShare
+    ? await supabase.from("feed_posts").select("share_sites").eq("id", id).maybeSingle().then((r) => (r.error ? null : cleanShareSites((r.data?.share_sites as string[] | null) ?? [])))
+    : null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -57,6 +64,26 @@ export default async function PostPage({ params, searchParams }: { params: Promi
       {done && <div role="status"><Notice tone="ok">{DONE_TEXT[done]}</Notice></div>}
       {note && <div role="status"><Notice tone="ok">{note}</Notice></div>}
       <PostCard post={post} stats={statsOf(extras.stats, id)} comments={[]} viewerId={user.id} back={back} detail confirmDelete={sp.delete === "1"} group={post.group_id ? groups.get(post.group_id) : null} labels={labels} />
+      {shared && (
+        <section aria-labelledby="share-h" data-post="share-sites" className="card p-4">
+          <h2 id="share-h" className="font-bold">Also show on other FLAME PH sites</h2>
+          <p className="mt-1 text-sm text-muted">{shared.length ? `Your photo or video shows in the Stories row of ${shared.map((k) => SHARE_SITES[k].label).join(", ")} for 3 days after you posted. Anyone visiting those sites can see it.` : "Only on flameph.org now. Tick a site to show your photo or video in its Stories row for 3 days after you posted. Anyone visiting that site can see it."}</p>
+          <form action={setPostShareSites} className="mt-2 space-y-2">
+            <input type="hidden" name="post_id" value={id} />
+            <div className="grid gap-2 sm:grid-cols-3">
+              {SHARE_SITE_KEYS.map((k) => (
+                <label key={k} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold">
+                  <input type="checkbox" name="share_sites" value={k} defaultChecked={shared.includes(k)} className="size-5" />{SHARE_SITES[k].label}
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn btn-primary min-h-11">Save</button>
+              {shared.length > 0 && <button formAction={setPostShareSites} name="stop" value="1" className="btn btn-outline min-h-11" formNoValidate>Stop showing on other sites</button>}
+            </div>
+          </form>
+        </section>
+      )}
       {rel && (
         <section aria-labelledby="author-h" className="card p-4">
           <h2 id="author-h" className="mb-2 text-sm font-bold">Connect with {post.author_name ?? "this member"}</h2>
