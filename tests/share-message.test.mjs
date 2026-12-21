@@ -59,3 +59,44 @@ test("signed-out visitors see a plain welcome, not the post and not a bare log-i
   assert.match(w, /never asks for your password, PIN or OTP/);
   assert.doesNotMatch(w, /supabase|getPost|body/);
 });
+
+// Rich link previews (owner request 22 Dec 2026): a member's own shared post shows its first words and photo in the chat.
+test("only the author's signed link may show the post, and only a post for all members that is not an investor post", () => {
+  assert.equal(S.sharePath("abc", "offer", "x+y/z"), "/posts/abc?k=offer&s=x%2By%2Fz");
+  assert.equal(S.sharePath("abc", "offer", ""), "/posts/abc?k=offer");
+  const ok = { kind: "offer", status: "published", audience: "members", group_id: null, author_investor: false };
+  assert.equal(S.previewAllowed(ok), true);
+  assert.equal(S.previewAllowed({ ...ok, audience: undefined }), true);
+  assert.equal(S.previewAllowed({ ...ok, audience: "friends" }), false);
+  assert.equal(S.previewAllowed({ ...ok, group_id: "g1" }), false);
+  assert.equal(S.previewAllowed({ ...ok, status: "held" }), false);
+  assert.equal(S.previewAllowed({ ...ok, status: "hidden" }), false);
+  assert.equal(S.previewAllowed({ ...ok, kind: "investor" }), false);
+  assert.equal(S.previewAllowed({ ...ok, author_investor: true }), false);
+});
+
+test("the rich preview names the author and kind and quotes the first words, without links", () => {
+  const long = `Fresh pandesal every morning ${"and more bread ".repeat(30)} https://x.example`;
+  const p = S.richPostPreview({ kind: "offer", author: "Juan's Bakery", body: long });
+  assert.equal(p.title, "Juan's Bakery on FLAME PH: Offer");
+  assert.match(p.description, /^“Fresh pandesal every morning.*…”$/);
+  assert.ok(p.excerpt.length <= S.PREVIEW_MAX);
+  assert.doesNotMatch(p.description, /x\.example/);
+  assert.match(S.richPostPreview({ kind: "update", author: "Ana", body: "https://only.link" }).description, /Ana shared an update on FLAME PH/);
+  const m = S.postShareMessage({ kind: "offer", investor: false, author: "Ana", body: "Hi", rich: true });
+  assert.match(m.text.split("\n").at(-1), /with a preview of the post/);
+});
+
+test("the server signs and checks the author's link, reads the post live, and the card is public but cached briefly", async () => {
+  const server = await read("src/lib/share-link-server.ts");
+  assert.match(server, /^import "server-only";/);
+  assert.match(server, /createHmac\("sha256", k\)\.update\(`flameph-share-v1:\$\{postId\}:\$\{authorId\}`\)/);
+  assert.match(server, /timingSafeEqual/);
+  assert.match(server, /\.select\("status"\)\.eq\("id", row\.author_id\)/);
+  const route = await read("src/app/api/share-card/route.tsx");
+  assert.match(route, /loadSharedPeek\(url\.searchParams\.get\("id"\) \?\? "", url\.searchParams\.get\("s"\)\)/);
+  assert.match(route, /s-maxage=600/);
+  assert.match(await read("src/middleware.ts"), /if \(path === "\/api\/share-card"\) return response;/);
+  const w = await read("src/components/feed/SharedPostWelcome.tsx");
+  assert.match(w, /peek\?: SharedPeek \| null/);
+});
