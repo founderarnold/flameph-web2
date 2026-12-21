@@ -49,7 +49,7 @@ export const SOCIAL_POINTS_DAY = 60;
  * extras (each tool reads the unlock from FLAME PH); members see "opens soon" until then, and keep the unlock.
  */
 export const POINT_UNLOCKS = [
-  { key: "calculators_plus", min: 100, name: "Calculators Plus", tool: "Business calculators", extras: "Save your results to your account and compare them side by side", live: false },
+  { key: "calculators_plus", min: 100, name: "Calculators Plus", tool: "Business calculators", extras: "Save your results to your account, compare 3 side by side and share one", live: true },
   { key: "minisite_plus", min: 300, name: "Mini website Plus", tool: "Mini website", extras: "The Basic plan free for 30 days at a time: no FLAME PH badge, a sales funnel section, more benefits and FAQs, more AI rewrites and a premium address. It renews while you earn 50 points a month", live: true },
   { key: "pos_plus", min: 750, name: "POS Plus", tool: "FLAME POS", extras: "More staff accounts and more branches", live: false },
 ] as const;

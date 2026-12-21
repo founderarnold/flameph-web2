@@ -54,7 +54,7 @@ test("daily limits in the database match the words on screen", () => {
 test("unlocks: 100, 300 and 750 points earned in total; spending never locks again", () => {
   assert.deepEqual(P.POINT_UNLOCKS.map((u) => [u.key, u.min]), [["calculators_plus", 100], ["minisite_plus", 300], ["pos_plus", 750]]);
   assert.deepEqual(P.pointUnlocks(0).map((u) => u.unlocked), [false, false, false]);
-  assert.deepEqual(P.pointUnlocks(99)[0], { key: "calculators_plus", name: "Calculators Plus", min: 100, unlocked: false, toGo: 1, live: false });
+  assert.deepEqual(P.pointUnlocks(99)[0], { key: "calculators_plus", name: "Calculators Plus", min: 100, unlocked: false, toGo: 1, live: true });
   assert.deepEqual(P.pointUnlocks(300).map((u) => u.unlocked), [true, true, false]);
   assert.deepEqual(P.pointUnlocks(5000).map((u) => u.toGo), [0, 0, 0]);
   assert.equal(P.pointUnlocks(-3)[0].toGo, 100);
