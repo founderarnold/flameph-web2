@@ -131,3 +131,13 @@ test("mini website pass: 300 in total to unlock, renews with 50 in the last 30 d
   assert.doesNotMatch(route, /full_name|member_code|balance/);
   assert.match(rewards, /data-minisite-pass/);
 });
+
+test("POS Plus check for FLAME POS: signed, by verified email, nothing else about the member", async () => {
+  const route = await read("src/app/api/pos/plus/route.ts");
+  assert.match(route, /verifySiteMessage\("flamepos", "plus", token\)/);
+  assert.match(route, /member_id_for_verified_email/);
+  assert.doesNotMatch(route, /full_name|member_code|balance/);
+  assert.equal(P.POINT_UNLOCKS.find((u) => u.key === "pos_plus").min, 750);
+  // POS stays unlimited: Plus never mentions limits on staff or branches.
+  assert.doesNotMatch(P.POINT_UNLOCKS.find((u) => u.key === "pos_plus").extras, /more staff|more branches/i);
+});
