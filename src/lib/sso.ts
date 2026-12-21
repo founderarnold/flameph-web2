@@ -49,6 +49,27 @@ export const CLIENTS: Record<string, Client> = {
   },
 };
 
+/**
+ * Preview testing only. On a Vercel Preview deployment of this site (VERCEL_ENV=preview), a site's own preview may sign
+ * in here instead of its live address: set SSO_PREVIEW_ORIGIN_<SITE> (for example SSO_PREVIEW_ORIGIN_NEGOSYODEPOT) to
+ * that preview's fixed https address. The site then gets only that address (callback + return). Production never
+ * reads these, so www.flameph.org only ever returns visitors to the real sites.
+ */
+export function previewClients(clients: Record<string, Client>, env: Record<string, string | undefined> = process.env): Record<string, Client> {
+  if (env.VERCEL_ENV !== "preview") return clients;
+  const out: Record<string, Client> = {};
+  for (const [name, c] of Object.entries(clients)) {
+    let origin: string | null = null;
+    try {
+      const u = new URL(env[`SSO_PREVIEW_ORIGIN_${name.toUpperCase()}`] ?? "");
+      if (u.protocol === "https:" && !u.username && !u.password) origin = u.origin;
+    } catch {}
+    out[name] = origin ? { ...c, callback: `${origin}/auth/flame`, origins: [origin] } : c;
+  }
+  return out;
+}
+Object.assign(CLIENTS, previewClients(CLIENTS));
+
 export type SsoClaims = { iss: string; aud: string; email: string; name?: string; iat: number; exp: number };
 
 /** The secret shared with one site (its own, or SSO_SECRET). */

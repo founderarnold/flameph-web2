@@ -280,3 +280,22 @@ test("Manager's Pizza site: one-time tickets with the browser check, its own key
   assert.match(out, /signSiteCall\("logout", \{\}\)/);
   assert.equal(typeof mp.signToken, "undefined", "the old token signer is gone");
 });
+
+test("preview-only: a site's preview address is accepted only on a Vercel Preview of FLAME PH", () => {
+  const live = hub.CLIENTS.negosyodepot;
+  const set = { SSO_PREVIEW_ORIGIN_NEGOSYODEPOT: "https://negosyodepot-git-x-founderarnold.vercel.app/path" };
+  // This test run (and Production) keeps the live addresses.
+  assert.equal(live.callback, "https://www.negosyodepot.com/auth/flame");
+  assert.equal(hub.allowedReturn("negosyodepot", "https://negosyodepot-git-x-founderarnold.vercel.app/"), null);
+  for (const env of [set, { ...set, VERCEL_ENV: "production" }, { ...set, VERCEL_ENV: "development" }]) {
+    assert.deepEqual(hub.previewClients(hub.CLIENTS, env), hub.CLIENTS, JSON.stringify(env));
+  }
+  const p = hub.previewClients(hub.CLIENTS, { ...set, VERCEL_ENV: "preview" });
+  assert.equal(p.negosyodepot.callback, "https://negosyodepot-git-x-founderarnold.vercel.app/auth/flame");
+  assert.deepEqual(p.negosyodepot.origins, ["https://negosyodepot-git-x-founderarnold.vercel.app"], "only the preview, not the live site");
+  assert.equal(p.negosyodepot.secretEnv, live.secretEnv, "same key setting");
+  assert.deepEqual(p.marketplaceph, hub.CLIENTS.marketplaceph, "other sites unchanged");
+  for (const bad of ["http://x.vercel.app", "https://u:p@x.vercel.app", "nonsense"]) {
+    assert.deepEqual(hub.previewClients(hub.CLIENTS, { VERCEL_ENV: "preview", SSO_PREVIEW_ORIGIN_NEGOSYODEPOT: bad }).negosyodepot, live, bad);
+  }
+});
