@@ -9,10 +9,13 @@ import { INVESTOR_GROUP } from "@/lib/groups";
 import { InvestorWarning } from "./InvestorWarning";
 import { MediaPicker } from "./MediaPicker";
 import { parseMedia } from "@/lib/post-media";
+import { SHARE_SITES, SHARE_SITE_KEYS, type ShareSite } from "@/lib/shared-stories";
 
 /** The New Post composer. Opens straight away; publishing returns the member to the feed, scrolled to the new post. */
-export function Composer({ kind: startKind, category: startCategory, group = null, friendsAvailable = false, userId = null, investorAuthor = false }: {
+export function Composer({ kind: startKind, category: startCategory, group = null, friendsAvailable = false, userId = null, investorAuthor = false, share: startShare = [] }: {
   kind: PostKind; category: string; group?: { slug: string; name: string } | null; friendsAvailable?: boolean; userId?: string | null;
+  /** Sites already ticked under "Also show on" (from "Create story" on that site). */
+  share?: ShareSite[];
   /** The member's profile type is "Investor or funder": every post they make is an investor/funder post (0026). */
   investorAuthor?: boolean;
 }) {
@@ -20,6 +23,9 @@ export function Composer({ kind: startKind, category: startCategory, group = nul
   const [kind, setKind] = useState<PostKind>((state.values?.kind as PostKind) ?? startKind);
   const [body, setBody] = useState(state.values?.body ?? "");
   const [audience, setAudience] = useState<Audience>((state.values?.audience as Audience) || "members");
+  const [share, setShare] = useState<ShareSite[]>(state.values ? (state.values.share_sites ?? "").split(",").filter((x): x is ShareSite => x in SHARE_SITES) : startShare);
+  const canShare = !group && audience === "members";
+  const toggleShare = (k: ShareSite, on: boolean) => setShare((cur) => SHARE_SITE_KEYS.filter((x) => (x === k ? on : cur.includes(x))));
   const check = classifyPost(body, group?.slug === INVESTOR_GROUP ? "investor" : kind, investorAuthor);
   const links = linkCount(body);
   return (
@@ -81,6 +87,23 @@ export function Composer({ kind: startKind, category: startCategory, group = nul
               </label>
             ))}
           </div>
+        </fieldset>
+      )}
+
+      {canShare && (
+        // Shared stories (0060, owner 20 Dec 2026): show this post on the other FLAME PH sites too. Off unless ticked.
+        <fieldset data-composer="share-sites" className="rounded-xl border border-line p-3">
+          <legend className="label px-1">Also show on other FLAME PH sites</legend>
+          <p className="text-sm text-muted">Your photo or video shows in the Stories row of the sites you tick, with your name and the first line of your post, for 3 days. <strong className="text-fg">Anyone visiting those sites can see it</strong>, signed in or not. Posts without a photo or video are not shown there.</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {SHARE_SITE_KEYS.map((k) => (
+              <label key={k} className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-sm ${share.includes(k) ? "border-primary bg-primary-soft" : "border-line"}`}>
+                <input type="checkbox" name="share_sites" value={k} checked={share.includes(k)} onChange={(e) => toggleShare(k, e.target.checked)} className="mt-0.5 size-5 shrink-0" />
+                <span><span className="block font-semibold">{SHARE_SITES[k].label}</span><span className="block text-xs text-muted">{SHARE_SITES[k].text}</span></span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted">You can stop showing it there anytime from your post.</p>
         </fieldset>
       )}
 

@@ -5,6 +5,10 @@ export const NOTES: Record<string, string> = {
   "request-sent": "Friend request sent. You'll be Friends once they accept.",
   friends: "You're now Friends. You can see each other's Friend-only posts.",
   removed: "Done.",
+  // Shared stories (0060).
+  "share-saved": "Saved. Your post shows as a story on the sites you picked, for 3 days after you posted it.",
+  "share-stopped": "Done. Your post no longer shows on the other FLAME PH sites.",
+  "share-failed": "That did not save. Please try again in a moment.",
   declined: "Request declined. They aren't told.",
   cancelled: "Request cancelled.",
   unfriended: "You're no longer Friends. You still follow each other unless you unfollow.",

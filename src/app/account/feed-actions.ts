@@ -7,6 +7,7 @@ import { safeNext } from "@/lib/safe-next";
 import { COMMENT_MAX, POST_ERRORS, POST_MAX, isAudience, isPostKind, isReaction, parseCategory, postErrorCode } from "@/lib/feed-rules";
 import { isGroupSlug } from "@/lib/groups";
 import { parseMedia, videoLink } from "@/lib/post-media";
+import { cleanShareSites } from "@/lib/shared-stories";
 
 const s = (v: FormDataEntryValue | null, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const uuid = (v: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null);
@@ -25,7 +26,9 @@ export async function createPost(_: FormState, fd: FormData): Promise<FormState>
   const media = parseMedia(s(fd.get("media"), 4000), user.id);
   const rawLink = s(fd.get("video_url"), 400);
   const link = videoLink(rawLink);
-  const values = { body: raw, kind, category: s(fd.get("category"), 200), audience, group: groupSlug, media: JSON.stringify(media), video_url: rawLink };
+  // "Also show on" other FLAME PH sites (0060). Never for Friends-only or group posts (the database checks it too).
+  const share = (isAudience(audience) && audience !== "members") || isGroupSlug(groupSlug) ? [] : cleanShareSites(fd.getAll("share_sites"));
+  const values = { body: raw, kind, category: s(fd.get("category"), 200), audience, group: groupSlug, media: JSON.stringify(media), video_url: rawLink, share_sites: share.join(",") };
   if (rawLink && !link) return { error: POST_ERRORS.bad_video_link, values };
   if (link && media.some((m) => m.type === "video")) return { error: POST_ERRORS.one_video, values };
   if (!cat) return { error: POST_ERRORS.category, values };
@@ -42,11 +45,28 @@ export async function createPost(_: FormState, fd: FormData): Promise<FormState>
     if (!g) return { error: POST_ERRORS.no_such_group, values };
     row.group_id = g.id;
   }
-  const { data, error } = await supabase.from("feed_posts").insert(row).select("id, status").single();
+  if (share.length) row.share_sites = share;
+  let { data, error } = await supabase.from("feed_posts").insert(row).select("id, status").single();
+  // Before the 0060 database update the column is missing: post anyway, on flameph.org only.
+  if (share.length && error && /share_sites/.test(error.message)) {
+    delete row.share_sites;
+    ({ data, error } = await supabase.from("feed_posts").insert(row).select("id, status").single());
+  }
   if (error || !data) return { error: POST_ERRORS[postErrorCode(error?.message)], values };
   revalidatePath("/home");
   revalidatePath("/forum", "layout");
   redirect(feedResult(data.status === "held" ? "post-held" : "posted", `post-${data.id}`));
+}
+
+/** Change which other FLAME PH sites show your post as a story, or stop showing it there (an empty choice). */
+export async function setPostShareSites(fd: FormData) {
+  const { supabase } = await requireUser("/home");
+  const id = uuid(s(fd.get("post_id"), 40));
+  if (!id) redirect("/home");
+  const sites = fd.get("stop") === "1" ? [] : cleanShareSites(fd.getAll("share_sites"));
+  const { error } = await supabase.rpc("set_post_share_sites", { p_post: id, p_sites: sites });
+  revalidatePath(`/posts/${id}`);
+  redirect(`/posts/${id}?note=${error ? "share-failed" : sites.length ? "share-saved" : "share-stopped"}`);
 }
 
 /** Delete your own post (admins can delete any). Asked twice: the first press only opens the confirmation. */

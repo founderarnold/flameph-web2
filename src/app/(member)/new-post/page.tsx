@@ -6,19 +6,24 @@ import { Notice } from "@/components/ui";
 import { JoinLeave } from "@/components/people/JoinLeave";
 import { getGroup } from "@/lib/groups-data";
 import { isGroupSlug } from "@/lib/groups";
+import { cleanShareSites } from "@/lib/shared-stories";
 
 export const metadata = { title: "New Post" };
 
 /** New Post tab: opens the composer directly. Publishing returns the member to the Home feed, scrolled to the new post. */
-export default async function NewPostTab({ searchParams }: { searchParams: Promise<{ kind?: string; industry?: string; group?: string }> }) {
-  const { supabase, user } = await requireUser("/new-post");
+export default async function NewPostTab({ searchParams }: { searchParams: Promise<{ kind?: string; industry?: string; group?: string; share?: string | string[] }> }) {
   const sp = await searchParams;
+  const shareAsked = typeof sp.share === "string" && /^[a-z,]{1,60}$/.test(sp.share) ? sp.share : "";
+  // Keep "Create story" from another site's choice through sign-in.
+  const { supabase, user } = await requireUser(shareAsked ? `/new-post?share=${shareAsked}` : "/new-post");
   const [{ data: p }, { data: biz }, friendsCheck, found] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
     supabase.from("businesses").select("sector, subsector").eq("owner_id", user.id).limit(1).maybeSingle(),
     supabase.from("friendships").select("status", { count: "exact", head: true }).limit(1),
     isGroupSlug(sp.group) ? getGroup(supabase, sp.group, user.id) : Promise.resolve(null),
   ]);
+  // "Create story" on NegosyoDepot, MarketplacePH or Manager's Pizza opens here with that site already ticked.
+  const share = cleanShareSites(([] as string[]).concat(sp.share ?? []).flatMap((x) => x.split(",")));
   const group = found?.group ? { slug: found.group.slug, name: found.group.name } : null;
   // Start on the industry the member works in: the one asked for, their business's, or the first they picked.
   const picked = [sp.industry, biz?.sector, ...((p?.industries as string[] | undefined) ?? [])].find((x) => x && INDUSTRY_NAMES.includes(x));
@@ -32,7 +37,7 @@ export default async function NewPostTab({ searchParams }: { searchParams: Promi
           <JoinLeave slug={group.slug} member={false} name={group.name} back={`/new-post?group=${group.slug}`} /></div>
       )}
       <div className="card p-4 sm:p-5">
-        <Composer kind={isPostKind(sp.kind) ? sp.kind : "update"} category={category} group={group && found?.member ? group : null} friendsAvailable={!friendsCheck.error} userId={user.id} investorAuthor={p?.member_type === "investor_funder"} />
+        <Composer kind={isPostKind(sp.kind) ? sp.kind : "update"} category={category} group={group && found?.member ? group : null} friendsAvailable={!friendsCheck.error} userId={user.id} investorAuthor={p?.member_type === "investor_funder"} share={share} />
       </div>
     </div>
   );
