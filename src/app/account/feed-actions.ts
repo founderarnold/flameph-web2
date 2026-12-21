@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { feedResult, withFocus } from "@/lib/member-shell";
 import { safeNext } from "@/lib/safe-next";
-import { COMMENT_MAX, POST_ERRORS, POST_MAX, isAudience, isPostKind, isReaction, parseCategory, postErrorCode } from "@/lib/feed-rules";
+import { COMMENT_MAX, POST_ERRORS, POST_MAX, isAudience, isPostKind, isReaction, parseCategory, postErrorCode, type ReactionKind } from "@/lib/feed-rules";
 import { isGroupSlug } from "@/lib/groups";
 import { parseMedia, videoLink } from "@/lib/post-media";
 import { cleanShareSites } from "@/lib/shared-stories";
@@ -13,7 +13,7 @@ const s = (v: FormDataEntryValue | null, max = 300) => (typeof v === "string" ? 
 const uuid = (v: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null);
 const back = (fd: FormData) => safeNext(s(fd.get("back")), "/home");
 
-export type FormState = { error?: string; values?: Record<string, string> };
+export type FormState = { error?: string; values?: Record<string, string>; done?: "commented" | "comment-held"; at?: number };
 
 /** New Post: publish, then go back to the feed scrolled to the new post. */
 export async function createPost(_: FormState, fd: FormData): Promise<FormState> {
@@ -85,7 +85,11 @@ export async function deletePost(fd: FormData) {
   redirect(feedResult("post-deleted"));
 }
 
-/** Comment, then back to where the member was, scrolled to the post. */
+/**
+ * Comment. The page the member is on refreshes where it is (same address, same scroll) with the new comment, and the
+ * form says it was posted. It used to send the member to a new address, which on phones blanked the Home feed (owner,
+ * 21 Dec 2026).
+ */
 export async function addComment(_: FormState, fd: FormData): Promise<FormState> {
   const { supabase } = await requireUser("/home");
   const postId = uuid(s(fd.get("post_id"), 40));
@@ -97,8 +101,10 @@ export async function addComment(_: FormState, fd: FormData): Promise<FormState>
   if (error) return { error: POST_ERRORS[postErrorCode(error.message)], values: { body } };
   revalidatePath("/home");
   revalidatePath(`/posts/${postId}`);
+  const here = back(fd).split(/[?#]/)[0];
+  if (here !== "/home") revalidatePath(here);
   // A reply that promises returns or recruits is held for a moderator (0026), like other held replies (0019).
-  redirect(withFocus(back(fd), `post-${postId}`, data?.status === "hidden" ? "comment-held" : "commented"));
+  return { done: data?.status === "hidden" ? "comment-held" : "commented", at: Date.now() };
 }
 
 export async function deleteComment(fd: FormData) {
@@ -110,18 +116,38 @@ export async function deleteComment(fd: FormData) {
   redirect(withFocus(back(fd), postId ? `post-${postId}` : "feed-stream"));
 }
 
-/** React to a post. Pressing your current reaction again takes it back. */
-export async function reactToPost(fd: FormData) {
+/** Save the member's reaction on a post: a kind, or null to take it back. True when the database took it. */
+async function writeReaction(postId: string, kind: ReactionKind | null): Promise<boolean> {
   const { supabase, user } = await requireUser("/home");
+  if (!kind) {
+    const { error } = await supabase.from("feed_reactions").delete().eq("post_id", postId).eq("user_id", user.id);
+    return !error;
+  }
+  // Change an existing reaction, or add one. (Members may only change the kind, so no upsert.)
+  const { data, error } = await supabase.from("feed_reactions").update({ kind }).eq("post_id", postId).eq("user_id", user.id).select("post_id");
+  if (error) return false;
+  if (data?.length) return true;
+  const { error: added } = await supabase.from("feed_reactions").insert({ post_id: postId, user_id: user.id, kind });
+  return !added;
+}
+
+/**
+ * React from the page (owner, 21 Dec 2026: on phones the Home feed went blank and the reaction showed late).
+ * The button shows the new reaction at once and this saves it in the background: no reload, no new address, no scroll
+ * jump. Returns whether it was saved, so the button can go back if it was not.
+ */
+export async function saveReaction(postId: string, kind: string | null): Promise<{ ok: boolean }> {
+  const id = uuid(typeof postId === "string" ? postId.slice(0, 40) : "");
+  const next = kind === null ? null : isReaction(kind) ? kind : undefined;
+  if (!id || next === undefined) return { ok: false };
+  return { ok: await writeReaction(id, next) };
+}
+
+/** React to a post before the page's JavaScript has loaded (a plain form). Pressing your current reaction again takes it back. */
+export async function reactToPost(fd: FormData) {
   const postId = uuid(s(fd.get("post_id"), 40));
   const kind = s(fd.get("kind"), 20);
-  if (postId && isReaction(kind)) {
-    if (s(fd.get("current"), 20) === kind) await supabase.from("feed_reactions").delete().eq("post_id", postId).eq("user_id", user.id);
-    else {
-      // Change an existing reaction, or add one. (Members may only change the kind, so no upsert.)
-      const { data } = await supabase.from("feed_reactions").update({ kind }).eq("post_id", postId).eq("user_id", user.id).select("post_id");
-      if (!data?.length) await supabase.from("feed_reactions").insert({ post_id: postId, user_id: user.id, kind });
-    }
-  }
+  if (postId && isReaction(kind)) await writeReaction(postId, s(fd.get("current"), 20) === kind ? null : kind);
+  else await requireUser("/home");
   redirect(withFocus(back(fd), postId ? `post-${postId}` : "feed-stream"));
 }

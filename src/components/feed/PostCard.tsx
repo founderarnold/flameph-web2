@@ -2,11 +2,12 @@ import Link from "next/link";
 import { Avatar } from "@/components/ui";
 import { POST_KINDS, REACTIONS, splitLinks, timeAgo, type ReactionKind } from "@/lib/feed-rules";
 import type { FeedComment, FeedPost, GroupTag, PostStats } from "@/lib/feed-data";
-import { deleteComment, deletePost, reactToPost } from "@/app/account/feed-actions";
+import { deleteComment, deletePost } from "@/app/account/feed-actions";
 import { CommentForm } from "./CommentForm";
 import { InvestorWarning } from "./InvestorWarning";
 import { ShareButton } from "./ShareButton";
 import { PostMedia } from "./PostMedia";
+import { PostReactions } from "./PostReactions";
 import { INVESTOR_PROFILE_LABEL, REGISTRATION_LABEL_MEANING, registrationLabel, type InvestorLabel } from "@/lib/investor";
 import { postShareMessage, sharePath, sharedKind } from "@/lib/share-message";
 
@@ -69,7 +70,7 @@ export function CommentItem({ c, viewerId, postAuthorId, back, investor, labels 
   );
 }
 
-/** One member post: who, what, the reactions, comments and sharing. Every button is a plain form, so it works before JavaScript loads. */
+/** One member post: who, what, the reactions, comments and sharing. Every button is a plain form too, so it works before JavaScript loads. */
 export function PostCard({ post, stats, comments, viewerId, back, detail = false, confirmDelete = false, group = null, labels }: {
   post: FeedPost; stats: PostStats; comments: FeedComment[]; viewerId: string; back: string; detail?: boolean; confirmDelete?: boolean; group?: GroupTag | null;
   /** Registration labels of investor/funder authors (investorLabels in feed-data). */
@@ -104,27 +105,17 @@ export function PostCard({ post, stats, comments, viewerId, back, detail = false
         <p className="mt-2 text-sm"><Link href={`/fulfillment#offer-${post.id}`} className="font-semibold text-primary underline">See all fulfillment offers</Link></p>
       )}
 
-      <p className="mt-3 text-xs text-muted">
-        {total > 0 && <span>{(Object.keys(REACTIONS) as ReactionKind[]).filter((k) => count[k] > 0).map((k) => `${REACTIONS[k].emoji} ${count[k]}`).join("  ")}</span>}
-        {total > 0 && stats.comments > 0 && " · "}
-        {stats.comments > 0 && <Link href={`/posts/${post.id}`} className="underline">{stats.comments} comment{stats.comments === 1 ? "" : "s"}</Link>}
-      </p>
-
-      {post.status === "published" && (
-        <div className="mt-2 grid grid-cols-5 gap-1 border-t border-line pt-2">
-          {(Object.keys(REACTIONS) as ReactionKind[]).map((k) => (
-            <form key={k} action={reactToPost}>
-              <input type="hidden" name="post_id" value={post.id} /><input type="hidden" name="kind" value={k} />
-              <input type="hidden" name="current" value={stats.mine ?? ""} /><input type="hidden" name="back" value={back} />
-              <button aria-pressed={stats.mine === k} aria-label={`${REACTIONS[k].label}${count[k] ? `, ${count[k]}` : ""}`}
-                className={`btn min-h-11 w-full flex-col gap-0 px-1 text-xs ${stats.mine === k ? "btn-outline border-primary text-primary" : "btn-ghost"}`}>
-                <span aria-hidden className="text-base leading-none">{REACTIONS[k].emoji}</span><span aria-hidden>{REACTIONS[k].label}</span>
-              </button>
-            </form>
-          ))}
+      {post.status === "published" ? (
+        <PostReactions postId={post.id} likes={stats.likes} loves={stats.loves} helpful={stats.helpful} mine={stats.mine} comments={stats.comments} back={back}>
           {detail ? <span /> : <Link href={`/posts/${post.id}#comments`} className="btn btn-ghost min-h-11 w-full flex-col gap-0 px-1 text-xs"><span aria-hidden className="text-base leading-none">💬</span>Comment</Link>}
           <ShareButton path={sharePath(post.id, investor ? "investor" : sharedKind(post.kind))} title={share.title} text={share.text} />
-        </div>
+        </PostReactions>
+      ) : (
+        <p className="mt-3 text-xs text-muted">
+          {total > 0 && <span>{(Object.keys(REACTIONS) as ReactionKind[]).filter((k) => count[k] > 0).map((k) => `${REACTIONS[k].emoji} ${count[k]}`).join("  ")}</span>}
+          {total > 0 && stats.comments > 0 && " · "}
+          {stats.comments > 0 && <Link href={`/posts/${post.id}`} className="underline">{stats.comments} comment{stats.comments === 1 ? "" : "s"}</Link>}
+        </p>
       )}
 
       {mine && detail && confirmDelete && (
