@@ -98,3 +98,23 @@ test("migration: additive, RLS on the new table, helpers server-only, NegosyoDep
   assert.doesNotMatch(strip(undo), /drop table/i);
   assert.match(undo, /x\.client = 'negosyodepot'/);
 });
+
+test("earning is visible: +N points pop-up, unlock card, this week's points", async () => {
+  const pop = await read("src/components/points/PointsPop.tsx");
+  const act = await read("src/app/account/points-actions.ts");
+  const css = await read("src/app/globals.css");
+  const digest = await read("src/app/api/cron/digest/route.ts");
+  assert.match(pop, /\+\{pop\.n\} point/);
+  assert.match(pop, /You unlocked \{card\.u\.name\}/);
+  assert.match(pop, /navigator\.share/);
+  // The first visit only remembers what is already unlocked.
+  assert.match(pop, /if \(!Array\.isArray\(shown\)\)/);
+  assert.match(act, /10 \* 60 \* 1000/);
+  assert.match(act, /\.eq\("user_id", user\.id\)/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.points-pop/);
+  for (const f of ["src/app/(member)/layout.tsx", "src/app/account/layout.tsx"]) assert.match(await read(f), /<PointsPop \/>/, f);
+  for (const f of ["src/components/feed/PostReactions.tsx", "src/components/feed/ShareButton.tsx", "src/components/feed/CommentForm.tsx"]) assert.match(await read(f), /checkPoints/, f);
+  assert.match(rewards, /You earned \{thisWeek\} points this week/);
+  assert.match(rewards, /to go for \{nextUnlock\.name\}/);
+  assert.match(digest, /You earned \$\{pts\} reward points this week/);
+});

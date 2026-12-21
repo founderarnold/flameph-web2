@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { recordPostShare } from "@/app/account/feed-actions";
+import { checkPoints } from "@/components/points/PointsPop";
 
 /**
  * Share a post: the phone's share sheet (Messenger, Viber, SMS…) where there is one; otherwise a short list of chat apps
@@ -26,7 +27,7 @@ export function ShareButton({ path, title, text, rich = false, postId }: { path:
   }, [open]);
 
   const full = text ? `${text}\n\n${url}` : url;
-  const shared = () => { if (postId) void recordPostShare(postId).catch(() => {}); };
+  const shared = () => { if (postId) void recordPostShare(postId).then(checkPoints, () => {}); };
   const share = async () => {
     setMsg("");
     if (typeof navigator.share === "function") {

@@ -1,9 +1,10 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { addComment, type FormState } from "@/app/account/feed-actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { COMMENT_MAX } from "@/lib/feed-rules";
 import { DONE_TEXT } from "@/lib/member-shell";
+import { checkPoints } from "@/components/points/PointsPop";
 
 /**
  * Write a comment. While it is sent, it shows under the form; once posted, the page refreshes in place with it (no new
@@ -14,6 +15,7 @@ export function CommentForm({ postId, back, label = "Write a comment" }: { postI
   const [state, action, pending] = useActionState<FormState, FormData>(addComment, {});
   const [sending, setSending] = useState("");
   const id = `c-${postId}`;
+  useEffect(() => { if (state.done === "commented") checkPoints(); }, [state.done, state.at]);
   return (
     <form action={action} onSubmit={(e) => setSending(String(new FormData(e.currentTarget).get("body") ?? "").trim())} className="mt-2">
       <input type="hidden" name="post_id" value={postId} />

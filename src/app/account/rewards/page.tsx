@@ -27,7 +27,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     supabase.from("reward_redemptions").select("id, item_title, points, status, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
     reputation(supabase, user.id),
     // Points from NegosyoDepot (0059) and from FLAME PH activity (0061). Before 0059 the table is missing and this is empty.
-    supabase.from("ecosystem_point_events").select("client, event_type, points").eq("user_id", user.id).eq("status", "counted"),
+    supabase.from("ecosystem_point_events").select("client, event_type, points, created_at").eq("user_id", user.id).eq("status", "counted"),
   ]);
   const n = {
     referral: Number(refs.data ?? 0), review: reviews.count ?? 0, event: regs.count ?? 0, milestone: ms.count ?? 0, deal: deals.count ?? 0, record: rep?.counted ?? 0,
@@ -40,7 +40,9 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     { key: "deal" as const, label: "Buy-together deals joined", hint: "Save money with other members." },
     { key: "record" as const, label: "Transaction records counted", hint: "Deals both members confirmed. A voided record no longer counts." },
   ];
-  const events = ((siteRows ?? []) as { client: string; event_type: string; points: number }[]);
+  const events = ((siteRows ?? []) as { client: string; event_type: string; points: number; created_at: string }[]);
+  const weekAgo = Date.now() - 7 * 86400000;
+  const thisWeek = events.filter((x) => Date.parse(x.created_at) >= weekAgo).reduce((sum, x) => sum + Number(x.points || 0), 0);
   const site = events.filter((x) => x.client !== "flameph");
   const siteTotal = site.reduce((sum, x) => sum + Number(x.points || 0), 0);
   const activity = events.filter((x) => x.client === "flameph");
@@ -48,6 +50,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
   const total = rows.reduce((s, r) => s + n[r.key] * POINTS[r.key], 0) + siteTotal + activityTotal;
   const level = pointLevel(total);
   const unlocks = pointUnlocks(total);
+  const nextUnlock = unlocks.find((u) => !u.unlocked) ?? null;
   const balance = Number((Array.isArray(pts) ? pts[0] : pts)?.balance ?? total);
   const spent = total - balance;
   type Item = { id: string; title: string; description: string | null; points_cost: number; stock: number | null; photo_path: string | null };
@@ -74,6 +77,15 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
         <p className="text-sm font-bold uppercase text-flame-strong">Your points</p>
         <p className="font-display text-5xl font-extrabold tabular-nums text-primary">{balance}</p>
         <p className="mt-2 text-sm text-muted">{total} earned{spent > 0 ? `, ${spent} used` : ""}. Spend them on rewards below.</p>
+        {thisWeek > 0 && <p className="mt-2 text-[15px] font-semibold text-ok" data-points-week>You earned {thisWeek} points this week.</p>}
+        {nextUnlock && (
+          <div className="mt-3" data-next-unlock>
+            <p className="text-[15px]"><b>{Math.min(total, nextUnlock.min)} of {nextUnlock.min} points</b><span className="text-muted">, {nextUnlock.toGo} to go for {nextUnlock.name}</span></p>
+            <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={`Progress to ${nextUnlock.name}`} aria-valuemin={0} aria-valuemax={nextUnlock.min} aria-valuenow={Math.min(total, nextUnlock.min)}>
+              <div className="h-full rounded-full bg-flame" style={{ width: `${Math.max(3, Math.min(100, Math.round((total / nextUnlock.min) * 100)))}%` }} />
+            </div>
+          </div>
+        )}
         <p className="mt-2 text-[15px]" data-points-level><b>Level: {level.name}</b>{level.next ? <span className="text-muted"> · {level.toNext} more points to {level.next}</span> : null}</p>
       </section>
 

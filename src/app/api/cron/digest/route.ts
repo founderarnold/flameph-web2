@@ -35,6 +35,12 @@ export async function GET(req: Request) {
     weekExtras(admin, weekAgo),
   ]);
 
+  // Points each member earned this week (0059 and 0061 rows), for the "you earned N points" line.
+  const weekPoints = new Map<string, number>();
+  const pointRows = await fetchAll((a, b) => admin.from("ecosystem_point_events").select("user_id, points").eq("status", "counted")
+    .gte("created_at", weekAgo.toISOString()).order("id").range(a, b)).catch(() => []);
+  ((pointRows ?? []) as { user_id: string; points: number }[]).forEach((r) => weekPoints.set(r.user_id, (weekPoints.get(r.user_id) ?? 0) + Number(r.points || 0)));
+
   // Emails live in auth.users; read them page by page.
   const emails = new Map<string, string>();
   for (let page = 1; page < 50; page++) {
@@ -62,11 +68,13 @@ export async function GET(req: Request) {
     const coming = [...(events ?? [])].sort((a, b) => Number(Boolean(chapterId) && b.chapter_id === chapterId) - Number(Boolean(chapterId) && a.chapter_id === chapterId)).slice(0, 3);
     const myGroups = extra.groupsOf.get(p.id) ?? new Set<string>();
     const groupPosts = extra.groupPosts.filter((g) => myGroups.has(g.group_id) && g.author_id !== p.id).slice(0, 3);
-    if (!mine.length && !newInq && !(deals ?? []).length && !coming.length && !extra.headlines.length && !extra.blog.length && !groupPosts.length) { skipped++; continue; }
+    const pts = weekPoints.get(p.id) ?? 0;
+    if (!pts && !mine.length && !newInq && !(deals ?? []).length && !coming.length && !extra.headlines.length && !extra.blog.length && !groupPosts.length) { skipped++; continue; }
 
     const lines = [
       `Kumusta${p.full_name ? `, ${p.full_name.split(" ")[0]}` : ""}! Here's your FLAME PH week.`,
       "",
+      ...(pts ? [`You earned ${pts} reward points this week. See what they unlock: ${ORG.url}/account/rewards`, ""] : []),
       ...(biz ? [`Your listing: ${views} view${views === 1 ? "" : "s"} and ${newInq} new inquir${newInq === 1 ? "y" : "ies"} this week.`, newInq ? `Reply here: ${ORG.url}/account/inquiries` : `Make it stronger: ${ORG.url}/account/business`, ""] : [`List your business free: ${ORG.url}/account/business`, ""]),
       ...(mine.length ? ["Opportunities for you:", ...mine.map((o) => `- ${o.title} (${OPPORTUNITY_KINDS[o.kind] ?? "Opportunity"}${o.deadline ? `, apply by ${dateLabel(o.deadline)}` : ""})`), `  ${ORG.url}/opportunities?mine=1`, ""] : []),
       ...((deals ?? []).length ? ["Buy together this week:", ...(deals ?? []).slice(0, 2).map((d) => `- ${d.title}${d.deadline ? ` (join by ${dateLabel(d.deadline)})` : ""}`), `  ${ORG.url}/deals`, ""] : []),
@@ -83,7 +91,7 @@ export async function GET(req: Request) {
     const ok = await sendEmail({ to: email, subject: newInq ? `${newInq} new inquir${newInq === 1 ? "y" : "ies"} + your FLAME PH week` : "Your FLAME PH week: opportunities, events and business news", text: lines.join("\n"), headers: unsubscribeHeaders(p.id, "digest") });
     if (ok) sent++; else skipped++;
     if (mine.length || newInq) {
-      await sendPush(p.id, { title: "Your FLAME PH week", body: newInq ? `${newInq} new inquiries and ${mine.length} opportunities for you` : `${mine.length} new opportunities for you`, url: newInq ? "/account/inquiries" : "/opportunities?mine=1" });
+      await sendPush(p.id, { title: "Your FLAME PH week", body: pts ? `You earned ${pts} points this week${newInq ? ` and got ${newInq} new inquiries` : ""}` : newInq ? `${newInq} new inquiries and ${mine.length} opportunities for you` : `${mine.length} new opportunities for you`, url: pts && !newInq ? "/account/rewards" : newInq ? "/account/inquiries" : "/opportunities?mine=1" });
     }
   }
   return NextResponse.json({ ok: true, sent, skipped });
