@@ -19,7 +19,7 @@ import { cleanAlert, SITE_ALERT_SOURCES, type AlertResult } from "@/lib/site-ale
  *         happened and on which listing; links and web addresses are refused.
  *   path  where on the site to open, from a fixed list (/#/inbox or /#/inbox/<kind>/<id>). The alert links to
  *         flameph.org/go/negosyodepot, which signs the member in there and opens that page.
- * Respects the member's choices in Settings ("Alerts from NegosyoDepot": phone ON, email OFF by default), blocks,
+ * Respects the member's choices in Settings ("Alerts from NegosyoDepot and FLAME POS": phone ON, email OFF by default), blocks,
  * the "alerts" off switch, at most 10 alerts a call, 120 calls a minute per site and 30 alerts an hour per member.
  * Every alert and every refusal is written to ecosystem_access_log (purpose 'site_alert').
  * Needs database update 0058; before it, every alert answers "failed" and the site keeps it to try again.

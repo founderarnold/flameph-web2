@@ -141,3 +141,13 @@ test("POS Plus check for FLAME POS: signed, by verified email, nothing else abou
   // POS stays unlimited: Plus never mentions limits on staff or branches.
   assert.doesNotMatch(P.POINT_UNLOCKS.find((u) => u.key === "pos_plus").extras, /more staff|more branches/i);
 });
+
+test("POS Plus daily summary goes through notify, only while POS Plus is unlocked, numbers and names only", async () => {
+  const route = await read("src/app/api/pos/daily-summary/route.ts");
+  assert.match(route, /verifySiteMessage\("flamepos", "daily-summary", token\)/);
+  assert.match(route, /reason: "locked"/);
+  assert.match(route, /notify\(userId as string, "sites"/);
+  assert.match(route, /checkRateLimit\(req, "ecosystem_api"/);
+  const privacy = await read("src/app/legal/privacy/page.tsx");
+  assert.match(privacy, /FLAME POS Plus:/);
+});
