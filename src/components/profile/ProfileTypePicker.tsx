@@ -19,7 +19,7 @@ export function ProfileTypePicker({ value, name = "member_type", idPrefix = "pt"
           {t === "investor_funder" && (
             <div className="hidden space-y-2 px-3 pb-3 group-has-[:checked]:block">
               <p className="text-sm">Investors and funders get the label &quot;Investor or funder&quot; on their name. Every post they make, and every reply under it, shows this warning. It can&apos;t be removed or hidden:</p>
-              <InvestorWarning compact />
+              <InvestorWarning compact open />
               <p className="text-sm text-muted">FLAME PH has no way to pledge, invest, pay, subscribe or commit money to anyone. Any deal happens outside FLAME PH.</p>
             </div>
           )}

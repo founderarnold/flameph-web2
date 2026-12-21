@@ -33,7 +33,7 @@ test("every profile type has a label, help and a where-to-start guide with real 
 test("the investor warning still shows before an investor or funder saves, on profile and in welcome", async () => {
   const picker = await read("src/components/profile/ProfileTypePicker.tsx");
   assert.match(picker, /t === "investor_funder" && \(/);
-  assert.match(picker, /<InvestorWarning compact \/>/);
+  assert.match(picker, /<InvestorWarning compact open \/>/); // full text showing before they choose (21 Dec 2026)
   assert.match(await read("src/app/account/profile/page.tsx"), /<ProfileTypePicker value=\{memberType\} \/>/);
   assert.match(await read("src/app/(member)/welcome/page.tsx"), /<ProfileTypePicker /);
   // Community leader is a self-description, never a FLAME PH role.
