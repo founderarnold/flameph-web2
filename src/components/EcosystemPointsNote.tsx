@@ -17,7 +17,7 @@ export function EcosystemPointsNote({ compact = false }: { compact?: boolean }) 
             {i < ECOSYSTEM_SITES.length - 2 ? ", " : i === ECOSYSTEM_SITES.length - 2 ? " and " : ""}
           </span>
         ))}
-        . Earn them on any of these sites and use them anywhere in the ecosystem. Levels go Spark, Kindle, Blaze, Torch, Beacon.
+        . Earn them on any of these sites and use them anywhere in the ecosystem. Levels, by points earned: Silver (start), Gold (100), Platinum (300), Diamond (750) and Black Diamond (1,500).
       </p>
       <p className="mt-2" data-share-earn>
         <b>Share and earn (coming soon).</b>{" "}
