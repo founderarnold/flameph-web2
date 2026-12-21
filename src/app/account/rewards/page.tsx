@@ -8,6 +8,7 @@ import { Notice } from "@/components/ui";
 import { redeemReward } from "../actions";
 import { reputation } from "@/lib/records-server";
 import { pointLevel, SITE_POINTS } from "@/lib/ecosystem-points";
+import { EcosystemPointsNote } from "@/components/EcosystemPointsNote";
 
 export default async function Rewards({ searchParams }: { searchParams: Promise<{ redeem?: string }> }) {
   const sp = await searchParams;
@@ -72,6 +73,8 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
         <p className="mt-2 text-[15px]" data-points-level><b>Level: {level.name}</b>{level.next ? <span className="text-muted"> · {level.toNext} more points to {level.next}</span> : null}</p>
       </section>
 
+      <EcosystemPointsNote />
+
       <section className="card p-5">
         <h2 className="text-xl font-extrabold">Invite fellow entrepreneurs</h2>
         <p className="mt-1 text-muted">Copy your link, or send it by SMS or Messenger. You get {POINTS.referral} points for each friend who joins with it and confirms their email.</p>
@@ -96,7 +99,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
           <li>💡 <b>Invite friends.</b> {POINTS.referral} points for every friend who joins with your link and confirms their email. 10 friends = {POINTS.referral * 10} points.</li>
           <li>💡 <b>Join events and trainings</b> ({POINTS.event} points each), <b>write reviews</b> for other members ({POINTS.review}), <b>reach growth milestones</b> ({POINTS.milestone}) and <b>join buy-together deals</b> ({POINTS.deal}).</li>
           <li>💡 <b>Use NegosyoDepot.</b> {SITE_POINTS.first_listing_approved.points} points when your first listing is approved, {SITE_POINTS.deal_confirmed.points} for each deal both sides confirm, {SITE_POINTS.quote_answered_fast.points} for answering a quote request within 48 hours, and {SITE_POINTS.referral_first_listing.points} when a friend you invited gets their first listing approved. Up to 100 points a day from NegosyoDepot.</li>
-          <li>🎁 <b>Use them</b> on rewards below, like event perks and priority booths, FLAME PH merch and partner discounts. FLAME PH adds new ways to use points for activities, features and events over time.</li>
+          <li>🎁 <b>Use them anywhere in the FLAME PH ecosystem</b>, on rewards below, like event perks and priority booths, FLAME PH merch and partner discounts. FLAME PH adds new ways to use points for activities, features and events over time.</li>
           <li>📌 Points have no cash value and can&apos;t be sold or transferred. A friend counts once, and only when they really join.</li>
         </ul>
       </section>

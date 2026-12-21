@@ -17,13 +17,22 @@ export const SITE_POINTS: Record<string, { points: number; label: string; rule: 
 /** Caps per member and site, Philippine time. */
 export const SITE_POINT_CAPS = { day: 100, month: 400 };
 
-/** Levels go by points earned in total (spending points never lowers a level). */
+/** Levels go by points earned in total (spending points never lowers a level). Flame names, so they are never mixed up
+ *  with paid membership tiers (Apprentice to Champion) or the old Bronze-to-Platinum names (removed 2026-12-21). */
 export const POINT_LEVELS = [
-  { name: "Ka-FLAME Starter", min: 0 },
-  { name: "Ka-FLAME Bronze", min: 100 },
-  { name: "Ka-FLAME Silver", min: 300 },
-  { name: "Ka-FLAME Gold", min: 750 },
-  { name: "Ka-FLAME Platinum", min: 1500 },
+  { name: "Spark", min: 0 },
+  { name: "Kindle", min: 100 },
+  { name: "Blaze", min: 300 },
+  { name: "Torch", min: 750 },
+  { name: "Beacon", min: 1500 },
+];
+
+/** The sites that share one FLAME PH points balance. Same list and words on every site. */
+export const ECOSYSTEM_SITES = [
+  { name: "FLAME PH", url: "https://www.flameph.org" },
+  { name: "NegosyoDepot", url: "https://www.negosyodepot.com" },
+  { name: "MarketplacePH", url: "https://www.marketplaceph.com" },
+  { name: "Manager's Pizza", url: "https://www.managerspizza.com" },
 ];
 
 export function pointLevel(earned: number) {

@@ -1,0 +1,28 @@
+import { ECOSYSTEM_SITES } from "@/lib/ecosystem-points";
+
+/**
+ * One FLAME PH points balance across the ecosystem (owner, 21 Dec 2026). The same words appear on NegosyoDepot,
+ * MarketplacePH and Manager's Pizza, so members see one points system everywhere.
+ * "Share and earn" is not built yet: it says "coming soon" until FLAME PH launches it.
+ */
+export function EcosystemPointsNote({ compact = false }: { compact?: boolean }) {
+  return (
+    <section className={compact ? "mt-3 rounded-xl bg-bg-soft p-3 text-sm" : "card p-5"} data-ecosystem-points>
+      <h2 className={compact ? "font-bold text-primary" : "text-xl font-extrabold"}>One points balance for the whole FLAME PH ecosystem</h2>
+      <p className="mt-1 text-muted">
+        Your FLAME PH reward points are the same points on{" "}
+        {ECOSYSTEM_SITES.map((s, i) => (
+          <span key={s.url}>
+            <a href={s.url} className="font-semibold text-primary underline">{s.name}</a>
+            {i < ECOSYSTEM_SITES.length - 2 ? ", " : i === ECOSYSTEM_SITES.length - 2 ? " and " : ""}
+          </span>
+        ))}
+        . Earn them on any of these sites and use them anywhere in the ecosystem. Levels go Spark, Kindle, Blaze, Torch, Beacon.
+      </p>
+      <p className="mt-2" data-share-earn>
+        <b>Share and earn (coming soon).</b>{" "}
+        <span className="text-muted">Members on higher membership tiers will be able to offer points to FLAME PH members who share links to their products and services.</span>
+      </p>
+    </section>
+  );
+}

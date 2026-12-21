@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
 import { BADGE_CACHE_SECONDS, readSiteCall, validSub } from "@/lib/ecosystem-sso";
+import { badgeLabel } from "@/lib/records";
 
 /**
  * Badges for MarketplacePH and NegosyoDepot. Server-to-server only (no CORS headers, POST only, signed with the
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   type Row = { sub: string; shown: boolean; verified: boolean | null; badge_level: string | null; counted: number | null; categories: Record<string, number> | null; member_since: string | null; accredited?: boolean | null; partner_roles?: string[] | null };
   // Rebuilt field by field, so nothing beyond the allowed fields can ever leave even if the function changed.
   const badges = ((data ?? []) as Row[]).map((r) => r.shown
-    ? { sub: r.sub, shown: true, verified: !!r.verified, level: r.badge_level, counted: r.counted ?? 0, categories: r.categories ?? {}, memberSince: r.member_since,
+    ? { sub: r.sub, shown: true, verified: !!r.verified, level: badgeLabel(r.badge_level), counted: r.counted ?? 0, categories: r.categories ?? {}, memberSince: r.member_since,
         accredited: r.accredited === true, partnerRoles: r.accredited === true ? (r.partner_roles ?? []).filter((x) => PARTNER_ROLES.has(x)) : [] }
     : { sub: r.sub, shown: false });
   return NextResponse.json({ badges, maxAgeSeconds: BADGE_CACHE_SECONDS }, { headers: { "Cache-Control": "no-store" } });
