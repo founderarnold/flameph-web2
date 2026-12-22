@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { RedirectType, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-next";
 import { isGroupSlug } from "@/lib/groups";
@@ -14,13 +14,15 @@ import { memberCards } from "@/lib/people";
 const s = (v: FormDataEntryValue | null, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const uuid = (v: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null);
 
+// The answer replaces the page the button was on in the phone's history instead of adding a page (owner, 22 Dec 2026:
+// after Add friend or Follow on a business card, Back went to the same card again instead of to the Friends list).
 function back(fd: FormData, note?: string): never {
   const to = safeNext(s(fd.get("back")), "/friends");
-  if (!note) redirect(to);
+  if (!note) redirect(to, RedirectType.replace);
   const [path, query = ""] = to.split("?");
   const q = new URLSearchParams(query.split("#")[0]);
   q.set("note", note);
-  redirect(`${path}?${q.toString()}`);
+  redirect(`${path}?${q.toString()}`, RedirectType.replace);
 }
 const refresh = () => { revalidatePath("/friends"); revalidatePath("/home"); revalidatePath("/members", "layout"); };
 

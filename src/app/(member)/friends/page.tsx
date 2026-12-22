@@ -95,18 +95,25 @@ export default async function FriendsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const tab: FriendTab = isFriendTab(sp.tab) ? sp.tab : "home";
   const q = (sp.q ?? "").trim().toLowerCase().slice(0, 60);
-  const [lists, following, followers, muted, blocked, { data: me }] = await Promise.all([
+  const wantSuggestions = tab === "home" || tab === "suggestions";
+  const limit = tab === "home" ? 8 : 24;
+  // Speed (22 Dec 2026): the ranked suggestions are read at the same time as the lists, not after them. Only their ids
+  // are needed here; names and photos come in the one read below, with everyone else on this tab.
+  const [lists, following, followers, muted, blocked, { data: me }, ranked] = await Promise.all([
     friendLists(supabase, user.id), followingIds(supabase, user.id), followerIds(supabase, user.id), mutedIds(supabase, user.id), blockedIds(supabase, user.id),
     supabase.from("profiles").select("avatar_path, industries, chapter_id, province").eq("id", user.id).maybeSingle(),
+    wantSuggestions ? supabase.rpc("suggest_members", { max_rows: 50 }) : Promise.resolve({ data: null, error: null }),
   ]);
   const friendOf = new Map<string, FriendState>([
     ...lists.friends.map((id) => [id, "friends"] as const), ...lists.sent.map((id) => [id, "sent"] as const), ...lists.received.map((id) => [id, "received"] as const),
   ]);
   const exclude = new Set([...following, ...muted, ...blocked, ...friendOf.keys()]);
-  const wantSuggestions = tab === "home" || tab === "suggestions";
-  const suggested = wantSuggestions
-    ? await suggestedPeople(supabase, user.id, { industries: me?.industries as string[] | null, chapter_id: me?.chapter_id as string | null, province: me?.province as string | null }, tab === "home" ? 8 : 24, { exclude })
-    : [];
+  const rankedIds = ((ranked.error ? [] : ranked.data ?? []) as { user_id: string }[]).map((r) => r.user_id)
+    .filter((id) => id !== user.id && !exclude.has(id)).slice(0, limit);
+  // Nobody ranked (or before the 0023 update): the older published-business suggestions, as before.
+  const suggested: { owner_id: string }[] = !wantSuggestions ? []
+    : rankedIds.length ? rankedIds.map((owner_id) => ({ owner_id }))
+    : await suggestedPeople(supabase, user.id, { industries: me?.industries as string[] | null, chapter_id: me?.chapter_id as string | null, province: me?.province as string | null }, limit, { exclude });
   const followerList = [...followers].slice(0, 100);
   const followList = [...following].slice(0, 100);
 

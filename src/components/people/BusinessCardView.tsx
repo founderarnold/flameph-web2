@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackToList } from "./BackToList";
 import { Notice } from "@/components/ui";
 import { FollowButton } from "@/components/shell/FollowButton";
 import { MoreOptions } from "@/components/people/RelationshipActions";
@@ -58,6 +59,7 @@ export function BusinessCardView({ card, mine, rel, rep, oldEnough, mutual: m, p
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
+      <BackToList />
       {note && <div role="status"><Notice tone="ok">{note}</Notice></div>}
       {mine && (
         <p className="rounded-xl bg-primary-soft p-3 text-sm text-primary">
@@ -272,6 +274,7 @@ export function BusinessCardView({ card, mine, rel, rep, oldEnough, mutual: m, p
           )}
         </div>
       </div>
+      <BackToList className="mx-auto" />
     </div>
   );
 }
