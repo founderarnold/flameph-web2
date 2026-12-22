@@ -17,7 +17,7 @@ type Inquiry = { id: string; name: string; message: string; product_name: string
 type Note = { id: number; kind: string; title: string; body: string | null; url: string | null; created_at: string; read_at: string | null };
 const BACK = "/workspace/inbox";
 // What each notice is about, shown as a small label so the important ones stand out.
-const NOTE_LABEL: Record<string, string> = { site: "NegosyoDepot", application: "Your application", staff: "Admin alert", workshop: "Workshops", record: "Records", lead: "Lead", quote: "Quote", request: "Friend request", notice: "Update", message: "Message" };
+const NOTE_LABEL: Record<string, string> = { reward: "Rewards points", site: "NegosyoDepot", application: "Your application", staff: "Admin alert", workshop: "Workshops", record: "Records", lead: "Lead", quote: "Quote", request: "Friend request", notice: "Update", message: "Message" };
 const btn = "btn min-h-11 px-3 text-sm";
 
 function Section({ id, title, count, all, children }: { id: string; title: string; count: number; all?: { href: string; label: string }; children: React.ReactNode }) {

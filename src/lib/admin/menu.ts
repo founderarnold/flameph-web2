@@ -75,6 +75,7 @@ export const ADMIN_MENU: AdminMenuGroup[] = [
       { label: "Workshop demand", href: "/admin/workshops", hint: "Who wants a workshop, where, and the sessions", keywords: "workshop seminar training seats session pilot", roles: CHAPTER_DESK },
       { label: "Workshop gallery", href: "/admin/workshop-gallery", hint: "Photos and videos of past workshops", keywords: "photos videos gallery past workshop litrato", roles: GALLERY },
       { label: "Sponsors", href: "/admin/sponsors", hint: "Sponsor an Event applications, offers and approvals", keywords: "sponsor sponsorship applications application isponsor", roles: CHAPTER_DESK },
+      { label: "Share and earn", href: "/admin/share-earn", hint: "Sponsor allowances, campaigns to approve and member rewards", keywords: "share earn ibahagi kumita affiliate points allowance campaign rewards", roles: ADMIN },
       { label: "Campaigns", href: "/admin/sponsors/campaigns", hint: "Sponsor campaigns and ad placements", keywords: "campaign ads advertising placement", roles: ADMIN },
       { label: "Kiosks", href: "/admin/sponsors/kiosks", hint: "Sponsor kiosks at events", keywords: "kiosk booth table", roles: CHAPTER_DESK },
       { label: "Promotion checklist", href: "/admin/sponsors/promotion", hint: "What to post for each sponsored event", keywords: "promotion promote checklist social media", roles: CHAPTER_DESK },

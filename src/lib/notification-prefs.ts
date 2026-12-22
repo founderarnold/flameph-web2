@@ -1,6 +1,6 @@
 // Notification choices, per type and per channel. Shared by Settings, the server notifier, the unsubscribe page and tests.
 // The database table is notification_prefs (0021; records_* added in 0022; workshops_* in 0045; applications_* and
-// staff_* in 0053; sites_* in 0058). No row means the defaults below.
+// staff_* in 0053; sites_* in 0058; rewards_* in 0063). No row means the defaults below.
 // The weekly email ("digest") keeps using the existing "News and offers" consent (switch 5), as before.
 
 export const NOTIFY_TYPES = {
@@ -12,6 +12,7 @@ export const NOTIFY_TYPES = {
   workshops: { label: "Workshops and events", help: "When a workshop you signed up for opens in your area, or a seat frees up for you." },
   applications: { label: "My applications", help: "When the FLAME PH team approves, declines or asks for changes on something you applied for or sent for review." },
   sites: { label: "Alerts from NegosyoDepot and FLAME POS", help: "When someone sends you an inquiry, RFQ, quote, offer or deal-room message on NegosyoDepot (only a short alert and a link come here; you read the message on NegosyoDepot), and the FLAME POS daily sales summary if you turned it on." },
+  rewards: { label: "Rewards points", help: "When points you earned from Share and earn are approved, and when your Share and earn campaign is approved or declined." },
   staff: { label: "Admin alerts (team only)", help: "When someone sends a new application, form, offer, complaint or campaign that the team must review." },
 } as const;
 export type NotifyType = keyof typeof NOTIFY_TYPES;
@@ -36,6 +37,8 @@ export const DEFAULT_PREFS: Prefs = {
   applications_push: true, applications_email: true,
   // NegosyoDepot alerts (0058): a phone alert by default; email only if the member turns it on.
   sites_push: true, sites_email: false,
+  // Share and earn (0063): a phone alert when points are approved; email only if the member turns it on.
+  rewards_push: true, rewards_email: false,
   // Team alerts: a phone alert by default; the email already goes to the shared FLAME PH inbox, so no second copy.
   staff_push: true, staff_email: false,
 };

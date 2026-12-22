@@ -10,11 +10,11 @@ import { unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
 // and an email. Push and email follow the member's choices in Settings; every email has a working unsubscribe.
 // Never throws. Runs on the server only (the in-app list can only be written with the server key).
 
-const KIND: Record<NotifyType, "message" | "lead" | "quote" | "request" | "record" | "workshop" | "application" | "staff" | "site"> = {
-  messages: "message", leads: "lead", quotes: "quote", requests: "request", records: "record", workshops: "workshop", applications: "application", staff: "staff", sites: "site",
+const KIND: Record<NotifyType, "message" | "lead" | "quote" | "request" | "record" | "workshop" | "application" | "staff" | "site" | "reward"> = {
+  messages: "message", leads: "lead", quotes: "quote", requests: "request", records: "record", workshops: "workshop", applications: "application", staff: "staff", sites: "site", rewards: "reward",
 };
 // Before the 0053 database update the in-app list only knows the older kinds; these two are saved as a general notice.
-const OLD_KIND: Partial<Record<NotifyType, "notice">> = { applications: "notice", staff: "notice" };
+const OLD_KIND: Partial<Record<NotifyType, "notice">> = { applications: "notice", staff: "notice", rewards: "notice" };
 // Applications, decisions and admin alerts stay on the phone's screen until opened, and ring even on battery saver.
 const URGENT: Partial<Record<NotifyType, true>> = { leads: true, quotes: true, records: true, applications: true, staff: true };
 
