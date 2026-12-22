@@ -1,7 +1,8 @@
 import { FollowButton } from "@/components/shell/FollowButton";
-import { acceptFriend, removeFriend, sendFriendRequest, setBlock, setMute } from "@/app/account/people-actions";
+import { removeFriend, setBlock, setMute } from "@/app/account/people-actions";
 import { startConversation } from "@/app/account/message-actions";
 import Link from "next/link";
+import { FriendNowButton } from "./FriendNowButton";
 import type { Relationship } from "@/lib/people";
 import { reportHref } from "@/components/feed/PostCard";
 
@@ -35,22 +36,13 @@ export function RelationshipActions({ memberId, name, rel, back }: { memberId: s
       <div className="grid grid-cols-2 gap-2">
         <FollowButton memberId={memberId} following={rel.following} back={back} name={name} />
         {rel.friend === "none" && (
-          <form action={sendFriendRequest}>
-            <Hidden memberId={memberId} back={back} />
-            <button className={`${btn} btn-primary`} aria-label={`Add ${name} as a Friend`}>Add Friend</button>
-          </form>
+          <FriendNowButton memberId={memberId} op="add" back={back} className={`${btn} btn-primary`} ariaLabel={`Add ${name} as a Friend`} label="Add Friend" />
         )}
         {rel.friend === "sent" && (
-          <form action={removeFriend}>
-            <Hidden memberId={memberId} back={back} extra={{ what: "cancelled" }} />
-            <button className={`${btn} btn-outline`} aria-label={`Cancel your Friend request to ${name}`}>Requested · Cancel</button>
-          </form>
+          <FriendNowButton memberId={memberId} op="cancel" back={back} className={`${btn} btn-outline`} ariaLabel={`Cancel your Friend request to ${name}`} label="Requested · Cancel" />
         )}
         {rel.friend === "received" && (
-          <form action={acceptFriend}>
-            <Hidden memberId={memberId} back={back} />
-            <button className={`${btn} btn-primary`} aria-label={`Accept Friend request from ${name}`}>Accept Friend</button>
-          </form>
+          <FriendNowButton memberId={memberId} op="accept" back={back} className={`${btn} btn-primary`} ariaLabel={`Accept Friend request from ${name}`} label="Accept Friend" />
         )}
         {rel.friend === "friends" && (
           <details className="relative">
@@ -69,10 +61,7 @@ export function RelationshipActions({ memberId, name, rel, back }: { memberId: s
       <Link href={`/requests/new?to=${memberId}`} className={`${btn} btn-outline`} aria-label={`Send ${name} a request for a quote`}>Send a request</Link>
       <Link href={`/group-order/new?to=${memberId}`} className={`${btn} btn-outline`} aria-label={`Start a group order with ${name} as the supplier`}>Group order</Link>
       {rel.friend === "received" && (
-        <form action={removeFriend}>
-          <Hidden memberId={memberId} back={back} extra={{ what: "declined" }} />
-          <button className={`${btn} btn-outline`} aria-label={`Decline Friend request from ${name}`}>Decline request</button>
-        </form>
+        <FriendNowButton memberId={memberId} op="decline" back={back} className={`${btn} btn-outline`} ariaLabel={`Decline Friend request from ${name}`} label="Decline request" />
       )}
       <MoreOptions memberId={memberId} name={name} rel={rel} back={back} />
     </div>

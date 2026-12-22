@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-next";
 import { notify } from "@/lib/notify";
@@ -35,9 +36,11 @@ export async function sendMessage(fd: FormData) {
   const { error } = await supabase.from("direct_messages").insert({ conversation_id: conv, body });
   if (error) redirect(`/messages/${conv}?error=${msgErrorCode(error.message)}#write`);
 
-  // Tell the other member. One email per unread run: only when this is the first message they haven't seen yet.
-  const { data: c } = await supabase.from("conversations").select("member_a, member_b, a_read_at, b_read_at").eq("id", conv).maybeSingle();
-  if (c) {
+  // Tell the other member, after the sender's screen has updated (speed, 22 Dec 2026). One email per unread run: only
+  // when this is the first message they haven't seen yet.
+  after(async () => {
+    const { data: c } = await supabase.from("conversations").select("member_a, member_b, a_read_at, b_read_at").eq("id", conv).maybeSingle();
+    if (!c) return;
     const other = c.member_a === user.id ? c.member_b : c.member_a;
     const theirRead = c.member_a === user.id ? c.b_read_at : c.a_read_at;
     const admin = createAdminClient();
@@ -54,7 +57,7 @@ export async function sendMessage(fd: FormData) {
       title: `New message from ${name}`, body: preview, url: `/messages/${conv}`, inApp: false,
       email: firstUnread ? { subject: `${name} sent you a message on FLAME PH`, text: `${name} sent you a message:\n\n"${preview}"\n\nReply in FLAME PH. For your safety, the sender's email isn't shared; reply inside FLAME PH.` } : undefined,
     });
-  }
+  });
   revalidatePath("/messages", "layout");
   redirect(`/messages/${conv}#latest`);
 }

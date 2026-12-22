@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-next";
 import { isGroupSlug } from "@/lib/groups";
 import { postErrorCode } from "@/lib/feed-rules";
-import { notify } from "@/lib/notify";
+import { notifyLater } from "@/lib/notify";
 import { memberCards } from "@/lib/people";
 
 // Friend, mute, block and groups. Every rule (both must accept, no requests across a block, Friend-only posts) is
@@ -36,13 +36,14 @@ export async function sendFriendRequest(fd: FormData) {
     await supabase.from("friendships").update({ status: "accepted" }).eq("requester_id", other).eq("addressee_id", user.id);
     refresh(); back(fd, "friends");
   }
-  if (!error) {
+  // The other member's notice, push and email go out after this member's screen has updated (speed, 22 Dec 2026).
+  if (!error) notifyLater(other!, "requests", async () => {
     const name = (await memberCards(supabase, [user.id])).get(user.id)?.name ?? "A FLAME PH member";
-    await notify(other!, "requests", {
+    return {
       title: `${name} wants to be your Friend`, url: "/friends#requests",
       email: { subject: `${name} wants to be your Friend on FLAME PH`, text: `${name} sent you a Friend request on FLAME PH. Accept or decline it on your Friends page.` },
-    });
-  }
+    };
+  });
   refresh();
   back(fd, error ? postErrorCode(error.message) : "request-sent");
 }
@@ -103,4 +104,38 @@ export async function leaveGroup(fd: FormData) {
   if (id) await supabase.from("group_members").delete().eq("group_id", id).eq("user_id", user.id);
   revalidatePath("/groups", "layout");
   back(fd, "left");
+}
+
+export type FriendOp = "add" | "accept" | "cancel" | "decline";
+/**
+ * The same Friend changes as the forms above, for the instant Friend buttons (owner, 22 Dec 2026: after Add friend the
+ * screen took seconds to change). Answers ok/not ok instead of reloading the page; the button has already changed.
+ */
+export async function setFriend(memberId: string, op: FriendOp): Promise<{ ok: boolean }> {
+  const { supabase, user } = await requireUser("/friends");
+  const other = uuid(s(memberId, 40));
+  if (!other || other === user.id) return { ok: false };
+  let ok = true;
+  if (op === "add") {
+    const { error } = await supabase.from("friendships").insert({ requester_id: user.id, addressee_id: other });
+    if (error && postErrorCode(error.message) === "request_exists") {
+      const r = await supabase.from("friendships").update({ status: "accepted" }).eq("requester_id", other).eq("addressee_id", user.id);
+      ok = !r.error;
+    } else if (error) ok = false;
+    else notifyLater(other, "requests", async () => {
+      const name = (await memberCards(supabase, [user.id])).get(user.id)?.name ?? "A FLAME PH member";
+      return {
+        title: `${name} wants to be your Friend`, url: "/friends#requests",
+        email: { subject: `${name} wants to be your Friend on FLAME PH`, text: `${name} sent you a Friend request on FLAME PH. Accept or decline it on your Friends page.` },
+      };
+    });
+  } else if (op === "accept") {
+    const { error } = await supabase.from("friendships").update({ status: "accepted" }).eq("requester_id", other).eq("addressee_id", user.id);
+    ok = !error;
+  } else {
+    const { error } = await supabase.from("friendships").delete().or(`and(requester_id.eq.${user.id},addressee_id.eq.${other}),and(requester_id.eq.${other},addressee_id.eq.${user.id})`);
+    ok = !error;
+  }
+  if (ok) refresh();
+  return { ok };
 }

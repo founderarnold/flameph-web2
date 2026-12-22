@@ -12,7 +12,9 @@ test("pages run in Singapore, next to the database, not in the United States", a
 });
 
 test("a tap shows a loading screen at once on member pages, Friends, business cards and My account", async () => {
-  for (const p of ["src/app/(member)/loading.tsx", "src/app/(member)/friends/loading.tsx", "src/app/(member)/card/[key]/loading.tsx", "src/app/account/loading.tsx"]) {
+  for (const p of ["src/app/(member)/loading.tsx", "src/app/(member)/friends/loading.tsx", "src/app/(member)/card/[key]/loading.tsx", "src/app/account/loading.tsx",
+    // Inside a section too (22 Dec 2026): Inbox ↔ Workspace, Messages → a conversation, Requests → a request.
+    ...["workspace", "messages", "requests", "records", "group-order", "groups"].map((d) => `src/app/(member)/${d}/loading.tsx`)]) {
     assert.ok(await exists(p), p);
   }
   // Public pages (news, business pages) keep no loading screen, so a missing page still answers "not found" to search engines.

@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { notify } from "@/lib/notify";
+import { notify, notifyLater } from "@/lib/notify";
+import { after } from "next/server";
 import { memberCards } from "@/lib/people";
 import { RECORD_CATEGORIES } from "@/lib/records";
 import { groupOrderErrorCode, parseStart } from "@/lib/group-order";
@@ -44,7 +45,7 @@ export async function sendGroupOrder(fd: FormData) {
   const name = (await memberCards(supabase, [user.id])).get(user.id)?.name ?? "A FLAME PH member";
   const title = deal?.title ?? "your group order";
   if (deal?.supplier_id) {
-    await notify(deal.supplier_id, "records", {
+    notifyLater(deal.supplier_id, "records", {
       title: `${name} sent you a group order`, body: title, url: `/requests/${rid}`,
       email: { subject: `${name} sent your business a group order on FLAME PH`, text: `${name} sent you a group order on FLAME PH: "${title}".\n\nOpen it in FLAME PH to send your terms. Each member pays you directly; no money passes through FLAME PH.` },
     });
@@ -52,9 +53,12 @@ export async function sendGroupOrder(fd: FormData) {
   // Tell the members who joined (at most 100), never the organizer.
   // Ten at a time instead of one after another, so 100 members don't mean 100 waits in a row.
   const members = ((joined ?? []) as { user_id: string; is_organizer: boolean }[]).filter((m) => !m.is_organizer).slice(0, 100);
-  for (let i = 0; i < members.length; i += 10) {
-    await Promise.all(members.slice(i, i + 10).map((m) => notify(m.user_id, "records", { title: "Your group order was sent to the supplier", body: title, url: `/group-order/${id}` })));
-  }
+  // Members' notices go out after the organizer's screen has updated (speed, 22 Dec 2026).
+  after(async () => {
+    for (let i = 0; i < members.length; i += 10) {
+      await Promise.all(members.slice(i, i + 10).map((m) => notify(m.user_id, "records", { title: "Your group order was sent to the supplier", body: title, url: `/group-order/${id}` })));
+    }
+  });
   refresh();
   redirect(`/group-order/${id}?done=sent`);
 }
