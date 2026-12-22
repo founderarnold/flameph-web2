@@ -45,6 +45,8 @@
         { "label": "Micro Fulfillment waitlist", "href": "/fulfillment/waitlist" },
         { "label": "Growth path", "href": "/account/growth" },
         { "label": "Rewards", "href": "/account/rewards" },
+        { "label": "Ibahagi at kumita (Share and earn)", "href": "/account/rewards/share" },
+        { "label": "Share and earn campaigns", "href": "/account/rewards/sponsor" },
         { "label": "Real Estate for MSMEs", "href": "/real-estate-for-msmes" },
         { "label": "Find a property", "href": "/real-estate-for-msmes/find-property" },
         { "label": "Real estate referral partners", "href": "/real-estate-for-msmes/referral-partner" },
@@ -244,6 +246,7 @@
     "/admin/": "Admin sub-pages are inside the Admin console.",
     "/api/": "Behind-the-scenes endpoints, not pages.",
     "/sso/": "Behind-the-scenes sign-in for other FLAME PH sites.",
+    "/s/": "Share and earn links members send to friends; each opens one offer.",
     "/auth/": "Behind-the-scenes sign-in steps.",
     "/calculators/": "Individual calculators open from Business calculators."
   }

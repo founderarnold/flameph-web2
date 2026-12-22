@@ -8,6 +8,7 @@
     { "path": "/api/cron/release", "schedule": "0 0 * * *" },
     { "path": "/api/cron/partner-cases", "schedule": "20 * * * *" },
     { "path": "/api/cron/directory", "schedule": "35 * * * *" },
-    { "path": "/api/cron/workshops", "schedule": "10 * * * *" }
+    { "path": "/api/cron/workshops", "schedule": "10 * * * *" },
+    { "path": "/api/cron/share-earn", "schedule": "15 * * * *" }
   ]
 }

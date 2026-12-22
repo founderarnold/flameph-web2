@@ -6,6 +6,7 @@ import { POINT_UNLOCKS, pointUnlocks } from "@/lib/ecosystem-points";
 
 const SEEN = "flame_points_seen";
 const UNLOCKS = "flame_unlocks_seen";
+const RESERVED = "flame_reserved_seen";
 /** Anything that earns points says so with this event (a like, a comment, a share); a new page checks by itself. */
 export const POINTS_EVENT = "flame:points";
 export const checkPoints = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event(POINTS_EVENT)); };
@@ -13,12 +14,13 @@ export const checkPoints = () => { if (typeof window !== "undefined") window.dis
 type Unlock = (typeof POINT_UNLOCKS)[number];
 
 /**
- * Makes earning visible (owner, 21 Dec 2026): a small "+3 points" that floats up when an action earns points, and a
+ * Makes earning visible (owner, 21 Dec 2026): a small "+3 points" that floats up when an action earns points (and
+ * "+2 points, nakareserba" for Share and earn points waiting for approval, 0063), and a
  * congratulations card, once, when the member's points unlock a Plus extra, with a Share button. Nothing shows when
  * nothing was earned. The first visit only remembers what is already unlocked, so no old unlock pops up.
  */
 export function PointsPop() {
-  const [pop, setPop] = useState<{ n: number; id: number } | null>(null);
+  const [pop, setPop] = useState<{ n: number; id: number; reserved?: boolean } | null>(null);
   const [card, setCard] = useState<{ u: Unlock; code: string | null } | null>(null);
   const [msg, setMsg] = useState("");
   const busy = useRef(false);
@@ -30,10 +32,15 @@ export function PointsPop() {
     try {
       let since: string | null = null;
       try { since = localStorage.getItem(SEEN); } catch {}
-      const news = await pointsSince(since ?? new Date().toISOString()).catch(() => null);
+      let rSince: string | null = null;
+      try { rSince = localStorage.getItem(RESERVED); } catch {}
+      const news = await pointsSince(since ?? new Date().toISOString(), rSince).catch(() => null);
       if (!news) return;
       try { localStorage.setItem(SEEN, news.last ?? since ?? new Date().toISOString()); } catch {}
+      try { localStorage.setItem(RESERVED, news.reservedLast ?? rSince ?? new Date().toISOString()); } catch {}
       if (since && news.points > 0) setPop({ n: news.points, id: Date.now() });
+      // Share and earn: a friend's verified visit or a completed sale. Shown as reserved (not usable yet).
+      else if (rSince && news.reserved > 0) setPop({ n: news.reserved, id: Date.now(), reserved: true });
       // Unlock card: only for an unlock this device has not shown yet.
       const open = pointUnlocks(news.earned).filter((u) => u.unlocked).map((u) => u.key as string);
       let shown: string[] | null = null;
@@ -80,7 +87,7 @@ export function PointsPop() {
     <>
       {pop && (
         <div key={pop.id} role="status" aria-live="polite" data-points-pop className="points-pop pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-flame px-4 py-2 text-base font-extrabold text-white shadow-lg">
-          +{pop.n} point{pop.n === 1 ? "" : "s"}
+          +{pop.n} point{pop.n === 1 ? "" : "s"}{pop.reserved ? ", nakareserba" : ""}
         </div>
       )}
       {card && (

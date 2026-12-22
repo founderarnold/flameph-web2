@@ -9,6 +9,8 @@ import { redeemReward } from "../actions";
 import { reputation } from "@/lib/records-server";
 import { FLAME_POINTS, MINISITE_PASS, minisitePass, POINT_UNLOCKS, pointLevel, pointUnlocks, SITE_POINTS, SOCIAL_POINTS_DAY } from "@/lib/ecosystem-points";
 import { EcosystemPointsNote } from "@/components/EcosystemPointsNote";
+import { loadShareConf } from "@/lib/share-earn-server";
+import { pts as fmtPts, shortDate } from "@/lib/share-earn";
 
 export default async function Rewards({ searchParams }: { searchParams: Promise<{ redeem?: string }> }) {
   const sp = await searchParams;
@@ -29,6 +31,14 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     // Points from NegosyoDepot (0059) and from FLAME PH activity (0061). Before 0059 the table is missing and this is empty.
     supabase.from("ecosystem_point_events").select("client, event_type, points, created_at").eq("user_id", user.id).eq("status", "counted"),
   ]);
+  // Share and earn (0063): reserved points sit beside the balance, never in it, until they are approved.
+  const [shareConf, { data: reservedRows }] = await Promise.all([
+    loadShareConf(),
+    supabase.from("ecosystem_point_events").select("points, ready_at").eq("user_id", user.id).eq("client", "share").eq("status", "pending"),
+  ]);
+  const reserved = ((reservedRows ?? []) as { points: number; ready_at: string | null }[]);
+  const reservedTotal = reserved.reduce((s, x) => s + Number(x.points || 0), 0);
+  const reservedNext = reserved.map((x) => x.ready_at).filter(Boolean).sort()[0] ?? null;
   const n = {
     referral: Number(refs.data ?? 0), review: reviews.count ?? 0, event: regs.count ?? 0, milestone: ms.count ?? 0, deal: deals.count ?? 0, record: rep?.counted ?? 0,
   };
@@ -45,11 +55,13 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
   const thisWeek = events.filter((x) => Date.parse(x.created_at) >= weekAgo).reduce((sum, x) => sum + Number(x.points || 0), 0);
   const monthAgo = Date.now() - MINISITE_PASS.days * 86400000;
   const last30 = events.filter((x) => Date.parse(x.created_at) >= monthAgo).reduce((sum, x) => sum + Number(x.points || 0), 0);
-  const site = events.filter((x) => x.client !== "flameph");
+  const site = events.filter((x) => x.client === "negosyodepot");
+  const shared = events.filter((x) => x.client === "share");
+  const sharedTotal = shared.reduce((sum, x) => sum + Number(x.points || 0), 0);
   const siteTotal = site.reduce((sum, x) => sum + Number(x.points || 0), 0);
   const activity = events.filter((x) => x.client === "flameph");
   const activityTotal = activity.reduce((sum, x) => sum + Number(x.points || 0), 0);
-  const total = rows.reduce((s, r) => s + n[r.key] * POINTS[r.key], 0) + siteTotal + activityTotal;
+  const total = rows.reduce((s, r) => s + n[r.key] * POINTS[r.key], 0) + siteTotal + activityTotal + sharedTotal;
   const level = pointLevel(total);
   const unlocks = pointUnlocks(total);
   const nextUnlock = unlocks.find((u) => !u.unlocked) ?? null;
@@ -88,6 +100,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
             </div>
           </div>
         )}
+        {reservedTotal > 0 && <p className="mt-2 text-[15px]" data-points-reserved><b className="tabular-nums text-flame-strong">+{fmtPts(reservedTotal)} nakareserba</b><span className="text-muted"> · magagamit simula {shortDate(reservedNext)}</span></p>}
         <p className="mt-2 text-[15px]" data-points-level><b>Level: {level.name}</b>{level.next ? <span className="text-muted"> · {level.toNext} more points to {level.next}</span> : null}</p>
       </section>
 
@@ -117,7 +130,19 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
         </ul>
       </section>
 
-      <EcosystemPointsNote />
+      {shareConf.on && (
+        <section className="card p-5" data-share-earn-card>
+          <p className="text-sm font-bold uppercase text-flame-strong">Bago</p>
+          <h2 className="text-xl font-extrabold">Ibahagi at kumita</h2>
+          <p className="mt-1 text-muted">I-share ang alok ng kapwa negosyante. Kumita ng points kapag may verified na bumisita o bumili. Sa iisang balance mo rin pumapasok.</p>
+          <div className="mt-3 grid gap-2 min-[400px]:grid-cols-2">
+            <Link href="/account/rewards/share" className="btn btn-flame min-h-12">Tingnan ang mga alok</Link>
+            <Link href="/account/rewards/share#history" className="btn btn-outline min-h-12">Kasaysayan ko</Link>
+          </div>
+        </section>
+      )}
+
+      <EcosystemPointsNote live={shareConf.on} />
 
       <section className="card p-5">
         <h2 className="text-xl font-extrabold">Invite fellow entrepreneurs</h2>
@@ -197,6 +222,13 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
                   <td className="px-4 py-2"><p className="font-semibold">FLAME PH activity</p><p className="text-sm text-muted">Your profile, businesses, posts, stories, friends, follows, likes, comments, shares, group buys and MarketplacePH storefront.</p></td>
                   <td className="px-4 py-2 text-right tabular-nums">{activity.length}</td>
                   <td className="px-4 py-2 text-right font-bold tabular-nums">{activityTotal}</td>
+                </tr>
+              )}
+              {sharedTotal > 0 && (
+                <tr className="border-b border-line last:border-0" data-share-points>
+                  <td className="px-4 py-2"><p className="font-semibold">Ibahagi at kumita</p><p className="text-sm text-muted">Verified visits and completed sales from offers you shared. Only approved points are here.</p></td>
+                  <td className="px-4 py-2 text-right tabular-nums">{shared.length}</td>
+                  <td className="px-4 py-2 text-right font-bold tabular-nums">{sharedTotal}</td>
                 </tr>
               )}
               {siteTotal > 0 && (

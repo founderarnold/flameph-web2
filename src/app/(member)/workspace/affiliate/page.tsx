@@ -55,6 +55,7 @@ export default async function AffiliateDashboard() {
 
       <LinkList id="earn-h" title="Other ways to earn today" links={[
         { href: "/account/rewards", label: "My Rewards & Referrals", text: "Your points, badges and rewards you can claim." },
+        { href: "/account/rewards/share", label: "Ibahagi at kumita (Share and earn)", text: "Share offers from fellow members and earn points for verified visits and completed sales, when it opens." },
         { href: "/real-estate-for-msmes/referral-partner", label: "Real estate referral partners", text: "Refer property buyers and sellers for MSMEs." },
         { href: goHref("marketplaceph", "/jobs", "Jobs on MarketplacePH"), label: "Jobs on MarketplacePH", text: "Find paid work, including commission-based selling." },
         { href: "/get-involved/affiliate", label: "Update your affiliate details", text: "Send an updated sign-up if your channels or audience changed." },
