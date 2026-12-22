@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth";
+import { requestClient, requireUser } from "@/lib/auth";
 import { businessCard, isCardKey, mutualFriends } from "@/lib/business-card";
 import { relationship, type Relationship } from "@/lib/people";
 import { reputation } from "@/lib/records-server";
@@ -18,10 +18,12 @@ export const metadata: Metadata = { title: "Business card", robots: { index: fal
 export default async function BusinessCardPage({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ note?: string }> }) {
   const { key } = await params;
   const here = `/card/${encodeURIComponent(key)}`;
-  const { supabase, user } = await requireUser(here);
   if (!isCardKey(key)) notFound();
-  const card = await businessCard(supabase, key);
-  if (!card) notFound();
+  // Speed (22 Dec 2026): the sign-in check and the card are read at the same time (the database still decides what this
+  // viewer may see); before, the card waited for the sign-in check.
+  const supabase = await requestClient();
+  const [{ user }, card] = await Promise.all([requireUser(here), supabase ? businessCard(supabase, key) : Promise.resolve(null)]);
+  if (!card || !supabase) notFound();
   const id = card.id;
   const mine = card.is_me || id === user.id;
   const [rel, rep, ageRes, mutual, postsRes, groupsRes] = await Promise.all([
