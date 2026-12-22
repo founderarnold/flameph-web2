@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { RedirectType, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { refreshMemberShell } from "@/lib/member-shell-cache";
 import { isIndustry, subsOf } from "@/lib/industries";
@@ -82,7 +82,7 @@ export async function toggleFollow(fd: FormData) {
   }
   revalidatePath("/home");
   revalidatePath("/members", "layout");
-  redirect(back);
+  redirect(back, RedirectType.replace); // same page again: replace it in the history, don't add it
 }
 
 /**
