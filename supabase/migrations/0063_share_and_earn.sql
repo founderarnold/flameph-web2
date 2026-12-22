@@ -8,7 +8,7 @@
 --   * a completed sale: MarketplacePH reports a completed order that came through the link (sale-reward campaigns are
 --     MarketplacePH only, because only its orders record disputes).
 -- Points start PENDING ("reserved"), are not counted in the balance, and are approved after a hold (visits 2 days, sales
--- 7 days after the order is completed), unless voided first. The sponsor's own points are never touched; the allowance is
+-- 14 days after the order is completed, the same as MarketplacePH's dispute window), unless voided first. The sponsor's own points are never touched; the allowance is
 -- campaign capacity, not points, money or a wallet. No transfer, purchase or top-up exists anywhere.
 --
 -- Same single points balance as 0059/0061: every reward is one row in ecosystem_point_events (client 'share'), and
@@ -148,13 +148,13 @@ insert into public.settings (key, value, is_public)
 select 'share_earn', jsonb_build_object(
   'on', false,
   'allowance', jsonb_build_object('starter', 1000, 'micro', 2500, 'neo', 5000, 'pro', 15000, 'champion', 30000),
-  'daily_campaigns', 5, 'visit_hold_days', 2, 'sale_hold_days', 7), false
+  'daily_campaigns', 5, 'visit_hold_days', 2, 'sale_hold_days', 14), false
 where not exists (select 1 from public.settings where key = 'share_earn');
 
 -- 3. Rules. Server key only; the website checks the signed-in member and then calls these.
 create or replace function public.share_conf() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('on', false, 'allowance', '{}'::jsonb, 'daily_campaigns', 5, 'visit_hold_days', 2, 'sale_hold_days', 7)
+  select jsonb_build_object('on', false, 'allowance', '{}'::jsonb, 'daily_campaigns', 5, 'visit_hold_days', 2, 'sale_hold_days', 14)
          || coalesce((select value from public.settings where key = 'share_earn'), '{}'::jsonb);
 $$;
 
@@ -357,7 +357,7 @@ begin
 end; $$;
 
 -- MarketplacePH: an order that came through a link is completed. Points stay pending until the hold after completion
--- passes (default 7 days); MarketplacePH voids the event if the order is disputed or refunded before then. If the buyer's
+-- passes (default 14 days, MarketplacePH's dispute window); MarketplacePH voids the event if the order is disputed or refunded before then. If the buyer's
 -- visit already earned this sharer visit points, the sale adds only the difference (10 + 90 = 100).
 create or replace function public.share_sale(p_token text, p_buyer uuid, p_order text, p_completed timestamptz)
 returns table (result text, points int, ready_at timestamptz)
@@ -366,7 +366,7 @@ declare
   l public.share_links;
   c public.share_campaigns;
   u record;
-  hold int := greatest(coalesce((public.share_conf() ->> 'sale_hold_days')::int, 7), 0);
+  hold int := greatest(coalesce((public.share_conf() ->> 'sale_hold_days')::int, 14), 0);
   key text;
   credit int;
   rdy timestamptz;

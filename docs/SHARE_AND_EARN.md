@@ -14,7 +14,7 @@ FLAME Earn plan v3.0, owner approved 22 Dec 2026. Database update `supabase/migr
   device (a random first-party cookie, stored only as a hash). Approved after `visit_hold_days` (default 2).
 - **Completed sale:** MarketplacePH only (the only site whose orders record disputes). The share link carries `?fse=<code>`
   to MarketplacePH, which calls `POST /api/ecosystem/share-sales` (signed, purpose `share-sale`) when the order completes,
-  and again with `void` if it is disputed, refunded or cancelled. Approved `sale_hold_days` (default 7) after completion.
+  and again with `void` if it is disputed, refunded or cancelled. Approved `sale_hold_days` (default 14, MarketplacePH's dispute window) after completion.
   If the buyer's visit already earned the sharer visit points, the sale adds only the difference.
 - **Daily limit:** up to `daily_campaigns` (default 5) different campaigns per member per Manila day, counted when a
   member first gets the link of a campaign that day, across all four websites (all links are made on flameph.org).

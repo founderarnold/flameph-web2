@@ -5,7 +5,8 @@
 //   * one points balance: rewards go to the same FLAME PH points, they start "reserved" and are not usable until approved;
 //   * a visit counts once per person per campaign per week, only when the person is signed in to FLAME PH;
 //   * no points for your own business, yourself, or the same phone or computer as the sharer or sponsor;
-//   * sale points (MarketplacePH only) wait until the order is completed and 7 days pass with no dispute or refund;
+//   * sale points (MarketplacePH only) wait until the order is completed and 14 days pass with no dispute or refund
+//     (MarketplacePH lets a buyer open a dispute up to 14 days after confirming receipt);
 //   * up to 5 different campaigns a day across all four websites (same link again doesn't count twice).
 // Points only: no peso values anywhere until the owner approves a redemption basis (owner, 22 Dec 2026).
 
@@ -26,7 +27,7 @@ export const isShareSite = (v: unknown): v is ShareSite => typeof v === "string"
 export const SHARE_DEFAULTS = {
   on: false,
   allowance: { starter: 1000, micro: 2500, neo: 5000, pro: 15000, champion: 30000 } as Record<string, number>,
-  daily_campaigns: 5, visit_hold_days: 2, sale_hold_days: 7,
+  daily_campaigns: 5, visit_hold_days: 2, sale_hold_days: 14,
 };
 export const PAYING_TIERS = ["starter", "micro", "neo", "pro", "champion"] as const;
 export const VISIT_POINTS_MAX = 5;
@@ -43,7 +44,7 @@ export function shareConf(raw: unknown): ShareConf {
     allowance: Object.fromEntries(PAYING_TIERS.map((t) => [t, int(al[t], SHARE_DEFAULTS.allowance[t], 0, 1_000_000)])),
     daily_campaigns: int(r.daily_campaigns, 5, 1, 50),
     visit_hold_days: int(r.visit_hold_days, 2, 0, 30),
-    sale_hold_days: int(r.sale_hold_days, 7, 0, 60),
+    sale_hold_days: int(r.sale_hold_days, 14, 0, 60),
   };
 }
 

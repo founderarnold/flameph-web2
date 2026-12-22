@@ -95,7 +95,7 @@ select pg_temp.ok((select result = 'added' and points = 48 from public.share_sal
 select pg_temp.ok((select result from public.share_sale(:'t3', :B::uuid, 'order-1', now())) = 'duplicate', 'the same order counts once');
 select pg_temp.ok((select result = 'added' and points = 50 from public.share_sale(:'t3', :C::uuid, 'order-2', now())), 'sale without a visit adds the full 50');
 select pg_temp.ok((select result from public.share_sale(:'t3', :A::uuid, 'order-3', now())) = 'self', 'buying through your own link earns nothing');
-select pg_temp.ok((select ready_at > now() + interval '6 days' from public.ecosystem_point_events where idem_key = 'ss:' || :'c3' || ':order-1'), 'sale points wait 7 days after completion');
+select pg_temp.ok((select ready_at > now() + interval '13 days' from public.ecosystem_point_events where idem_key = 'ss:' || :'c3' || ':order-1'), 'sale points wait 14 days after completion');
 select pg_temp.ok(public.share_void('ss:' || :'c3' || ':order-2', 'Order refunded') = 'voided', 'a refund voids the pending sale');
 select pg_temp.ok((select pending = 50 from public.share_campaign_totals(:'c3'::uuid)), 'voided points go back to the pool');
 
