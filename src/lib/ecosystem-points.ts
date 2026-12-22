@@ -140,3 +140,11 @@ export function cleanPointEvent(raw: unknown): CleanPointEvent {
   if (!SOURCE.test(source)) return { ok: false, reason: "source" };
   return { ok: true, key, sub, type, source, void: false };
 }
+
+/** How far a member is through their current level, 0-100 (100 at the top level). For the Home progress bar. */
+export function levelPercent(earned: number) {
+  const l = pointLevel(earned);
+  if (l.nextMin == null) return 100;
+  const e = Math.max(0, Math.floor(Number(earned) || 0));
+  return Math.max(0, Math.min(100, Math.round(((e - l.min) / (l.nextMin - l.min)) * 100)));
+}

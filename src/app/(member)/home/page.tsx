@@ -2,7 +2,12 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { accountVerificationStatus } from "@/lib/account-verification";
 import { DONE_TEXT, type FeedDone } from "@/lib/member-shell";
-import { inboxCount, latestFeedAt, unreadMessages } from "@/lib/member-shell-data";
+import { latestFeedAt, unreadMessages } from "@/lib/member-shell-data";
+import { recordsWaiting } from "@/lib/records-server";
+import { LevelUp } from "@/components/home/LevelUp";
+import { DiscoverFlame } from "@/components/home/DiscoverFlame";
+import { levelUpTasks, manilaDayStart, ONCE_TASKS } from "@/lib/home-progress";
+import { pointLevel } from "@/lib/ecosystem-points";
 import { Suspense } from "react";
 import { HomeNews, HomeNewsSkeleton } from "@/components/home/HomeNews";
 import { BizTips } from "@/components/home/BizTips";
@@ -59,7 +64,17 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
     followingIds(supabase, user.id),
     latestFeedAt(),
   ]);
-  const [unread, inbox] = await Promise.all([unreadMessages(), inboxCount()]);
+  const firstPage = !cursor;
+  // "My FLAME PH" and "Level up" (owner, 22 Dec 2026): points, this week's and today's point events, the one-time
+  // rewards already earned, and requests waiting. First page only; before 0059/0061 the events table is empty or missing.
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+  const [unread, requestsWaiting, ptsRes, weekRes, onceRes] = await Promise.all([
+    unreadMessages(),
+    firstPage ? recordsWaiting(supabase, user.id) : 0,
+    firstPage ? supabase.rpc("member_points") : null,
+    firstPage ? supabase.from("ecosystem_point_events").select("event_type, points, created_at").eq("user_id", user.id).eq("status", "counted").gte("created_at", weekAgo).limit(500) : null,
+    firstPage ? supabase.from("ecosystem_point_events").select("event_type").eq("user_id", user.id).eq("status", "counted").in("event_type", ONCE_TASKS.map((t) => t.type)).limit(20) : null,
+  ]);
   const [muted, blocked, friends, notices] = await Promise.all([
     mutedIds(supabase, user.id), blockedIds(supabase, user.id), friendLists(supabase, user.id),
     supabase.rpc("my_moderation_notices").then((r) => (r.error ? [] : (r.data ?? []) as { created_at: string }[])),
@@ -67,7 +82,6 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
   const recentNotices = notices.filter((n) => Date.now() - new Date(n.created_at).getTime() < 14 * 86400000).length;
   const chapters = (chapterRows ?? []) as { id: string; name: string }[];
   const filters = feedFilters(sp, chapters.map((c) => c.id));
-  const firstPage = !cursor;
 
   // 1. Profile completion meter with the exact next steps. Shown until everything is done (first page only).
   const verification = accountVerificationStatus(verificationData, user);
@@ -109,6 +123,15 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
   // The member's own picture (owner, 16 Dec 2026): profile photo, else their business logo, else a business photo;
   // initials only when they have none.
   const me = { name: (p?.full_name ?? "").trim(), avatar: myPicture(p, biz) };
+  const ptsRow = (Array.isArray(ptsRes?.data) ? ptsRes.data[0] : ptsRes?.data) as { earned?: number; balance?: number } | null | undefined;
+  const earned = Number(ptsRow?.earned ?? 0), balance = Number(ptsRow?.balance ?? earned);
+  const weekRows = (weekRes?.error ? [] : weekRes?.data ?? []) as { event_type: string; points: number; created_at: string }[];
+  const dayStart = Date.parse(manilaDayStart());
+  const today: Record<string, number> = {};
+  for (const r of weekRows) if (Date.parse(r.created_at) >= dayStart) today[r.event_type] = (today[r.event_type] ?? 0) + 1;
+  const week = weekRows.reduce((sum, r) => sum + Number(r.points || 0), 0);
+  const once = new Set(((onceRes?.error ? [] : onceRes?.data ?? []) as { event_type: string }[]).map((r) => r.event_type));
+  const plan = levelUpTasks({ today, once });
   const guideType: MemberType | null = p && isMemberType(p.member_type) ? p.member_type : null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -123,7 +146,9 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
       {firstPage && <HomeComposer name={me.name} avatar={me.avatar} />}
       {firstPage && <HomeStories me={me} stories={stories} />}
 
-      {firstPage && <HomeHello first={first} unread={unread} inbox={inbox} />}
+      {firstPage && <HomeHello first={first} name={me.name} avatar={me.avatar} earned={earned} balance={balance} week={week} unread={unread} requests={requestsWaiting} friendRequests={friends.received.length} />}
+      {firstPage && <LevelUp next={pointLevel(earned).next} {...plan} meter={meter} />}
+      {firstPage && <DiscoverFlame earned={earned} />}
 
       {firstPage && firstRun && (
         <section aria-labelledby="feed-welcome" className="card border-primary/30 bg-primary-soft p-4 sm:p-5">
@@ -142,30 +167,6 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
       {showExtras && <BizTips start={tipOfTheDay()} />}
 
       {showExtras && <HomeReach />}
-
-      {firstPage && !meter.complete && (
-        <section aria-labelledby="feed-meter" data-feed="completion" className="card p-4 sm:p-5">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 id="feed-meter" className="text-lg font-bold">{first && !firstRun ? `${first}, your profile is ` : "Your profile is "}{meter.percent}% complete</h2>
-            <span className="text-sm text-muted">{meter.done} of {meter.total}</span>
-          </div>
-          <div role="progressbar" aria-label="Profile completion" aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-2.5 overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-flame" style={{ width: `${Math.max(4, meter.percent)}%` }} />
-          </div>
-          <p className="mt-3 text-sm font-semibold">Next steps</p>
-          <ul className="mt-1 divide-y divide-line">
-            {meter.next.slice(0, 3).map((x) => (
-              <li key={x.key}>
-                <Link href={x.href} className="flex min-h-11 items-center justify-between gap-3 py-2.5">
-                  <span><span className="block font-semibold">{x.label}</span><span className="block text-sm text-muted">{x.help}</span></span>
-                  <span aria-hidden className="text-primary">→</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {meter.next.length > 3 && <p className="mt-1 text-sm text-muted">{meter.next.length - 3} more after these.</p>}
-        </section>
-      )}
 
       {firstPage && guideType && guideType !== "business" && (
         <Link href="/account/profile#guide" data-feed="type-guide" className="card flex min-h-14 items-center justify-between gap-3 p-4">

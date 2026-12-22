@@ -95,7 +95,9 @@ test("onboarding: four steps in order, each skippable; new members start there",
 
 test("Home shows the completion meter until done, and follow buttons", async () => {
   const home = await read("src/app/(member)/home/page.tsx");
-  assert.match(home, /\{firstPage && !meter\.complete && \(/);
+  // Since 22 Dec 2026 the meter sits inside the Level up card near the top of Home.
+  assert.match(home, /<LevelUp [^>]*meter=\{meter\}/);
+  assert.match(await read("src/components/home/LevelUp.tsx"), /\{!meter\.complete && \(/);
   assert.match(home, /SuggestedMemberCard/);
   assert.match(home, /href="\/members"/);
 });
