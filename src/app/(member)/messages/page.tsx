@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { Avatar, EmptyState, Notice } from "@/components/ui";
 import { memberCards } from "@/lib/people";
 import { hasUnread, MSG_ERRORS, otherMember, shortTime, type Conversation } from "@/lib/messages";
-import { AutoRefresh } from "@/components/shell/AutoRefresh";
+import { ConversationsLive } from "@/components/messages/ConversationsLive";
 
 export const metadata = { title: "Messages", robots: { index: false } };
 
@@ -20,7 +20,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <AutoRefresh seconds={30} />
+      <ConversationsLive me={user.id} />
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-2xl font-bold">Messages</h1>
         <Link href="/workspace/inbox" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Business inbox</Link>

@@ -104,8 +104,8 @@ test("Message: on every member card, with Ask / Order / Hello starts that the me
   assert.match(M.topicText("order", "Ian Mohametano"), /^Hi Ian! I'd like to order:\n- Item: /);
   assert.match(M.topicText("inquiry", ""), /^Hi there!/);
   const conv = await read("src/app/(member)/messages/[id]/page.tsx");
-  assert.match(conv, /defaultValue=\{topic \? topicText\(topic, name\) : undefined\}/);
-  assert.match(conv, /NO_MONEY/); // the no-money reminder under an order
+  assert.match(conv, /startText=\{topic \? topicText\(topic, name\) : undefined\}/); // live chat box (Chat Phase 1)
+  assert.match(conv, /orderNote=\{topic === "order" \? NO_MONEY : undefined\}/); // the no-money reminder under an order
 });
 
 test("alert strip: under the header for members, live counts from the member's own session, hidden on Messages and Inbox", async () => {

@@ -92,6 +92,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
               ))}
             </tbody>
           </table>
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-bg-soft p-3 text-sm">
+            <input type="checkbox" name="messages_preview" defaultChecked={prefsRes.data?.messages_preview === true} disabled={!prefsReady} className="mt-0.5 size-5 shrink-0" />
+            <span><span className="block font-semibold">Show message text in alerts</span>
+              <span className="block text-xs text-muted">Off: phone alerts and emails say only &quot;New message from …&quot;, so people who see your lock screen or email can&apos;t read your messages. On: the first lines of the message are shown.</span></span>
+          </label>
           <p className="text-xs text-muted">Phone alerts need alerts turned on for each phone or computer, with the button above. The weekly FLAME PH email follows switch 5, &quot;News and offers&quot;, above.</p>
           <SubmitButton className="btn btn-primary btn-ds w-full sm:w-auto" disabled={!prefsReady}>Save notification choices</SubmitButton>
         </form>
