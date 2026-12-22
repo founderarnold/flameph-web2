@@ -20,6 +20,7 @@ test("a site's chat update: only the site's own chat pages, chat kinds and plain
   assert.equal(ok.business, false);
   assert.equal(L.cleanThread("marketplaceph", { ...good, kind: "job", path: `/jobs/messages/${ID}` }, NOW).ok, true);
   assert.equal(L.cleanThread("managerspizza", { ...good, kind: "order" }, NOW).ok, true);
+  assert.equal(L.cleanThread("managerspizza", { ...good, kind: "branch" }, NOW).ok, true);
   assert.equal(L.cleanThread("negosyodepot", { ...good, kind: "deal_room", path: `/#/inbox/deal_room/${ID}` }, NOW).ok, true);
 
   const bad = (source, change, reason) => assert.deepEqual(L.cleanThread(source, { ...good, ...change }, NOW), { ok: false, reason }, JSON.stringify(change));
@@ -38,6 +39,9 @@ test("a site's chat update: only the site's own chat pages, chat kinds and plain
   bad("marketplaceph", { last_at: "2026-12-22T13:00:00Z" }, "last_at"); // an hour in the future
   bad("marketplaceph", { last_at: "yesterday" }, "last_at");
   assert.equal(L.cleanThread("marketplaceph", { ...good, unread: 5000 }, NOW).unread, 999);
+  assert.equal(L.cleanThread("negosyodepot", { ...good, kind: "deal_room", path: `/#/inbox/deal_room/${ID}`, unread: 1, add: true }, NOW).add, true);
+  bad("negosyodepot", { kind: "deal_room", path: `/#/inbox/deal_room/${ID}`, unread: 0, add: true }, "unread");
+  bad("negosyodepot", { kind: "deal_room", path: `/#/inbox/deal_room/${ID}`, unread: 50, add: true }, "unread");
   assert.equal(L.cleanThread("marketplaceph", { ...good, title: "  Mango\n jam  " }, NOW).title, "Mango jam");
 });
 
@@ -79,6 +83,7 @@ test("chat-threads and chat-unread: signed site calls only, logged, rate limited
   assert.match(route, /slice\(0, 20\)/);
   assert.match(route, /"chat_thread"/);
   assert.match(route, /incoming < savedAt/); // an older update never overwrites a newer one
+  assert.match(route, /t\.add && incoming === savedAt/); // the same "one more" twice counts once
   const unread = await read("src/app/api/ecosystem/chat-unread/route.ts");
   assert.match(unread, /readSiteCall\(admin, req, "chat-unread"\)/);
   assert.match(unread, /rpc\("unread_chats_for"/);

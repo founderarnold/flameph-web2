@@ -28,12 +28,12 @@ export const CHAT_PATHS: Record<ChatSource, RegExp> = {
 };
 export const CHAT_KINDS: Record<ChatSource, string[]> = {
   marketplaceph: ["shop", "job"],
-  managerspizza: ["order"],
+  managerspizza: ["order", "branch"],
   negosyodepot: ["franchise_lead", "deal_room", "supplier_request", "requirement_quote", "service_consult"],
 };
 
 export const KIND_LABELS: Record<string, string> = {
-  shop: "Shop chat", job: "Job chat", order: "Order chat", franchise_lead: "Franchise inquiry", deal_room: "Deal room",
+  shop: "Shop chat", job: "Job chat", order: "Order chat", branch: "Branch chat", franchise_lead: "Franchise inquiry", deal_room: "Deal room",
   supplier_request: "Supplier request", requirement_quote: "Quote", service_consult: "Consult",
 };
 
@@ -41,7 +41,7 @@ export const isChatSource = (v: unknown): v is ChatSource => typeof v === "strin
 
 export type ThreadResult = "saved" | "unchanged" | "invalid" | "off" | "unknown_member" | "skipped" | "failed";
 export type CleanThread =
-  | { ok: true; sub: string; ref: string; kind: string; title: string; other: string | null; path: string; business: boolean; unread: number; last_at: string }
+  | { ok: true; sub: string; ref: string; kind: string; title: string; other: string | null; path: string; business: boolean; unread: number; add: boolean; last_at: string }
   | { ok: false; reason: string };
 
 const SUB = new RegExp(`^${UUID}$`, "i");
@@ -79,7 +79,11 @@ export function cleanThread(source: ChatSource, raw: unknown, now = Date.now()):
   if (unread < 0) return { ok: false, reason: "unread" };
   const when = typeof t.last_at === "string" ? Date.parse(t.last_at) : NaN;
   if (!Number.isFinite(when) || when > now + 5 * 60_000 || when < Date.UTC(2024, 0, 1)) return { ok: false, reason: "last_at" };
-  return { ok: true, sub, ref, kind, title, other, path, business: t.business === true, unread, last_at: new Date(when).toISOString() };
+  // `add`: "this many more" instead of "this many in all", for a site that tells FLAME PH about each new message as it
+  // happens but can't count the other member's unread messages itself (NegosyoDepot). At most 20 at a time.
+  const add = t.add === true;
+  if (add && (unread < 1 || unread > 20)) return { ok: false, reason: "unread" };
+  return { ok: true, sub, ref, kind, title, other, path, business: t.business === true, unread, add, last_at: new Date(when).toISOString() };
 }
 
 /**
