@@ -45,6 +45,25 @@ function merge(list: Item[], incoming: Item[]): Item[] {
   return out.sort((a, b) => (a.status === "sent" ? 0 : 1) - (b.status === "sent" ? 0 : 1) || a.created_at.localeCompare(b.created_at));
 }
 
+// "The bottom" of a chat is the newest message sitting just above the write box, never the end of the page: the page
+// footer is below the chat, and scrolling to the end of the page hid the conversation behind it (owner, 22 Dec 2026).
+function writeBoxTop() {
+  const f = document.querySelector<HTMLElement>("[data-chat-composer]");
+  if (!f) return window.innerHeight;
+  const pinned = window.innerHeight - (parseFloat(getComputedStyle(f).bottom) || 0) - f.offsetHeight; // where the sticky box sits
+  return Math.min(pinned, f.getBoundingClientRect().top);
+}
+/** How far the newest message is below (positive) or above (negative) its place just over the write box. */
+function newestGap() {
+  const list = document.getElementById("chat-messages");
+  return list ? list.getBoundingClientRect().bottom - (writeBoxTop() - 12) : 0;
+}
+const nearBottom = () => newestGap() <= 160;
+function toBottom(smooth = true) {
+  const gap = newestGap();
+  if (Math.abs(gap) > 2) window.scrollTo({ top: Math.max(0, window.scrollY + gap), behavior: smooth ? "smooth" : "auto" });
+}
+
 export function ChatRoom(props: {
   conversationId: string; me: string; otherName: string;
   initial: LiveMessage[]; hasOlder: boolean; theirReadAt: string | null; myReadAtBefore: string | null;
@@ -82,16 +101,17 @@ export function ChatRoom(props: {
   // Open at the first unread message, or at the newest.
   useLayoutEffect(() => {
     const first = document.getElementById("first-unread") ?? document.getElementById("latest");
-    first?.scrollIntoView({ block: first.id === "first-unread" ? "center" : "end" });
+    if (first?.id === "first-unread") first.scrollIntoView({ block: "center" });
+    else toBottom(false);
   }, []);
 
-  const nearBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
+
   useEffect(() => {
     const on = () => setAwayFromBottom(!nearBottom());
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
-  const toBottom = (smooth = true) => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+
 
   const markRead = useRef(0);
   const readNow = useCallback(() => {
@@ -190,7 +210,7 @@ export function ChatRoom(props: {
     const item: Item = { id: `local-${newId()}`, client_id: newId(), sender_id: me, body: body.slice(0, MESSAGE_MAX), created_at: new Date().toISOString(), hidden_at: null, status: "sending" };
     setItems((l) => [...l, item]);
     setText("");
-    requestAnimationFrame(() => { toBottom(); boxRef.current?.focus(); });
+    requestAnimationFrame(() => { toBottom(); boxRef.current?.focus({ preventScroll: true }); });
     void deliver(item);
   };
   const retry = (item: Item) => {
@@ -234,7 +254,7 @@ export function ChatRoom(props: {
           </button>
         )}
         {items.length === 0 && <p className="p-2 text-sm text-muted">Say hello. Only you and {otherName} can read this conversation.</p>}
-        <ol ref={listRef} className="space-y-2" aria-live="polite" aria-relevant="additions">
+        <ol ref={listRef} id="chat-messages" className="space-y-2" aria-live="polite" aria-relevant="additions">
           {items.map((m, i) => {
             const mine = m.sender_id === me;
             const day = dayKey(m.created_at);
