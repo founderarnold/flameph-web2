@@ -6,11 +6,12 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { Avatar, Notice } from "@/components/ui";
 import { ChatRoom } from "@/components/messages/ChatRoom";
-import type { LiveMessage } from "@/app/account/message-actions";
+import { setConversationSetting, type LiveMessage } from "@/app/account/message-actions";
+import type { Reaction } from "@/components/messages/ChatExtras";
 import { setBlock } from "@/app/account/people-actions";
 import { memberCards } from "@/lib/people";
 import { noteText } from "@/lib/people-rules";
-import { MSG_ERRORS, TOPICS, isTopic, myReadAt, otherMember, theirReadAt, topicText, type Conversation, type MessageTopic } from "@/lib/messages";
+import { LIVE_COLS, LIVE_COLS_V3, MSG_ERRORS, TOPICS, isRequest, isTopic, myReadAt, otherMember, theirReadAt, topicText, type ChatSetting, type Conversation, type MessageTopic } from "@/lib/messages";
 import { NO_MONEY_EN as NO_MONEY } from "@/lib/legal-text";
 import { reportHref } from "@/components/feed/PostCard";
 
@@ -32,7 +33,7 @@ export default async function ConversationPage({ params, searchParams }: { param
   const c = conv as Conversation;
   const other = otherMember(c, user.id);
   const [{ data: rows }, cards, { data: iBlocked }, { data: blockedEither }, , investors] = await Promise.all([
-    supabase.from("direct_messages").select("id, sender_id, body, created_at, hidden_at, client_id").eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE + 1),
+    supabase.from("direct_messages").select(LIVE_COLS_V3).eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE + 1),
     memberCards(supabase, [other]),
     supabase.from("member_blocks").select("blocked_id").eq("blocker_id", user.id).eq("blocked_id", other).maybeSingle(),
     supabase.rpc("is_blocked_between", { a: user.id, b: other }),
@@ -40,8 +41,14 @@ export default async function ConversationPage({ params, searchParams }: { param
     investorProfiles(supabase, [other]),
   ]);
   const investor = investors.get(other);
-  // Before 0066 the client_id column is missing: read again without it, so the screen still works.
-  let got = (rows ?? null) as LiveMessage[] | null;
+  // Before 0068 the reply/file columns are missing, and before 0066 client_id too: read again with fewer columns, so the
+  // screen still works (without the Phase 3 extras) whatever the database has.
+  let got = (rows ?? null) as unknown as LiveMessage[] | null;
+  const comforts = got !== null;
+  if (!got) {
+    const { data: v2 } = await supabase.from("direct_messages").select(LIVE_COLS).eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE + 1);
+    got = (v2 ?? null) as LiveMessage[] | null;
+  }
   if (!got) {
     const { data: plain } = await supabase.from("direct_messages").select("id, sender_id, body, created_at, hidden_at").eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE + 1);
     got = ((plain ?? []) as Omit<LiveMessage, "client_id">[]).map((m) => ({ ...m, client_id: null }));
@@ -55,6 +62,16 @@ export default async function ConversationPage({ params, searchParams }: { param
   const err = sp.error ? MSG_ERRORS[sp.error] ?? MSG_ERRORS.failed : null;
   const note = noteText(sp.note);
   const topic = isTopic(sp.topic) ? sp.topic : null;
+
+  // Phase 3 (0068): reactions, my pin/mute/archive switches, and whether this is a message request.
+  const [{ data: reacts }, { data: mine }, { data: friend }] = comforts ? await Promise.all([
+    supabase.from("message_reactions").select("message_id, user_id, emoji").eq("conversation_id", id).limit(1000),
+    supabase.from("conversation_settings").select("conversation_id, pinned_at, muted, archived_at, accepted_at").eq("conversation_id", id).eq("user_id", user.id).maybeSingle(),
+    supabase.from("friendships").select("status").eq("status", "accepted")
+      .or(`and(requester_id.eq.${user.id},addressee_id.eq.${other}),and(requester_id.eq.${other},addressee_id.eq.${user.id})`).maybeSingle(),
+  ]) : [{ data: null }, { data: null }, { data: null }];
+  const setting = (mine ?? undefined) as ChatSetting | undefined;
+  const request = comforts && !blocked && isRequest(c, user.id, setting, Boolean(friend));
 
   return (
     <div className="mx-auto max-w-2xl space-y-3">
@@ -72,6 +89,18 @@ export default async function ConversationPage({ params, searchParams }: { param
 
       {note && <div role="status"><Notice tone="ok">{note}</Notice></div>}
 
+      {request && (
+        <section aria-labelledby="req-h" className="card space-y-2 border-flame/40 p-3">
+          <h2 id="req-h" className="font-bold">Message request from {name}</h2>
+          <p className="text-sm text-muted">You aren&apos;t friends yet, so this chat waits in Requests. Be careful with links and requests for money. Accept or reply to move it to your chats, or block or report them below.</p>
+          <form action={setConversationSetting} className="flex gap-2">
+            <input type="hidden" name="id" value={id} /><input type="hidden" name="what" value="accept" /><input type="hidden" name="back" value={here} />
+            <button className="btn btn-primary min-h-11 flex-1">Accept</button>
+            <a href="#safety-h" className="btn btn-outline min-h-11 flex-1">Block or report</a>
+          </form>
+        </section>
+      )}
+
       {/* Quick starts (owner, 14 Dec 2026): fill the box for an inquiry or an order; the member edits it before sending. */}
       {!blocked && (
         <div className="flex flex-wrap gap-2" aria-label="Quick start">
@@ -87,7 +116,23 @@ export default async function ConversationPage({ params, searchParams }: { param
       <ChatRoom key={topic ?? "chat"} conversationId={id} me={user.id} otherName={name} initial={msgs} hasOlder={hasOlder}
         theirReadAt={seen} myReadAtBefore={myReadAt(c, user.id)} canSend={!blocked}
         startText={topic ? topicText(topic, name) : undefined} orderNote={topic === "order" ? NO_MONEY : undefined}
-        serverError={err} backPath={here} />
+        serverError={err} backPath={here} comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]} />
+
+      {comforts && (
+        <nav aria-label="Chat options" className="flex flex-wrap gap-2">
+          {([
+            setting?.pinned_at ? ["unpin", "📌 Unpin"] : ["pin", "📌 Pin to top"],
+            setting?.muted ? ["unmute", "🔔 Unmute"] : ["mute", "🔕 Mute"],
+            setting?.archived_at ? ["unarchive", "📤 Unarchive"] : ["archive", "📥 Archive"],
+          ] as const).map(([what, label]) => (
+            <form key={what} action={setConversationSetting}>
+              <input type="hidden" name="id" value={id} /><input type="hidden" name="what" value={what} />
+              <input type="hidden" name="back" value={what === "archive" ? "/messages" : here} />
+              <button className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm font-semibold hover:border-primary">{label}</button>
+            </form>
+          ))}
+        </nav>
+      )}
 
       {blocked && (
         <Notice tone="info">{iBlocked ? `You blocked ${name}. Neither of you can send messages here.` : "You can't reply in this conversation."}</Notice>

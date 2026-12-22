@@ -19,6 +19,12 @@ export const MSG_ERRORS: Record<string, string> = {
   not_found: "We couldn't find that conversation or member.",
   unavailable: "Messages open after FLAME PH finishes a database update. Please try again later.",
   failed: "Your message didn't send. Please try again.",
+  edit_too_late: "Messages can be edited for 15 minutes after sending. You can still remove it, or send a new message.",
+  under_review: "This message was reported, so it stays while a moderator checks it.",
+  attachment_missing: "That file didn't upload. Please attach it again.",
+  file_type: "Please send a photo (JPG, PNG, WEBP, HEIC), a PDF or a voice note.",
+  file_too_big: "That file is over 10 MB. Please send a smaller one.",
+  mic_blocked: "Please allow the microphone for FLAME PH in your browser settings to record a voice note.",
 };
 export const msgErrorCode = (message?: string | null) => {
   const m = message ?? "";
@@ -27,11 +33,27 @@ export const msgErrorCode = (message?: string | null) => {
   return Object.keys(MSG_ERRORS).sort((a, b) => b.length - a.length).find((k) => m.includes(k)) ?? (/schema cache|does not exist|function public\.|Could not find/.test(m) ? "unavailable" : "failed");
 };
 
+/** Message columns the chat screen reads (0066), and with replies, edits and files once 0068 is on the database. */
+export const LIVE_COLS = "id, sender_id, body, created_at, hidden_at, client_id";
+export const LIVE_COLS_V3 = `${LIVE_COLS}, reply_to, edited_at, removed_at, attachment_path, attachment_kind, attachment_name, attachment_size, attachment_seconds`;
+
 export type Conversation = {
   id: string; member_a: string; member_b: string; created_at: string;
   last_message_at: string | null; last_sender_id: string | null; last_preview: string | null;
-  a_read_at: string | null; b_read_at: string | null;
+  a_read_at: string | null; b_read_at: string | null; started_by?: string | null;
 };
+
+/** Per-member switches for a chat (0068). */
+export type ChatSetting = { conversation_id: string; pinned_at: string | null; muted: boolean; archived_at: string | null; accepted_at: string | null };
+
+/**
+ * Message requests (0068): a chat the OTHER member started, that I haven't accepted or answered, with someone who isn't
+ * my friend, waits in Requests instead of the main list. Chats from before 0068 were all marked accepted.
+ */
+export function isRequest(c: Pick<Conversation, "started_by">, me: string, setting: ChatSetting | undefined, isFriend: boolean): boolean {
+  if (!c.started_by || c.started_by === me || isFriend) return false;
+  return !setting?.accepted_at;
+}
 
 export const otherMember = (c: Pick<Conversation, "member_a" | "member_b">, me: string) => (c.member_a === me ? c.member_b : c.member_a);
 export const myReadAt = (c: Conversation, me: string) => (c.member_a === me ? c.a_read_at : c.b_read_at);

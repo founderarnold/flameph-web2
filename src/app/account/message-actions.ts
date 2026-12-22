@@ -7,7 +7,8 @@ import { safeNext } from "@/lib/safe-next";
 import { notify } from "@/lib/notify";
 import { memberCards } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
-import { MESSAGE_MAX, isTopic, msgErrorCode } from "@/lib/messages";
+import { LIVE_COLS, LIVE_COLS_V3 as COLS_V3, MESSAGE_MAX, isTopic, msgErrorCode } from "@/lib/messages";
+import type { Attachment, AttachmentKind } from "@/lib/chat-media";
 import { storyCaption } from "@/lib/shared-stories";
 import { storyReplyText } from "@/lib/stories";
 
@@ -48,7 +49,12 @@ function tellOther(supabase: Supa, me: string, conv: string, body: string) {
     if (admin) {
       let q = admin.from("direct_messages").select("id", { count: "exact", head: true }).eq("conversation_id", conv).eq("sender_id", me);
       if (theirRead) q = q.gt("created_at", theirRead);
-      const [{ count }, { data: pref }] = await Promise.all([q, admin.from("notification_prefs").select("messages_preview").eq("user_id", other).maybeSingle()]);
+      const [{ count }, { data: pref }, muted] = await Promise.all([
+        q, admin.from("notification_prefs").select("messages_preview").eq("user_id", other).maybeSingle(),
+        // A chat the receiver muted (0068) sends no push or email; it still shows in Messages. Before 0068: not muted.
+        admin.from("conversation_settings").select("muted").eq("conversation_id", conv).eq("user_id", other).maybeSingle(),
+      ]);
+      if ((muted.data as { muted?: boolean } | null)?.muted) return;
       firstUnread = (count ?? 1) <= 1;
       showText = (pref as { messages_preview?: boolean } | null)?.messages_preview === true;
     }
@@ -66,32 +72,59 @@ function tellOther(supabase: Supa, me: string, conv: string, body: string) {
   });
 }
 
-export type LiveMessage = { id: string; sender_id: string; body: string; created_at: string; hidden_at: string | null; client_id: string | null };
+export type LiveMessage = {
+  id: string; sender_id: string; body: string; created_at: string; hidden_at: string | null; client_id: string | null;
+  // Phase 3 (0068). Missing before that database update.
+  reply_to?: string | null; edited_at?: string | null; removed_at?: string | null;
+  attachment_path?: string | null; attachment_kind?: AttachmentKind | null; attachment_name?: string | null;
+  attachment_size?: number | null; attachment_seconds?: number | null;
+};
 export type LiveSendResult = { ok: true; message: LiveMessage } | { ok: false; code: string };
-const COLS = "id, sender_id, body, created_at, hidden_at, client_id";
+const COLS = LIVE_COLS;
+
+/** A reply and/or one file to send with the text (0068). The database checks both again. */
+export type SendExtra = { replyTo?: string | null; attachment?: Attachment | null };
 
 /**
  * Send from the live chat screen (no page reload). `clientId` is made by the phone once per message: sending it again
  * after a weak signal or a double tap returns the message already saved instead of making a second one (0066).
+ * `comforts` is true once 0068 is on the database: then replies, files and the extra columns are used.
  */
-export async function sendMessageLive(conversationId: string, text: string, clientId: string): Promise<LiveSendResult> {
+export async function sendMessageLive(conversationId: string, text: string, clientId: string, extra?: SendExtra | null, comforts = false): Promise<LiveSendResult> {
   const { supabase, user } = await requireUser("/messages");
   const conv = uuid(String(conversationId ?? ""));
   const cid = uuid(String(clientId ?? ""));
   if (!conv || !cid) return { ok: false, code: "not_found" };
   const body = String(text ?? "").trim().slice(0, MESSAGE_MAX);
   if (!body) return { ok: false, code: "empty" };
-  const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: conv, body, client_id: cid }).select(COLS).single();
+  const row: Record<string, unknown> = { conversation_id: conv, body, client_id: cid };
+  const reply = extra?.replyTo ? uuid(String(extra.replyTo)) : null;
+  const a = extra?.attachment ?? null;
+  if (comforts) {
+    if (reply) row.reply_to = reply;
+    if (a) {
+      if (typeof a.path !== "string" || !a.path.startsWith(`${conv}/${user.id}/`) || !["image", "pdf", "voice"].includes(a.kind)) return { ok: false, code: "attachment_missing" };
+      Object.assign(row, {
+        attachment_path: a.path, attachment_kind: a.kind,
+        attachment_name: a.kind === "pdf" && a.name ? String(a.name).slice(0, 120) : null,
+        attachment_seconds: a.kind === "voice" && Number.isFinite(a.seconds) ? Math.max(0, Math.min(300, Math.round(Number(a.seconds)))) : null,
+      });
+    }
+  } else if (reply || a) {
+    return { ok: false, code: "unavailable" };
+  }
+  const cols = comforts ? COLS_V3 : COLS;
+  const { data, error } = await supabase.from("direct_messages").insert(row).select(cols).single();
   if (error) {
     // Already saved on an earlier try: hand back that message.
     if (error.code === "23505") {
-      const { data: same } = await supabase.from("direct_messages").select(COLS).eq("sender_id", user.id).eq("client_id", cid).maybeSingle();
-      if (same) return { ok: true, message: same as LiveMessage };
+      const { data: same } = await supabase.from("direct_messages").select(cols).eq("sender_id", user.id).eq("client_id", cid).maybeSingle();
+      if (same) return { ok: true, message: same as unknown as LiveMessage };
     }
     return { ok: false, code: msgErrorCode(error.message) };
   }
   tellOther(supabase, user.id, conv, body);
-  return { ok: true, message: data as LiveMessage };
+  return { ok: true, message: data as unknown as LiveMessage };
 }
 
 /** Send one message from the plain form (works before the page's script loads, or without it). */
@@ -117,6 +150,20 @@ export async function hideLinkedThread(fd: FormData) {
   const id = uuid(s(fd.get("id"), 40));
   if (id) await supabase.from("linked_threads").update({ hidden_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id);
   revalidatePath("/messages");
+}
+
+/** Pin, mute, archive or accept a FLAME PH chat (0068). Only the member's own switch changes; the other member isn't told. */
+export async function setConversationSetting(fd: FormData) {
+  const { supabase } = await requireUser("/messages");
+  const id = uuid(s(fd.get("id"), 40));
+  const what = s(fd.get("what"), 12);
+  const back = safeNext(s(fd.get("back")), "/messages");
+  if (id && ["pin", "unpin", "mute", "unmute", "archive", "unarchive", "accept"].includes(what)) {
+    const { error } = await supabase.rpc("set_conversation_setting", { p_conversation: id, p_what: what });
+    if (error) redirect(`/messages?msg_error=${msgErrorCode(error.message)}`);
+  }
+  revalidatePath("/messages", "layout");
+  redirect(back);
 }
 
 /**

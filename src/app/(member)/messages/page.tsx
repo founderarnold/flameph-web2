@@ -2,10 +2,11 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { Avatar, EmptyState, Notice } from "@/components/ui";
 import { memberCards } from "@/lib/people";
-import { hasUnread, MSG_ERRORS, otherMember, shortTime, type Conversation } from "@/lib/messages";
+import { hasUnread, isRequest, MSG_ERRORS, otherMember, shortTime, type ChatSetting, type Conversation } from "@/lib/messages";
 import { cleanFilter, FILTERS, KIND_LABELS, openHref, SOURCE_NAMES, isChatSource, type FilterKey } from "@/lib/linked-threads";
 import { ConversationsLive } from "@/components/messages/ConversationsLive";
-import { hideLinkedThread } from "@/app/account/message-actions";
+import { ChatSoundToggle } from "@/components/messages/ChatSounds";
+import { hideLinkedThread, setConversationSetting } from "@/app/account/message-actions";
 
 export const metadata = { title: "Messages", robots: { index: false } };
 
@@ -14,7 +15,7 @@ type Linked = {
   is_business: boolean; unread: number; last_at: string;
 };
 type Row =
-  | { type: "flame"; at: string; unread: boolean; c: Conversation }
+  | { type: "flame"; at: string; unread: boolean; c: Conversation; s?: ChatSetting }
   | { type: "linked"; at: string; unread: boolean; t: Linked };
 
 /**
@@ -22,27 +23,52 @@ type Row =
  * and NegosyoDepot (0067), newest first. FLAME PH conversations open here; a chat from another site opens on that site,
  * signed in through FLAME PH. Only names, titles and unread counts come from the other sites, never message text.
  */
-export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ msg_error?: string; f?: string }> }) {
+type Hit = { message_id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
+type View = "chats" | "requests" | "archived";
+
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ msg_error?: string; f?: string; v?: string; q?: string }> }) {
   const { supabase, user } = await requireUser("/messages");
   const sp = await searchParams;
   const filter = cleanFilter(sp.f);
-  const [own, other] = await Promise.all([
+  const view: View = sp.v === "requests" || sp.v === "archived" ? sp.v : "chats";
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
+  const [own, other, settingsRes, friendsRes, found] = await Promise.all([
     supabase.from("conversations").select("*")
       .or(`member_a.eq.${user.id},member_b.eq.${user.id}`).not("last_message_at", "is", null)
       .order("last_message_at", { ascending: false }).limit(100),
     // Before the 0067 database update this table doesn't exist yet: the list then shows FLAME PH messages only.
     supabase.from("linked_threads").select("id, source, kind, title, other_name, path, is_business, unread, last_at")
       .eq("user_id", user.id).is("hidden_at", null).order("last_at", { ascending: false }).limit(100),
+    // Phase 3 (0068): my pin/mute/archive switches and Requests. Before that update these fail and the list works as before.
+    supabase.from("conversation_settings").select("conversation_id, pinned_at, muted, archived_at, accepted_at").eq("user_id", user.id).limit(1000),
+    supabase.from("friendships").select("requester_id, addressee_id").eq("status", "accepted").or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`).limit(5000),
+    q.length >= 2 ? supabase.rpc("search_my_messages", { p_q: q, p_limit: 30 }) : Promise.resolve({ data: null, error: null }),
   ]);
+  const comforts = !settingsRes.error;
+  const settings = new Map(((settingsRes.data ?? []) as ChatSetting[]).map((x) => [x.conversation_id, x]));
+  const friends = new Set(((friendsRes.data ?? []) as { requester_id: string; addressee_id: string }[]).map((f) => (f.requester_id === user.id ? f.addressee_id : f.requester_id)));
   const convs = (own.data ?? []) as Conversation[];
   const linked = other.error ? [] : ((other.data ?? []) as Linked[]).filter((t) => isChatSource(t.source));
+  const hits = ((found.data ?? []) as Hit[]);
   const cards = await memberCards(supabase, convs.map((c) => otherMember(c, user.id)));
+  const convName = (id: string) => { const c = convs.find((x) => x.id === id); return c ? cards.get(otherMember(c, user.id))?.name ?? "FLAME PH member" : "FLAME PH member"; };
   const err = sp.msg_error ? MSG_ERRORS[sp.msg_error] ?? MSG_ERRORS.failed : null;
 
-  const all: Row[] = [
-    ...convs.map((c): Row => ({ type: "flame", at: c.last_message_at ?? c.created_at, unread: hasUnread(c, user.id), c })),
+  const placeOf = (r: Row): View => {
+    if (r.type !== "flame" || !comforts) return "chats";
+    if (r.s?.archived_at) return "archived";
+    return isRequest(r.c, user.id, r.s, friends.has(otherMember(r.c, user.id))) ? "requests" : "chats";
+  };
+  const every: Row[] = [
+    ...convs.map((c): Row => ({ type: "flame", at: c.last_message_at ?? c.created_at, unread: hasUnread(c, user.id), c, s: settings.get(c.id) })),
     ...linked.map((t): Row => ({ type: "linked", at: t.last_at, unread: t.unread > 0, t })),
-  ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  ];
+  const requestCount = every.filter((r) => placeOf(r) === "requests").length;
+  const archivedCount = every.filter((r) => placeOf(r) === "archived").length;
+  // Pinned chats first (newest pin on top), then newest message first.
+  const pin = (r: Row) => (r.type === "flame" ? r.s?.pinned_at ?? "" : "");
+  const all: Row[] = every.filter((r) => placeOf(r) === view)
+    .sort((a, b) => (pin(a) < pin(b) ? 1 : pin(a) > pin(b) ? -1 : a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const keep = (r: Row, f: FilterKey) =>
     f === "all" ? true
       : f === "unread" ? r.unread
@@ -59,11 +85,57 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       <ConversationsLive me={user.id} />
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-2xl font-bold">Messages</h1>
-        <Link href="/workspace/inbox" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Business inbox</Link>
+        <div className="flex items-center gap-1">
+          <ChatSoundToggle />
+          <Link href="/workspace/inbox" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Business inbox</Link>
+        </div>
       </div>
       <p className="text-sm text-muted">
         Your chats on FLAME PH, MarketplacePH, NegosyoDepot and Manager&apos;s Pizza in one list. Chats from other sites open on that site.
       </p>
+      {comforts && (
+        <form role="search" action="/messages" className="flex gap-2">
+          <label htmlFor="msg-q" className="sr-only">Search your FLAME PH messages</label>
+          <input id="msg-q" name="q" type="search" defaultValue={q} minLength={2} maxLength={80} placeholder="Search messages: a name, a word or a price"
+            className="input min-h-11 flex-1 text-[16px]" enterKeyHint="search" />
+          <button className="btn btn-primary min-h-11 px-4">Search</button>
+        </form>
+      )}
+      {comforts && q.length >= 2 && (
+        <section aria-labelledby="hits-h" className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="hits-h" className="font-bold">{hits.length ? `Found in ${hits.length === 30 ? "30+" : hits.length} message${hits.length === 1 ? "" : "s"}` : `Nothing found for “${q}”`}</h2>
+            <Link href="/messages" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Clear search</Link>
+          </div>
+          {hits.length > 0 && (
+            <ul className="card divide-y divide-line">
+              {hits.map((h) => (
+                <li key={h.message_id}>
+                  <Link href={`/messages/${h.conversation_id}#m-${h.message_id}`} className="flex min-h-16 flex-col justify-center px-4 py-3 hover:bg-bg-soft">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-semibold">{convName(h.conversation_id)}</span>
+                      <span className="shrink-0 text-xs text-muted">{shortTime(h.created_at)}</span>
+                    </span>
+                    <span className="line-clamp-2 text-sm text-muted">{h.sender_id === user.id ? "You: " : ""}<Highlight text={h.body} q={q} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted">Search looks in your FLAME PH chats only. Chats on other sites are searched on that site.</p>
+        </section>
+      )}
+      {comforts && (requestCount > 0 || archivedCount > 0 || view !== "chats") && (
+        <nav aria-label="Folders" className="flex flex-wrap gap-2">
+          {([["chats", "Chats", 0], ["requests", "Requests", requestCount], ["archived", "Archived", archivedCount]] as const).map(([v, label, n]) => (
+            <Link key={v} href={v === "chats" ? "/messages" : `/messages?v=${v}`} aria-current={view === v ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${view === v ? "border-flame bg-flame text-white" : "border-line bg-bg hover:bg-bg-soft"}`}>
+              {label}{n > 0 ? ` (${n})` : ""}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {view === "requests" && <p className="text-sm text-muted">People who aren&apos;t your friends yet wait here until you accept or reply. They aren&apos;t told that you haven&apos;t answered.</p>}
       <nav aria-label="Show" className="-mx-4 overflow-x-auto px-4">
         <ul className="flex gap-2 pb-1">
           {chips.map((f) => {
@@ -82,29 +154,43 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       {err && <div role="alert"><Notice tone="danger">{err}</Notice></div>}
       {own.error ? (
         <Notice tone="info">{MSG_ERRORS.unavailable}</Notice>
+      ) : view !== "chats" && all.length === 0 ? (
+        <EmptyState title={view === "requests" ? "No message requests." : "No archived chats."} text={view === "requests" ? "New chats from people who aren't your friends yet show here." : "Archive a chat to tidy your list. A new message brings it back."} cta={{ href: "/messages", label: "Back to chats" }} />
       ) : all.length === 0 ? (
         <EmptyState title="No messages yet." text="Open a member's page and tap Message, or reply to a member's inquiry from your Leads." cta={{ href: "/members", label: "Find members" }} />
       ) : rows.length === 0 ? (
         <EmptyState title={filter === "unread" ? "You're all caught up." : "No chats here yet."} text="Pick another filter to see your other chats." cta={{ href: "/messages", label: "Show all" }} />
       ) : (
         <ul className="card divide-y divide-line">
-          {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} me={user.id} unread={r.unread} name={cards.get(otherMember(r.c, user.id))?.name ?? "FLAME PH member"} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} />)}
+          {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} s={r.s} me={user.id} unread={r.unread} name={cards.get(otherMember(r.c, user.id))?.name ?? "FLAME PH member"} request={view === "requests"} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} />)}
         </ul>
       )}
     </div>
   );
 }
 
-function FlameRow({ c, me, unread, name }: { c: Conversation; me: string; unread: boolean; name: string }) {
+/** Search results show the words found in bold. */
+function Highlight({ text, q }: { text: string; q: string }) {
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return <>{text}</>;
+  const start = Math.max(0, i - 40);
+  return <>{start > 0 ? "…" : ""}{text.slice(start, i)}<mark className="rounded bg-flame/20 px-0.5 font-semibold text-fg">{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
+}
+
+function FlameRow({ c, s, me, unread, name, request }: { c: Conversation; s?: ChatSetting; me: string; unread: boolean; name: string; request?: boolean }) {
   return (
-    <li>
-      <Link href={`/messages/${c.id}#latest`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-bg-soft"
-        aria-label={`${name}${unread ? ", new message" : ""}`}>
+    <li className="flex items-center">
+      <Link href={`/messages/${c.id}#latest`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-bg-soft"
+        aria-label={`${name}${request ? ", message request" : ""}${s?.pinned_at ? ", pinned" : ""}${s?.muted ? ", muted" : ""}${unread ? ", new message" : ""}`}>
         <Avatar name={name} size={40} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className={`truncate ${unread ? "font-extrabold" : "font-semibold"}`}>{name}</span>
-            {c.last_message_at && <span className="shrink-0 text-xs text-muted">{shortTime(c.last_message_at)}</span>}
+            <span className="flex shrink-0 items-center gap-1 text-xs text-muted">
+              {s?.pinned_at && <span aria-hidden title="Pinned">📌</span>}
+              {s?.muted && <span aria-hidden title="Muted">🔕</span>}
+              {c.last_message_at && shortTime(c.last_message_at)}
+            </span>
           </span>
           <span className={`block truncate text-sm ${unread ? "font-semibold text-fg" : "text-muted"}`}>
             {c.last_sender_id === me ? "You: " : ""}{c.last_preview}
@@ -112,6 +198,18 @@ function FlameRow({ c, me, unread, name }: { c: Conversation; me: string; unread
         </span>
         {unread && <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-flame" />}
       </Link>
+      {request && (
+        <form action={setConversationSetting} className="shrink-0 pr-2">
+          <input type="hidden" name="id" value={c.id} /><input type="hidden" name="what" value="accept" /><input type="hidden" name="back" value="/messages?v=requests" />
+          <button className="btn btn-primary min-h-11 px-3 text-sm" aria-label={`Accept ${name}'s message request`}>Accept</button>
+        </form>
+      )}
+      {s?.archived_at && (
+        <form action={setConversationSetting} className="shrink-0 pr-2">
+          <input type="hidden" name="id" value={c.id} /><input type="hidden" name="what" value="unarchive" /><input type="hidden" name="back" value="/messages?v=archived" />
+          <button className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-muted hover:bg-bg-soft" aria-label={`Move ${name} back to your chats`}>Unarchive</button>
+        </form>
+      )}
     </li>
   );
 }

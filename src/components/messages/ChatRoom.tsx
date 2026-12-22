@@ -3,7 +3,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import { sendMessage, sendMessageLive, type LiveMessage } from "@/app/account/message-actions";
-import { MESSAGE_MAX, MSG_ERRORS } from "@/lib/messages";
+import { attachmentLabel, EDIT_MINUTES, FILE_MAX, forgetChatFile, kindFor, shrinkPhoto, uploadChatFile, type Attachment } from "@/lib/chat-media";
+import { AttachmentView, MessageMenu, ReactionChips, ReplyQuote, VoiceRecorder, type Reaction } from "@/components/messages/ChatExtras";
+import { playChatSound } from "@/lib/chat-sound";
+import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
+import { LIVE_COLS, LIVE_COLS_V3, MESSAGE_MAX, MSG_ERRORS, msgErrorCode } from "@/lib/messages";
 import { SCAM_TEXT, scamHint } from "@/lib/scam-check";
 
 // The live conversation screen (FLAME PH Chat, Phase 1, 0066):
@@ -15,10 +19,15 @@ import { SCAM_TEXT, scamHint } from "@/lib/scam-check";
 // - "Load earlier messages" reads older pages; the screen opens at the first message not yet read;
 // - "<name> is typing..." over a private channel only the two members may join (nothing saved);
 // - a warning under messages that ask for payment outside an official order, or for a code or PIN.
+// Phase 3 (0068, when `comforts` is on): photos, PDFs and voice notes; reply to one message; reactions; edit within
+// 15 minutes; remove for both. Edits and removals arrive live; reactions are announced over the private channel.
 // Without the script (or before it loads), the form still posts to the server like before.
 
 type Status = "sending" | "sent" | "failed";
-type Item = LiveMessage & { status: Status; error?: string };
+/** A file waiting to go: picked or recorded on this phone, uploaded when Send is tapped (and only once, even on Retry). */
+type Pending = { blob: Blob; kind: Attachment["kind"]; name: string | null; seconds: number | null; localUrl: string };
+type Item = LiveMessage & { status: Status; error?: string; upload?: Pending; localUrl?: string };
+const errText = (m?: string | null) => MSG_ERRORS[msgErrorCode(m)] ?? MSG_ERRORS.failed;
 
 const PAGE = 50;
 const TZ = "Asia/Manila";
@@ -39,7 +48,7 @@ function merge(list: Item[], incoming: Item[]): Item[] {
   const out = [...list];
   for (const m of incoming) {
     const i = out.findIndex((x) => x.id === m.id || (m.client_id && x.client_id === m.client_id && x.sender_id === m.sender_id));
-    if (i >= 0) out[i] = { ...out[i], ...m, status: "sent", error: undefined };
+    if (i >= 0) out[i] = { ...out[i], ...m, status: "sent", error: undefined, upload: undefined };
     else out.push(m);
   }
   return out.sort((a, b) => (a.status === "sent" ? 0 : 1) - (b.status === "sent" ? 0 : 1) || a.created_at.localeCompare(b.created_at));
@@ -68,8 +77,11 @@ export function ChatRoom(props: {
   conversationId: string; me: string; otherName: string;
   initial: LiveMessage[]; hasOlder: boolean; theirReadAt: string | null; myReadAtBefore: string | null;
   canSend: boolean; startText?: string; orderNote?: string; serverError?: string | null; backPath: string;
+  comforts?: boolean; initialReactions?: Reaction[];
 }) {
   const { conversationId: conv, me, otherName } = props;
+  const comforts = props.comforts === true;
+  const COLS = comforts ? LIVE_COLS_V3 : LIVE_COLS;
   const supabase = useMemo(() => createClient(), []);
   const [items, setItems] = useState<Item[]>(() => props.initial.map((m) => ({ ...m, status: "sent" as const })));
   const [hasOlder, setHasOlder] = useState(props.hasOlder);
@@ -88,6 +100,15 @@ export function ChatRoom(props: {
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const [reactions, setReactions] = useState<Reaction[]>(props.initialReactions ?? []);
+  const [replyTo, setReplyTo] = useState<Item | null>(null);
+  const [editing, setEditing] = useState<Item | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const textBeforeEdit = useRef("");
 
   // The half-written message stays on this phone (a topic's starting text wins over an old draft).
   useEffect(() => {
@@ -100,6 +121,9 @@ export function ChatRoom(props: {
 
   // Open at the first unread message, or at the newest.
   useLayoutEffect(() => {
+    // From a search result: open at that message when it is among the ones loaded.
+    const hit = window.location.hash.startsWith("#m-") ? document.getElementById(window.location.hash.slice(1)) : null;
+    if (hit) { hit.scrollIntoView({ block: "center" }); hit.classList.add("ring-2", "ring-flame"); return; }
     const first = document.getElementById("first-unread") ?? document.getElementById("latest");
     if (first?.id === "first-unread") first.scrollIntoView({ block: "center" });
     else toBottom(false);
@@ -125,17 +149,30 @@ export function ChatRoom(props: {
     if (!supabase) return;
     const sent = itemsRef.current.filter((m) => m.status === "sent");
     const newest = sent.length ? sent[sent.length - 1].created_at : null;
-    let q = supabase.from("direct_messages").select("id, sender_id, body, created_at, hidden_at, client_id").eq("conversation_id", conv).order("created_at", { ascending: true }).limit(200);
+    let q = supabase.from("direct_messages").select(COLS).eq("conversation_id", conv).order("created_at", { ascending: true }).limit(200);
     if (newest) q = q.gt("created_at", newest);
     const [{ data }, { data: c }] = await Promise.all([q, supabase.from("conversations").select("member_a, a_read_at, b_read_at").eq("id", conv).maybeSingle()]);
     if (data?.length) {
       const wasNear = nearBottom();
-      setItems((l) => merge(l, (data as LiveMessage[]).map((m) => ({ ...m, status: "sent" }))));
-      if ((data as LiveMessage[]).some((m) => m.sender_id !== me)) readNow();
+      setItems((l) => merge(l, (data as unknown as LiveMessage[]).map((m) => ({ ...m, status: "sent" }))));
+      if ((data as unknown as LiveMessage[]).some((m) => m.sender_id !== me)) readNow();
       if (wasNear) requestAnimationFrame(() => toBottom());
     }
     if (c) setSeenAt(c.member_a === me ? c.b_read_at : c.a_read_at);
-  }, [supabase, conv, me, readNow]);
+  }, [supabase, conv, me, readNow, COLS]);
+
+  // Reactions are read again when the other member says they reacted (they are not sent over Realtime; see 0068).
+  const loadReactions = useCallback(async () => {
+    if (!supabase || !comforts) return;
+    const { data } = await supabase.from("message_reactions").select("message_id, user_id, emoji").eq("conversation_id", conv).limit(1000);
+    if (data) setReactions(data as Reaction[]);
+  }, [supabase, conv, comforts]);
+
+  // This chat is open: the app-wide alert stays quiet for it (ChatRoom plays its own sound).
+  useEffect(() => {
+    OPEN_CHAT.id = conv;
+    return () => { if (OPEN_CHAT.id === conv) OPEN_CHAT.id = null; };
+  }, [conv]);
 
   // Live updates.
   useEffect(() => {
@@ -150,17 +187,20 @@ export function ChatRoom(props: {
           const m = p.new as LiveMessage;
           const wasNear = nearBottom();
           setItems((l) => merge(l, [{ ...m, status: "sent" }]));
-          if (m.sender_id !== me) { setTyping(false); readNow(); }
+          if (m.sender_id !== me) { setTyping(false); readNow(); if (!itemsRef.current.some((x) => x.id === m.id)) playChatSound("message"); }
           if (wasNear || m.sender_id === me) requestAnimationFrame(() => toBottom());
         })
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "direct_messages", filter: `conversation_id=eq.${conv}` }, (p) => {
           const m = p.new as LiveMessage;
-          setItems((l) => l.map((x) => (x.id === m.id ? { ...x, hidden_at: m.hidden_at } : x)));
+          // A moderator hid it, or the sender edited or removed it.
+          setItems((l) => l.map((x) => (x.id === m.id ? { ...x, ...m, status: x.status } : x)));
+          if (m.removed_at) { setReactions((r) => r.filter((x) => x.message_id !== m.id)); if (m.attachment_path) forgetChatFile(m.attachment_path); }
         })
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conv}` }, (p) => {
           const c = p.new as { member_a: string; a_read_at: string | null; b_read_at: string | null };
           setSeenAt(c.member_a === me ? c.b_read_at : c.a_read_at);
         })
+        .on("broadcast", { event: "reacted" }, () => { void loadReactions(); })
         .on("broadcast", { event: "typing" }, (p) => {
           if ((p.payload as { u?: string })?.u === me) return;
           setTyping(true);
@@ -168,7 +208,7 @@ export function ChatRoom(props: {
           typingTimer.current = window.setTimeout(() => setTyping(false), 5000);
         })
         .subscribe((status) => {
-          if (status === "SUBSCRIBED") { setLive(true); void catchUp(); }
+          if (status === "SUBSCRIBED") { setLive(true); void catchUp(); void loadReactions(); }
           if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setLive(false);
         });
       channelRef.current = ch;
@@ -188,7 +228,7 @@ export function ChatRoom(props: {
       if (channelRef.current) void supabase.removeChannel(channelRef.current);
       channelRef.current = null;
     };
-  }, [supabase, conv, me, catchUp, readNow]);
+  }, [supabase, conv, me, catchUp, readNow, loadReactions]);
 
   const sendTyping = () => {
     const ch = channelRef.current;
@@ -198,24 +238,121 @@ export function ChatRoom(props: {
   };
 
   const deliver = async (item: Item) => {
-    const res = await sendMessageLive(conv, item.body, item.client_id!).catch(() => ({ ok: false as const, code: "failed" }));
-    if (res.ok) setItems((l) => merge(l, [{ ...res.message, status: "sent" }]));
+    let attachment: Attachment | null = item.attachment_path && item.attachment_kind
+      ? { path: item.attachment_path, kind: item.attachment_kind, name: item.attachment_name ?? null, size: item.attachment_size ?? null, seconds: item.attachment_seconds ?? null } : null;
+    // Upload the file first (once): a Retry after a failed send reuses the stored file.
+    if (item.upload && !attachment && supabase) {
+      const up = await uploadChatFile(supabase, conv, me, item.upload.blob, { name: item.upload.name ?? undefined, seconds: item.upload.seconds ?? undefined })
+        .catch(() => ({ ok: false as const, code: "failed" }));
+      if (!up.ok) {
+        setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: MSG_ERRORS[up.code] ?? MSG_ERRORS.failed } : x)));
+        return;
+      }
+      attachment = up.attachment;
+      setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, attachment_path: up.attachment.path, attachment_size: up.attachment.size } : x)));
+    }
+    const extra = comforts ? { replyTo: item.reply_to ?? null, attachment } : null;
+    const res = await sendMessageLive(conv, item.body, item.client_id!, extra, comforts).catch(() => ({ ok: false as const, code: "failed" }));
+    if (res.ok) { setItems((l) => merge(l, [{ ...res.message, status: "sent", localUrl: item.localUrl }])); playChatSound("sent"); }
     else setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: MSG_ERRORS[res.code] ?? MSG_ERRORS.failed } : x)));
+  };
+
+  const sendItem = (body: string, file: Pending | null) => {
+    const item: Item = {
+      id: `local-${newId()}`, client_id: newId(), sender_id: me, body: body.slice(0, MESSAGE_MAX), created_at: new Date().toISOString(), hidden_at: null, status: "sending",
+      reply_to: replyTo?.id ?? null,
+      ...(file ? { upload: file, localUrl: file.localUrl, attachment_kind: file.kind, attachment_name: file.name, attachment_seconds: file.seconds, attachment_size: file.blob.size } : {}),
+    };
+    setItems((l) => [...l, item]);
+    setReplyTo(null);
+    requestAnimationFrame(() => { toBottom(); boxRef.current?.focus({ preventScroll: true }); });
+    void deliver(item);
   };
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const body = text.trim();
-    if (!body) return;
-    const item: Item = { id: `local-${newId()}`, client_id: newId(), sender_id: me, body: body.slice(0, MESSAGE_MAX), created_at: new Date().toISOString(), hidden_at: null, status: "sending" };
-    setItems((l) => [...l, item]);
+    if (editing) { void saveEdit(); return; }
+    const typed = text.trim();
+    if (!typed && !pending) return;
+    const file = pending;
+    const body = typed || (file ? attachmentLabel(file.kind, file.name, file.seconds) : "");
     setText("");
-    requestAnimationFrame(() => { toBottom(); boxRef.current?.focus({ preventScroll: true }); });
-    void deliver(item);
+    setPending(null);
+    sendItem(body, file);
   };
   const retry = (item: Item) => {
     setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "sending", error: undefined } : x)));
     void deliver(item);
+  };
+
+  // Pick a photo or PDF. Photos are made smaller first; the file waits above the write box until Send.
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    const kind = kindFor(f.type);
+    if (!kind || kind === "voice") { setNotice(MSG_ERRORS.file_type); return; }
+    const blob = kind === "image" ? await shrinkPhoto(f) : f;
+    if (blob.size > FILE_MAX) { setNotice(MSG_ERRORS.file_too_big); return; }
+    setNotice(null);
+    if (pending) URL.revokeObjectURL(pending.localUrl);
+    setPending({ blob, kind, name: kind === "pdf" ? f.name : null, seconds: null, localUrl: URL.createObjectURL(blob) });
+    boxRef.current?.focus({ preventScroll: true });
+  };
+  const dropPending = () => { if (pending) URL.revokeObjectURL(pending.localUrl); setPending(null); };
+  // A finished voice note goes at once, like other chat apps.
+  const onVoice = (blob: Blob, seconds: number) => {
+    setNotice(null);
+    sendItem(attachmentLabel("voice", null, seconds), { blob, kind: "voice", name: null, seconds, localUrl: URL.createObjectURL(blob) });
+  };
+
+  const react = async (m: Item, emoji: string | null) => {
+    setMenuFor(null);
+    if (!supabase) return;
+    const before = reactions;
+    setReactions((r) => [...r.filter((x) => !(x.message_id === m.id && x.user_id === me)), ...(emoji ? [{ message_id: m.id, user_id: me, emoji }] : [])]);
+    const { error } = await supabase.rpc("react_message", { p_message: m.id, p_emoji: emoji });
+    if (error) { setReactions(before); setNotice(errText(error.message)); return; }
+    const ch = channelRef.current;
+    if (ch && liveRef.current) void ch.send({ type: "broadcast", event: "reacted", payload: { u: me } });
+  };
+  const startEdit = (m: Item) => {
+    setMenuFor(null);
+    setReplyTo(null);
+    textBeforeEdit.current = text;
+    setEditing(m);
+    setText(m.body);
+    requestAnimationFrame(() => boxRef.current?.focus());
+  };
+  const stopEdit = () => { setEditing(null); setText(textBeforeEdit.current); };
+  const saveEdit = async () => {
+    const m = editing;
+    const body = text.trim();
+    if (!m || !supabase || !body) return;
+    if (body === m.body) { stopEdit(); return; }
+    const { error } = await supabase.rpc("edit_message", { p_message: m.id, p_body: body });
+    if (error) { setNotice(errText(error.message)); return; }
+    setItems((l) => l.map((x) => (x.id === m.id ? { ...x, body, edited_at: new Date().toISOString() } : x)));
+    setNotice(null);
+    stopEdit();
+  };
+  const remove = async (m: Item) => {
+    setMenuFor(null);
+    if (!supabase) return;
+    const { error } = await supabase.rpc("remove_message", { p_message: m.id });
+    if (error) { setNotice(errText(error.message)); return; }
+    setItems((l) => l.map((x) => (x.id === m.id ? { ...x, body: "Message removed", removed_at: new Date().toISOString(), attachment_path: null, attachment_kind: null } : x)));
+    setReactions((r) => r.filter((x) => x.message_id !== m.id));
+    if (editing?.id === m.id) stopEdit();
+  };
+  const copy = (m: Item) => { setMenuFor(null); void navigator.clipboard?.writeText(m.body).then(() => setNotice("Copied."), () => undefined); };
+  const startReply = (m: Item) => { setMenuFor(null); if (editing) stopEdit(); setReplyTo(m); requestAnimationFrame(() => boxRef.current?.focus()); };
+  const jumpTo = (id: string) => {
+    const el = document.getElementById(`m-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.add("ring-2", "ring-flame");
+    window.setTimeout(() => el.classList.remove("ring-2", "ring-flame"), 1500);
   };
 
   const loadOlder = async () => {
@@ -224,9 +361,9 @@ export function ChatRoom(props: {
     if (!oldest) return;
     setLoadingOlder(true);
     const before = document.documentElement.scrollHeight;
-    const { data } = await supabase.from("direct_messages").select("id, sender_id, body, created_at, hidden_at, client_id")
+    const { data } = await supabase.from("direct_messages").select(COLS)
       .eq("conversation_id", conv).lt("created_at", oldest.created_at).order("created_at", { ascending: false }).limit(PAGE);
-    const rows = ((data ?? []) as LiveMessage[]).reverse();
+    const rows = ((data ?? []) as unknown as LiveMessage[]).reverse();
     setItems((l) => merge(l, rows.map((m) => ({ ...m, status: "sent" }))));
     setHasOlder(rows.length === PAGE);
     setLoadingOlder(false);
@@ -243,6 +380,10 @@ export function ChatRoom(props: {
 
   const lastMineSent = [...items].reverse().find((m) => m.sender_id === me && m.status === "sent");
   const firstUnreadId = items.find((m) => m.status === "sent" && m.sender_id !== me && (!props.myReadAtBefore || m.created_at > props.myReadAtBefore))?.id ?? null;
+  const byId = new Map(items.map((m) => [m.id, m]));
+  const reactionsOf = (id: string) => reactions.filter((r) => r.message_id === id);
+  const editOpen = (m: Item) => Date.now() - new Date(m.created_at).getTime() < EDIT_MINUTES * 60 * 1000;
+  const quoteText = (q: Item | undefined) => (!q ? "Earlier message" : q.removed_at ? "Message removed" : q.hidden_at ? "Hidden by a moderator" : q.body);
   let prevDay = "";
 
   return (
@@ -260,23 +401,43 @@ export function ChatRoom(props: {
             const day = dayKey(m.created_at);
             const showDay = day !== prevDay;
             prevDay = day;
-            const hint = !mine && !m.hidden_at ? scamHint(m.body) : null;
+            const gone = Boolean(m.hidden_at || m.removed_at);
+            const hint = !mine && !gone ? scamHint(m.body) : null;
             const seen = mine && m === lastMineSent && seenAt && seenAt >= m.created_at;
             const isLast = i === items.length - 1;
+            const hasFile = !gone && m.attachment_kind && (m.attachment_path || m.localUrl);
+            // A caption is shown only when it is more than the automatic "📷 Photo" text.
+            const caption = hasFile && m.body === attachmentLabel(m.attachment_kind!, m.attachment_name, m.attachment_seconds) ? null : m.body;
+            const quoted = m.reply_to ? byId.get(m.reply_to) : undefined;
+            const myReaction = reactions.find((r) => r.message_id === m.id && r.user_id === me)?.emoji;
+            const canMenu = comforts && m.status === "sent" && !gone;
             return (
               <li key={m.client_id ?? m.id} id={isLast ? "latest" : m.id === firstUnreadId ? "first-unread" : undefined} className="scroll-mt-24 scroll-mb-40">
                 {showDay && <p className="my-2 text-center text-xs font-semibold text-muted"><span className="rounded-full bg-bg-soft px-3 py-1">{dayLabel(m.created_at)}</span></p>}
                 {m.id === firstUnreadId && i > 0 && <p className="my-2 flex items-center gap-2 text-xs font-bold text-flame"><span className="h-px flex-1 bg-flame/40" />New messages<span className="h-px flex-1 bg-flame/40" /></p>}
                 <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[85%] ${mine ? "text-right" : ""}`}>
-                    <p className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left ${m.hidden_at ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : "bg-bg-soft"}`}>
-                      <span className="sr-only">{mine ? "You" : otherName}: </span>
-                      {m.hidden_at ? "A moderator hid this message." : m.body}
-                    </p>
+                  <div id={`m-${m.id}`} className={`relative max-w-[85%] rounded-2xl transition-shadow ${mine ? "text-right" : ""}`}>
+                    {m.reply_to && !gone && (
+                      <div className="mb-1"><ReplyQuote who={quoted ? (quoted.sender_id === me ? "You" : otherName) : "Reply"} text={quoteText(quoted)} onJump={quoted ? () => jumpTo(quoted.id) : undefined} /></div>
+                    )}
+                    {hasFile && (
+                      <div className={`mb-1 inline-block ${m.status === "failed" ? "opacity-70" : ""}`}>
+                        <AttachmentView supabase={supabase} path={m.attachment_path} localUrl={m.localUrl} kind={m.attachment_kind!}
+                          name={m.attachment_name} size={m.attachment_size} seconds={m.attachment_seconds} mine={mine} />
+                      </div>
+                    )}
+                    {caption !== null && (
+                      <p className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left ${gone ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : "bg-bg-soft"}`}>
+                        <span className="sr-only">{mine ? "You" : otherName}: </span>
+                        {m.hidden_at ? "A moderator hid this message." : m.removed_at ? "Message removed" : m.body}
+                      </p>
+                    )}
+                    {!gone && <ReactionChips list={reactionsOf(m.id)} me={me} onTap={(e) => (comforts && e === myReaction ? void react(m, null) : comforts ? void react(m, e) : undefined)} />}
                     {hint && <p role="note" className="mt-1 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-left text-xs font-semibold">⚠️ {SCAM_TEXT[hint]}</p>}
                     <p className={`mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted ${mine ? "justify-end" : ""}`}>
                       {m.status === "sent" && <time dateTime={m.created_at}>{timeOf(m.created_at)}</time>}
-                      {mine && m.status === "sending" && <span>Sending…</span>}
+                      {m.edited_at && !gone && <span>Edited</span>}
+                      {mine && m.status === "sending" && <span>{m.upload && !m.attachment_path ? "Uploading…" : "Sending…"}</span>}
                       {mine && m.status === "sent" && (seen ? <span aria-label="Seen">✓✓ Seen</span> : <span aria-label="Sent">✓ Sent</span>)}
                       {mine && m.status === "failed" && (
                         <span className="inline-flex flex-wrap items-center gap-2 text-danger">
@@ -284,10 +445,20 @@ export function ChatRoom(props: {
                           <button type="button" onClick={() => retry(m)} className="inline-flex min-h-11 items-center font-bold underline">Retry</button>
                         </span>
                       )}
-                      {!mine && !m.hidden_at && m.status === "sent" && (
+                      {canMenu && props.canSend && (
+                        <button type="button" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)} aria-haspopup="menu" aria-expanded={menuFor === m.id}
+                          aria-label={`Options for this message${mine ? "" : ` from ${otherName}`}: react, reply${mine ? ", edit, remove" : ""}`}
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-base font-bold hover:bg-bg-soft">⋯</button>
+                      )}
+                      {!mine && !gone && m.status === "sent" && (
                         <Link href={`/report?${new URLSearchParams({ type: "message", id: m.id, back: props.backPath })}`} className="inline-flex min-h-11 items-center underline" aria-label={`Report this message from ${otherName}`}>Report</Link>
                       )}
                     </p>
+                    {menuFor === m.id && (
+                      <MessageMenu mine={mine} canEdit={mine && editOpen(m) && !hasFile} canRemove={mine} myReaction={myReaction}
+                        onReact={(e) => void react(m, e)} onReply={() => startReply(m)} onCopy={() => copy(m)}
+                        onEdit={() => startEdit(m)} onRemove={() => void remove(m)} onClose={() => setMenuFor(null)} />
+                    )}
                   </div>
                 </div>
               </li>
@@ -307,18 +478,44 @@ export function ChatRoom(props: {
           className="card sticky bottom-[var(--bottom-bar)] z-20 scroll-mt-24 space-y-2 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
           aria-describedby={props.serverError ? "send-error" : undefined}>
           <input type="hidden" name="conversation_id" value={conv} />
-          <label htmlFor="body" className="sr-only">Your message</label>
+          <label htmlFor="body" className="sr-only">{editing ? "Edit your message" : "Your message"}</label>
           {props.orderNote && <p className="rounded-xl bg-bg-soft p-3 text-xs text-muted">{props.orderNote}</p>}
           {props.serverError && <p id="send-error" role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{props.serverError}</p>}
+          {notice && <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-bg-soft px-3 text-sm font-semibold">{notice}<button type="button" onClick={() => setNotice(null)} aria-label="Close" className="grid min-h-11 min-w-11 place-items-center">✕</button></p>}
+          {replyTo && <ReplyQuote who={`Replying to ${replyTo.sender_id === me ? "yourself" : otherName}`} text={quoteText(replyTo)} onClose={() => setReplyTo(null)} />}
+          {editing && <ReplyQuote who="Editing your message" text={editing.body} onClose={stopEdit} />}
+          {pending && (
+            <div className="flex items-center gap-3 rounded-xl bg-bg-soft p-2">
+              {pending.kind === "image"
+                // eslint-disable-next-line @next/next/no-img-element -- a local preview of the picked photo
+                ? <img src={pending.localUrl} alt="Photo to send" className="size-16 rounded-lg object-cover" />
+                : <span aria-hidden className="grid size-16 place-items-center rounded-lg bg-bg text-3xl">📄</span>}
+              <span className="min-w-0 flex-1 text-sm"><span className="block truncate font-semibold">{pending.kind === "image" ? "Photo" : pending.name}</span><span className="text-muted">Add a message, or tap Send.</span></span>
+              <button type="button" onClick={dropPending} aria-label="Don't send this file" className="grid min-h-11 min-w-11 place-items-center text-lg">✕</button>
+            </div>
+          )}
           <div className="flex items-end gap-2">
-            <textarea ref={boxRef} id="body" name="body" rows={props.startText ? 6 : 1} required maxLength={MESSAGE_MAX}
+            {comforts && !editing && !recording && (
+              <>
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />
+                <button type="button" onClick={() => fileRef.current?.click()} aria-label="Attach a photo or PDF"
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-2xl font-bold text-primary hover:bg-bg-soft">＋</button>
+              </>
+            )}
+            <textarea ref={boxRef} hidden={recording} id="body" name="body" rows={props.startText ? 6 : 1} required={!pending} maxLength={MESSAGE_MAX}
               value={text} onChange={(e) => { setText(e.target.value); sendTyping(); }} onKeyDown={onKey}
-              placeholder={`Write to ${otherName}…`} enterKeyHint="enter"
+              placeholder={editing ? "Edit your message…" : pending ? "Add a message (optional)…" : `Write to ${otherName}…`} enterKeyHint="enter"
               className="input max-h-40 min-h-11 w-full flex-1 resize-none text-[16px] [field-sizing:content]" />
-            <button type="submit" disabled={!text.trim()} aria-label="Send"
-              className="btn btn-primary grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">Send</button>
+            {comforts && !editing && !pending && !text.trim()
+              ? <VoiceRecorder onDone={onVoice} onRecording={setRecording} onError={(c) => setNotice(MSG_ERRORS[c] ?? MSG_ERRORS.failed)} />
+              : null}
+            {!recording && <button type="submit" disabled={!text.trim() && !pending} aria-label={editing ? "Save edit" : "Send"}
+              className="btn btn-primary grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">{editing ? "Save" : "Send"}</button>}
           </div>
-          <p className="text-xs text-muted">Be careful with anyone who asks you to pay first or to share a password or one-time code. FLAME PH never asks for these.</p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs text-muted">Be careful with anyone who asks you to pay first or to share a password or one-time code. FLAME PH never asks for these.</p>
+            <ChatSoundToggle className="-my-2 shrink-0" />
+          </div>
         </form>
       )}
     </>
