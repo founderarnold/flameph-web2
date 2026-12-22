@@ -19,7 +19,7 @@ test("the chat room plays a sound for incoming and sent messages, and the app-wi
   assert.match(room, /playChatSound\("sent"\)/);
   assert.match(room, /OPEN_CHAT\.id = conv/);
   const alerts = read("src/components/messages/ChatSounds.tsx");
-  assert.match(alerts, /OPEN_CHAT\.id !== c\.id/);
+  assert.match(alerts, /OPEN_CHAT\.id === c\.id\) return/);
   assert.match(alerts, /last_sender_id === me/);
   assert.match(read("src/app/(member)/layout.tsx"), /<ChatAlerts \/>/);
 });
