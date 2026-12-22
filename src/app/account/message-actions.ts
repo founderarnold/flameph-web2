@@ -105,3 +105,14 @@ export async function sendMessage(fd: FormData) {
   revalidatePath("/messages", "layout");
   redirect(`/messages/${conv}#latest`);
 }
+
+/**
+ * "Hide" on a chat from another site in /messages (0067). Only hides it from this list; the chat stays on its own site,
+ * and it shows here again when a new message arrives there. Row level security lets members change only their own rows.
+ */
+export async function hideLinkedThread(fd: FormData) {
+  const { supabase, user } = await requireUser("/messages");
+  const id = uuid(s(fd.get("id"), 40));
+  if (id) await supabase.from("linked_threads").update({ hidden_at: new Date().toISOString() }).eq("id", id).eq("user_id", user.id);
+  revalidatePath("/messages");
+}
