@@ -5,6 +5,7 @@ import { memberCards } from "@/lib/people";
 import { hasUnread, MSG_ERRORS, otherMember, shortTime, type Conversation } from "@/lib/messages";
 import { cleanFilter, FILTERS, KIND_LABELS, openHref, SOURCE_NAMES, isChatSource, type FilterKey } from "@/lib/linked-threads";
 import { ConversationsLive } from "@/components/messages/ConversationsLive";
+import { ChatSoundToggle } from "@/components/messages/ChatSounds";
 import { hideLinkedThread } from "@/app/account/message-actions";
 
 export const metadata = { title: "Messages", robots: { index: false } };
@@ -59,7 +60,10 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       <ConversationsLive me={user.id} />
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-2xl font-bold">Messages</h1>
-        <Link href="/workspace/inbox" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Business inbox</Link>
+        <div className="flex items-center gap-1">
+          <ChatSoundToggle />
+          <Link href="/workspace/inbox" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Business inbox</Link>
+        </div>
       </div>
       <p className="text-sm text-muted">
         Your chats on FLAME PH, MarketplacePH, NegosyoDepot and Manager&apos;s Pizza in one list. Chats from other sites open on that site.

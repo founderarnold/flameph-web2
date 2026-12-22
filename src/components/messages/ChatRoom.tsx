@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import { sendMessage, sendMessageLive, type LiveMessage } from "@/app/account/message-actions";
+import { playChatSound } from "@/lib/chat-sound";
+import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
 import { MESSAGE_MAX, MSG_ERRORS } from "@/lib/messages";
 import { SCAM_TEXT, scamHint } from "@/lib/scam-check";
 
@@ -137,6 +139,12 @@ export function ChatRoom(props: {
     if (c) setSeenAt(c.member_a === me ? c.b_read_at : c.a_read_at);
   }, [supabase, conv, me, readNow]);
 
+  // This chat is open: the app-wide alert stays quiet for it (ChatRoom plays its own sound).
+  useEffect(() => {
+    OPEN_CHAT.id = conv;
+    return () => { if (OPEN_CHAT.id === conv) OPEN_CHAT.id = null; };
+  }, [conv]);
+
   // Live updates.
   useEffect(() => {
     if (!supabase) return;
@@ -150,7 +158,7 @@ export function ChatRoom(props: {
           const m = p.new as LiveMessage;
           const wasNear = nearBottom();
           setItems((l) => merge(l, [{ ...m, status: "sent" }]));
-          if (m.sender_id !== me) { setTyping(false); readNow(); }
+          if (m.sender_id !== me) { setTyping(false); readNow(); if (!itemsRef.current.some((x) => x.id === m.id)) playChatSound("message"); }
           if (wasNear || m.sender_id === me) requestAnimationFrame(() => toBottom());
         })
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "direct_messages", filter: `conversation_id=eq.${conv}` }, (p) => {
@@ -199,7 +207,7 @@ export function ChatRoom(props: {
 
   const deliver = async (item: Item) => {
     const res = await sendMessageLive(conv, item.body, item.client_id!).catch(() => ({ ok: false as const, code: "failed" }));
-    if (res.ok) setItems((l) => merge(l, [{ ...res.message, status: "sent" }]));
+    if (res.ok) { setItems((l) => merge(l, [{ ...res.message, status: "sent" }])); playChatSound("sent"); }
     else setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: MSG_ERRORS[res.code] ?? MSG_ERRORS.failed } : x)));
   };
 
@@ -318,7 +326,10 @@ export function ChatRoom(props: {
             <button type="submit" disabled={!text.trim()} aria-label="Send"
               className="btn btn-primary grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">Send</button>
           </div>
-          <p className="text-xs text-muted">Be careful with anyone who asks you to pay first or to share a password or one-time code. FLAME PH never asks for these.</p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs text-muted">Be careful with anyone who asks you to pay first or to share a password or one-time code. FLAME PH never asks for these.</p>
+            <ChatSoundToggle className="-my-2 shrink-0" />
+          </div>
         </form>
       )}
     </>
