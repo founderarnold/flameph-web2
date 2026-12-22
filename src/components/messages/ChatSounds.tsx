@@ -36,7 +36,10 @@ export function ChatAlerts() {
       const onConv = (p: { new: unknown }) => {
         const c = p.new as Conv;
         if (!c?.id || !c.last_sender_id || c.last_sender_id === me) return;
-        if (isNew(`c:${c.id}`, c.last_message_at) && OPEN_CHAT.id !== c.id) playChatSound("message");
+        if (!isNew(`c:${c.id}`, c.last_message_at) || OPEN_CHAT.id === c.id) return;
+        // A chat the member muted (0068) stays quiet. Before that update the check fails and the sound plays.
+        void supabase.from("conversation_settings").select("muted").eq("conversation_id", c.id).eq("user_id", me).maybeSingle()
+          .then(({ data: s }) => { if (!(s as { muted?: boolean } | null)?.muted) playChatSound("message"); }, () => playChatSound("message"));
       };
       const onLinked = (p: { new: unknown }) => {
         const t = p.new as Linked;
