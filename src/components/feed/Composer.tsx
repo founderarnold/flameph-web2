@@ -48,7 +48,7 @@ export function Composer({ kind: startKind, category: startCategory, group = nul
 
       {userId && <MediaPicker userId={userId} initial={parseMedia(state.values?.media ?? "[]", userId)} initialLink={state.values?.video_url ?? ""} />}
 
-      {/* Story sound (0068): plays when the photo or video is viewed as a story. */}
+      {/* Story sound (0069): plays when the photo or video is viewed as a story. */}
       <StorySoundPicker initial={state.values?.story_sound ?? ""} open={story} />
 
       <fieldset>

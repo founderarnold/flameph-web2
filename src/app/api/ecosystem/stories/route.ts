@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
  * links, the author's display name and photo, and the flameph.org link. Never an email, member id or the full post.
  * Only published posts of active members, at most SHARED_STORY_DAYS old, SHARED_STORY_MAX members in all.
  * Since 22 Dec 2026 (full-screen stories, like Facebook's) each member has `items`: up to 10 stories (every photo of a
- * post, or its video), oldest first, each with its background sound (0068) and `storyUrl`, the full-screen page on
+ * post, or its video), oldest first, each with its background sound (0069) and `storyUrl`, the full-screen page on
  * flameph.org where a visitor can react or reply. The first story's fields stay on the member too, for older pages.
  * The "stories" switch in settings.ecosystem turns it off (empty list). Cached for 2 minutes at the edge.
  */
@@ -47,7 +47,7 @@ export async function GET(req: Request) {
     .eq("status", "published").contains("share_sites", [site]).gte("created_at", since)
     .order("created_at", { ascending: false }).limit(120);
   let { data, error } = await read(`${COLS}, story_sound`);
-  // Before 0068 the sound column is missing: stories without sounds.
+  // Before 0069 the sound column is missing: stories without sounds.
   if (error && /story_sound/.test(error.message)) ({ data, error } = await read(COLS));
   // Before 0060 the column is missing: answer an empty list, never an error the other site has to handle.
   if (error || !data) return NextResponse.json(empty, { headers: headers(origin) });

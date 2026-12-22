@@ -1,5 +1,5 @@
 // Full-screen stories like Facebook's (owner, 22 Dec 2026): a tap opens the story full screen (not the post), members
-// can have several stories, stories can have a background sound (0068), and the same viewer runs on all 4 sites.
+// can have several stories, stories can have a background sound (0069), and the same viewer runs on all 4 sites.
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import test from "node:test";
@@ -52,7 +52,7 @@ test("one group per member, several stories each, oldest first; your own first; 
 test("sounds: FLAME PH's own list, files present, free to use; a story keeps only a known sound", async () => {
   assert.ok(sounds.mod.STORY_SOUND_KEYS.length >= 8);
   for (const k of sounds.mod.STORY_SOUND_KEYS) {
-    assert.match(k, /^[a-z0-9-]{1,40}$/, "fits the 0068 check");
+    assert.match(k, /^[a-z0-9-]{1,40}$/, "fits the 0069 check");
     assert.ok((await stat(new URL(`../public/sounds/stories/${k}.mp3`, import.meta.url))).size > 50_000, k);
   }
   assert.match(await read("public/sounds/stories/LICENSE.txt"), /CC0/);
@@ -62,13 +62,13 @@ test("sounds: FLAME PH's own list, files present, free to use; a story keeps onl
   assert.equal(S.postStories(row("7", A, ["image"], { story_sound: "../evil" }), "https://x")[0].sound, null);
 });
 
-test("0068 only adds a checked sound column, with an undo", async () => {
-  const m = await read("supabase/migrations/0068_story_sounds.sql");
+test("0069 only adds a checked sound column, with an undo", async () => {
+  const m = await read("supabase/migrations/0069_story_sounds.sql");
   assert.match(m, /add column if not exists story_sound text;/);
   assert.match(m, /story_sound is null or story_sound ~ '\^\[a-z0-9-\]\{1,40\}\$'/);
   assert.doesNotMatch(m, /\b(drop table|delete from|truncate)\b/i);
-  await stat(new URL("../supabase/rollback/0068_story_sounds_undo.sql", import.meta.url));
-  // Works before 0068 is applied: posting and reading retry without the column.
+  await stat(new URL("../supabase/rollback/0069_story_sounds_undo.sql", import.meta.url));
+  // Works before 0069 is applied: posting and reading retry without the column.
   assert.match(await read("src/app/account/feed-actions.ts"), /\/story_sound\/\.test\(error\.message\)/);
   assert.match(await read("src/lib/stories-server.ts"), /\/story_sound\/\.test\(error\.message\)/);
   assert.match(await read("src/app/api/ecosystem/stories/route.ts"), /\/story_sound\/\.test\(error\.message\)/);

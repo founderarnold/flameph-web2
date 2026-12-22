@@ -1,5 +1,5 @@
 // Member stories, Facebook-style (owner, 22 Dec 2026): tapping a story opens it full screen (not the post), each member
-// can have several stories, and a story can have a background sound (0068). Stories are still member posts with a
+// can have several stories, and a story can have a background sound (0069). Stories are still member posts with a
 // photo or video (no separate stories table): every photo of a post, or its video, is one story.
 // Plain rules only (no server imports), so the Home row, the /stories page, the stories API and the tests share them.
 import { parseMedia, postMediaUrl, youtubeId } from "@/lib/post-media";

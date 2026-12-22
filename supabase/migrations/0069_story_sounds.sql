@@ -1,4 +1,4 @@
--- 0068: a background sound on a member's story (owner request, 22 Dec 2026: full-screen stories like Facebook's, with
+-- 0069: a background sound on a member's story (owner request, 22 Dec 2026: full-screen stories like Facebook's, with
 -- "a list of free to use background sounds for stories").
 --
 -- Stories stay member posts with a photo or video (no separate stories table). The member may pick one of FLAME PH's
@@ -10,7 +10,7 @@
 --
 -- The Stories row reads with the existing feed_posts_recent index (0017). Members already add posts through row level
 -- security on feed_posts; the new column follows the same rules.
--- Undo: supabase/rollback/0068_story_sounds_undo.sql.
+-- Undo: supabase/rollback/0069_story_sounds_undo.sql.
 
 begin;
 

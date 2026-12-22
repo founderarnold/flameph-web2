@@ -54,7 +54,7 @@ export async function createPost(_: FormState, fd: FormData): Promise<FormState>
   if (share.length) row.share_sites = share;
   if (isStorySound(sound) && (media.length || link)) row.story_sound = sound;
   let { data, error } = await supabase.from("feed_posts").insert(row).select("id, status").single();
-  // Before the 0068 database update the sound column is missing: post anyway, without the sound.
+  // Before the 0069 database update the sound column is missing: post anyway, without the sound.
   if (row.story_sound && error && /story_sound/.test(error.message)) {
     delete row.story_sound;
     ({ data, error } = await supabase.from("feed_posts").insert(row).select("id, status").single());

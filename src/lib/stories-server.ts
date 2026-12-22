@@ -9,7 +9,7 @@ const COLS = "id, author_id, author_name, body, media, video_url, created_at";
 /**
  * Stories for a signed-in member: their own first, then other members' (not muted or blocked), several each, with the
  * member's own reaction on each, so the full-screen viewer shows it. Reads what the member may see (row level security).
- * Before the 0068 update the sound column is missing: stories still show, without sounds.
+ * Before the 0069 update the sound column is missing: stories still show, without sounds.
  */
 export async function loadStoryGroups(supabase: SupabaseClient, viewerId: string, hide: Set<string>): Promise<StoryGroup[]> {
   const since = new Date(Date.now() - STORY_DAYS * 86400000).toISOString();

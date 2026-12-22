@@ -1,4 +1,4 @@
--- Undo for 0068_story_sounds.sql. Run only if the owner asks to take story sounds back out. Take a backup first.
+-- Undo for 0069_story_sounds.sql. Run only if the owner asks to take story sounds back out. Take a backup first.
 -- The website works without the column (stories just play without a sound), so the undo can run at any time.
 
 begin;
