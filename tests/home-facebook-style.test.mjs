@@ -63,12 +63,15 @@ test("Home order: composer, stories, greeting … ecosystem, videos, MSME of the
 });
 
 test("stories are members' photo and video posts (no new table); Create story opens New Post's photos", async () => {
-  const s = await read("src/components/home/HomeStories.tsx");
+  const s = await read("src/lib/stories-server.ts");
   assert.match(s, /from\("feed_posts"\)/);
   assert.match(s, /\.eq\("status", "published"\)/);
-  assert.match(s, /r\.author_id === viewerId \|\| hide\.has\(r\.author_id\)/, "not your own, muted or blocked members");
-  assert.match(s, /href=\{`\/posts\/\$\{s\.postId\}`\}/);
-  assert.match(s, /Create story/);
+  assert.match(await read("src/lib/stories.ts"), /opts\.hide\?\.has\(r\.author_id\)/, "muted or blocked members are left out");
+  // A tap opens the stories full screen (22 Dec 2026), not the post.
+  const row = await read("src/components/stories/StoriesRow.tsx");
+  assert.match(row, /href=\{storyHref\(g\.items\[0\]\.postId\)\}/);
+  assert.match(row, /Create story/);
+  assert.match(row, /href="\/new-post\?story=1#post-photos"/);
 });
 
 test("ecosystem section: four sites, tips and flagship programs, all existing pictures and pages", async () => {
@@ -142,7 +145,7 @@ test("the member's own picture in the post box and Create story: profile photo, 
   assert.match(p, /for \(const v of \[profile\?\.avatar_path, profile\?\.avatar_url, business\?\.logo_url, photos\[0\]\]\)/);
   assert.match(p, /avatar: myPicture\(p, biz\)/);
   assert.match(await read("src/components/home/HomeComposer.tsx"), /<Avatar name=\{name \|\| "Me"\} src=\{avatar\}/);
-  assert.match(await read("src/components/home/HomeStories.tsx"), /me\.avatar/);
+  assert.match(await read("src/components/stories/StoriesRow.tsx"), /me\.avatar/);
 });
 
 test("error reports say where in the code the error happened", async () => {

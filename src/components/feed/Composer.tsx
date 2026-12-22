@@ -8,12 +8,15 @@ import { AUDIENCES, POST_KINDS, POST_MAX, classifyPost, linkCount, type Audience
 import { INVESTOR_GROUP } from "@/lib/groups";
 import { InvestorWarning } from "./InvestorWarning";
 import { MediaPicker } from "./MediaPicker";
+import { StorySoundPicker } from "./StorySoundPicker";
 import { parseMedia } from "@/lib/post-media";
 import { SHARE_SITES, SHARE_SITE_KEYS, type ShareSite } from "@/lib/shared-stories";
 
 /** The New Post composer. Opens straight away; publishing returns the member to the feed, scrolled to the new post. */
-export function Composer({ kind: startKind, category: startCategory, group = null, friendsAvailable = false, userId = null, investorAuthor = false, share: startShare = [] }: {
+export function Composer({ kind: startKind, category: startCategory, group = null, friendsAvailable = false, userId = null, investorAuthor = false, share: startShare = [], story = false }: {
   kind: PostKind; category: string; group?: { slug: string; name: string } | null; friendsAvailable?: boolean; userId?: string | null;
+  /** "Create story" (22 Dec 2026): the text is an optional caption and the Story sound list starts open. */
+  story?: boolean;
   /** Sites already ticked under "Also show on" (from "Create story" on that site). */
   share?: ShareSite[];
   /** The member's profile type is "Investor or funder": every post they make is an investor/funder post (0026). */
@@ -35,14 +38,18 @@ export function Composer({ kind: startKind, category: startCategory, group = nul
           <input type="hidden" name="group" value={group.slug} /></p>
       )}
       <div>
-        <label htmlFor="post-body" className="label">Your post</label>
-        <textarea id="post-body" name="body" required rows={6} maxLength={POST_MAX} value={body} onChange={(e) => setBody(e.target.value)}
-          placeholder={kind === "question" ? "What would you like to ask other members?" : kind === "request" ? "What are you looking for? Include the quantity and your city." : kind === "fulfillment" ? "What can you produce, pack or deliver for other members? Include your capacity and area." : "Share an update with FLAME PH members…"}
-          className="input w-full text-[16px]" aria-describedby="post-count" autoFocus />
+        {story && <input type="hidden" name="story" value="1" />}
+        <label htmlFor="post-body" className="label">{story ? "Caption (optional)" : "Your post"}</label>
+        <textarea id="post-body" name="body" required={!story} rows={story ? 3 : 6} maxLength={POST_MAX} value={body} onChange={(e) => setBody(e.target.value)}
+          placeholder={story ? "Say something about your story…" : kind === "question" ? "What would you like to ask other members?" : kind === "request" ? "What are you looking for? Include the quantity and your city." : kind === "fulfillment" ? "What can you produce, pack or deliver for other members? Include your capacity and area." : "Share an update with FLAME PH members…"}
+          className="input w-full text-[16px]" aria-describedby="post-count" autoFocus={!story} />
         <p id="post-count" className="mt-1 text-right text-xs text-muted" aria-live="polite">{body.length} / {POST_MAX}{links > 3 ? " · Please keep it to 3 links or fewer" : ""}</p>
       </div>
 
       {userId && <MediaPicker userId={userId} initial={parseMedia(state.values?.media ?? "[]", userId)} initialLink={state.values?.video_url ?? ""} />}
+
+      {/* Story sound (0068): plays when the photo or video is viewed as a story. */}
+      <StorySoundPicker initial={state.values?.story_sound ?? ""} open={story} />
 
       <fieldset>
         <legend className="label">What are you sharing?</legend>
@@ -120,7 +127,7 @@ export function Composer({ kind: startKind, category: startCategory, group = nul
       <p className="text-sm text-muted">{audience === "friends" && !group ? "Only your Friends will see this post." : "Only signed-in FLAME PH members see posts."} Please follow the <Link href="/membership/terms" className="underline">Community Guidelines</Link>. FLAME PH never handles payment between members.</p>
       {state.error && <p id="post-error" role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{state.error}</p>}
       <div className="flex flex-wrap gap-2">
-        <SubmitButton className="btn btn-primary min-h-11 px-6" pendingText="Posting…">Post</SubmitButton>
+        <SubmitButton className="btn btn-primary min-h-11 px-6" pendingText="Posting…">{story ? "Share story" : "Post"}</SubmitButton>
         <Link href={group ? `/groups/${group.slug}` : "/home"} className="btn btn-outline min-h-11">Cancel</Link>
       </div>
     </form>

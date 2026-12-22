@@ -15,7 +15,7 @@ import { HomeReach } from "@/components/community/HomeReach";
 import { HomeHello } from "@/components/home/HomeHello";
 import { tipOfTheDay } from "@/lib/biz-tips";
 import { HomeComposer } from "@/components/home/HomeComposer";
-import { HomeStories, loadStories } from "@/components/home/HomeStories";
+import { HomeStories, loadStoryGroups } from "@/components/home/HomeStories";
 import { EcosystemUpdates } from "@/components/home/EcosystemUpdates";
 import { HomeVideos, HomeVideosSkeleton } from "@/components/home/HomeVideos";
 import { MsmeOfTheDay } from "@/components/home/MsmeOfTheDay";
@@ -119,7 +119,7 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
   // Home extras (owner, 14 Dec 2026): greeting with quick actions, Negosyo News & Biz Updates with pictures, and
   // Negosyo Smarts (tips, trivia, lessons from global brands). First page, and not while a feed filter is on.
   const showExtras = firstPage && !filterName;
-  const stories = firstPage ? await loadStories(supabase, user.id, new Set([...muted, ...blocked])) : [];
+  const stories = firstPage ? await loadStoryGroups(supabase, user.id, new Set([...muted, ...blocked])) : [];
   // The member's own picture (owner, 16 Dec 2026): profile photo, else their business logo, else a business photo;
   // initials only when they have none.
   const me = { name: (p?.full_name ?? "").trim(), avatar: myPicture(p, biz) };
@@ -144,7 +144,7 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
 
       {/* Like Facebook's home (owner, 16 Dec 2026): "What's on your mind?" with a photo button, then Stories. */}
       {firstPage && <HomeComposer name={me.name} avatar={me.avatar} />}
-      {firstPage && <HomeStories me={me} stories={stories} />}
+      {firstPage && <HomeStories me={me} groups={stories} />}
 
       {firstPage && <HomeHello first={first} name={me.name} avatar={me.avatar} earned={earned} balance={balance} week={week} unread={unread} requests={requestsWaiting} friendRequests={friends.received.length} />}
       {firstPage && <LevelUp next={pointLevel(earned).next} {...plan} meter={meter} />}
