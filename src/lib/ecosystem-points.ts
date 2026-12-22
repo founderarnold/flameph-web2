@@ -76,15 +76,28 @@ export function minisitePass(earned: number, last30: number) {
 }
 
 /** Levels go by points earned in total (spending points never lowers a level). Precious metal and gem names (owner,
- *  21 Dec 2026), so members see at a glance how valuable their level is. Kept apart from paid membership tiers
- *  (Apprentice to Champion); trust badges are named by deals (records.ts), not by metals. */
+ *  21 Dec 2026), so members see at a glance how valuable their level is. Bronze added as the first of six levels (owner,
+ *  22 Dec 2026): every new member, and every member with no points yet, starts at Bronze. Silver now starts at 50 so the
+ *  first few actions move a member up; Gold and above keep their numbers, so no member moves down. Kept apart from paid
+ *  membership tiers (Apprentice to Champion); trust badges are named by deals (records.ts), not by metals. */
 export const POINT_LEVELS = [
-  { name: "Silver", min: 0 },
+  { name: "Bronze", min: 0 },
+  { name: "Silver", min: 50 },
   { name: "Gold", min: 100 },
   { name: "Platinum", min: 300 },
   { name: "Diamond", min: 750 },
   { name: "Black Diamond", min: 1500 },
 ];
+
+/** Colours of each level's gem (the icon on Rewards, the business card and the digital ID). */
+export const LEVEL_GEMS: Record<string, { light: string; mid: string; dark: string }> = {
+  Bronze: { light: "#f3c29a", mid: "#c77b3f", dark: "#7a431b" },
+  Silver: { light: "#f4f6f9", mid: "#b9c0cb", dark: "#6b7381" },
+  Gold: { light: "#fff1a8", mid: "#f2c230", dark: "#a8740a" },
+  Platinum: { light: "#f1fbff", mid: "#b8dbe6", dark: "#5f8a99" },
+  Diamond: { light: "#e6f6ff", mid: "#5ab8f0", dark: "#1d5fa8" },
+  "Black Diamond": { light: "#9aa3b5", mid: "#2b3140", dark: "#07090e" },
+};
 
 /** The sites that share one FLAME PH points balance. Same list and words on every site. */
 export const ECOSYSTEM_SITES = [

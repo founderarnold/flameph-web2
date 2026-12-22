@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { MemberCard } from "@/components/MemberCard";
+import { DigitalIdPanel } from "@/components/id/DigitalIdPanel";
+import { businessCard } from "@/lib/business-card";
 import { Notice } from "@/components/ui";
 import { ListingStrength } from "@/components/ListingStrength";
 import { StagePicker } from "@/components/StagePicker";
@@ -25,6 +27,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase.rpc("account_verification_status"),
   ]);
   const verification = accountVerificationStatus(verificationData, user);
+  // The premium digital ID reads the member's business card (0064/0065); the older simple ID shows if that is not there.
+  const idCard = p ? await businessCard(supabase, user.id) : null;
   const consentPrompt = await needsConsentPrompt(supabase, user.id);
   // Workshop Pilot: the only way in to My campaigns for advertisers. Shown only while the campaign builder switch is on.
   const campaignsOn = sponsorFlags((await getSettings()).sponsor_pilot).campaigns;
@@ -133,8 +137,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="grid gap-8 lg:grid-cols-2">
         <div id="member-id" className="scroll-mt-24">
           <h2 className="text-xl font-extrabold">Your digital member ID</h2>
-          <div className="mt-3">{p && <MemberCard name={p.full_name ?? ""} code={p.member_code} since={p.created_at} tier={p.tier} status={p.status} />}</div>
-          {p && <p className="mt-2 text-sm text-muted">Anyone can scan the QR to confirm your membership at <Link className="underline" href={`/verify/${p.member_code}`}>/verify/{p.member_code}</Link>.</p>}
+          <div className="mt-3">
+            {idCard?.full && idCard.member_code ? <DigitalIdPanel card={idCard} mine /> : p && <MemberCard name={p.full_name ?? ""} code={p.member_code} since={p.created_at} tier={p.tier} status={p.status} />}
+          </div>
+          {p && <p className="mt-2 text-sm text-muted">Anyone can confirm your membership at <Link className="underline" href={`/verify/${p.member_code}`}>/verify/{p.member_code}</Link>. <Link className="font-semibold underline" href="/account/profile#business-profile">Edit what your ID shows</Link></p>}
         </div>
         <div className="space-y-4">
           <div className="card p-5">

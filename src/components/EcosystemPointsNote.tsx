@@ -18,7 +18,7 @@ export function EcosystemPointsNote({ compact = false, live = false }: { compact
             {i < ECOSYSTEM_SITES.length - 2 ? ", " : i === ECOSYSTEM_SITES.length - 2 ? " and " : ""}
           </span>
         ))}
-        . Earn them on any of these sites and use them anywhere in the ecosystem. Levels, by points earned: Silver (start), Gold (100), Platinum (300), Diamond (750) and Black Diamond (1,500).
+        . Earn them on any of these sites and use them anywhere in the ecosystem. Levels, by points earned: Bronze (start), Silver (50), Gold (100), Platinum (300), Diamond (750) and Black Diamond (1,500).
       </p>
       {live ? (
         <p className="mt-2" data-share-earn="live">
