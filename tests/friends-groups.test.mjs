@@ -85,7 +85,9 @@ test("plain-language notes for every Friend, mute, block and group result", () =
 test("pages: Friend request inbox, groups, composer audience, profile and post buttons, Home suggestions", async () => {
   const friends = await read("src/app/(member)/friends/page.tsx");
   for (const id of ["requests", "friends", "following", "muted", "blocked"]) assert.match(friends, new RegExp(`id="${id}"`));
-  assert.match(friends, /acceptFriend/);
+  // Confirm (accept) lives on the Facebook-style person tile since 22 Dec 2026 (business cards, 0064).
+  assert.match(friends, /<FriendButton /);
+  assert.match(await read("src/components/people/PersonTile.tsx"), /acceptFriend/);
   const actions = await read("src/components/people/RelationshipActions.tsx");
   for (const w of ["Add Friend", "Accept Friend", "Unfriend", "Unblock", "Yes, block", "Unmute"]) assert.ok(actions.includes(w), w);
   assert.match(await read("src/components/listing/BusinessProfile.tsx"), /<RelationshipActions/);

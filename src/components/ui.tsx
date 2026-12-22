@@ -69,11 +69,28 @@ export function Grid({ children, cols = 3 }: { children: React.ReactNode; cols?:
   return <div className={`grid grid-cols-1 gap-4 ${c}`}>{children}</div>;
 }
 
+/** Up to two letters for a name, in any language: "mac william soriano" -> "MW", "李开鑫" -> "李", "" -> "?".
+ *  (Before 22 Dec 2026 only words starting with A-Z counted, so lower-case and non-Latin names showed a blank circle.) */
+export function initialsOf(name: string): string {
+  const words = (name || "").replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.|Engr\.|Atty\.)\s*/i, "").split(/[\s,]+/)
+    .filter((w) => /^\p{L}/u.test(w) && !/^(ECE|MBA|CPA|PhD|Jr\.?|Sr\.?)$/i.test(w));
+  const letters = words.slice(0, 2).map((w) => Array.from(w)[0]!.toLocaleUpperCase("en-PH")).join("");
+  return letters || "?";
+}
+
+/** One of six FLAME colours per name, so members without a photo are easier to tell apart. White text passes AA on each. */
+const INITIAL_COLOURS = ["#003289", "#c63d0c", "#0f766e", "#6d28d9", "#a16207", "#be123c"];
+export function initialsColour(name: string): string {
+  let h = 0;
+  for (const ch of name || "") h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return INITIAL_COLOURS[h % INITIAL_COLOURS.length]!;
+}
+
 export function Initials({ name, size = 72 }: { name: string; size?: number }) {
-  const initials = name.replace(/^(Dr\.|Mr\.|Ms\.|Mrs\.)\s*/i, "").split(/[\s,]+/).filter((w) => /^[A-Z]/.test(w) && !/^(ECE|MBA)$/.test(w)).slice(0, 2).map((w) => w[0]).join("");
   return (
-    <span aria-hidden style={{ width: size, height: size }} className="grid shrink-0 place-items-center rounded-full bg-primary font-display text-xl font-extrabold text-primary-fg">
-      {initials}
+    <span aria-hidden style={{ width: size, height: size, background: initialsColour(name), fontSize: Math.max(12, Math.round(size * 0.38)) }}
+      className="grid shrink-0 place-items-center rounded-full font-display font-extrabold leading-none text-white">
+      {initialsOf(name)}
     </span>
   );
 }

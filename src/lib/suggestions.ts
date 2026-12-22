@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { list } from "@/lib/content";
 import { PUBLIC_BUSINESS_FILTERS } from "@/lib/public-business";
 import { reasonLabel } from "@/lib/suggest-reasons";
+import { memberPhotos } from "@/lib/business-card";
 
 export type SuggestedBiz = { id: string; owner_id: string; name: string; slug: string; sector: string | null; city: string | null; province: string | null; logo_url: string | null; chapter_id?: string | null };
 
@@ -18,6 +19,8 @@ export type Suggestion = Omit<SuggestedBiz, "slug"> & {
   person_name?: string | null; business_name?: string | null; avatar_path?: string | null; verified?: boolean; followers?: number | null;
   /** The profile type the member picked (0043): shown as a small tag on the card. Empty before the 0043 update. */
   member_type?: string | null;
+  /** The best photo when there is no profile photo or logo (business photo or sign-in photo, 0064). */
+  photo?: string | null;
 };
 
 type CardV2 = { id: string; person_name: string; business_name: string | null; slug: string | null; sector: string | null; subsector: string | null;
@@ -33,15 +36,15 @@ export async function cardDetails(supabase: SupabaseClient, ids: string[]): Prom
 
 /** Adds photo, person and business name, place, Verified and followers to cards. Unchanged before the 0040 update. */
 export async function withCardDetails<T extends Suggestion>(supabase: SupabaseClient, cards: T[]): Promise<T[]> {
-  const more = await cardDetails(supabase, cards.map((c) => c.owner_id));
-  if (!more) return cards;
+  const [more, photos] = await Promise.all([cardDetails(supabase, cards.map((c) => c.owner_id)), memberPhotos(supabase, cards.map((c) => c.owner_id))]);
+  if (!more) return cards.map((c) => ({ ...c, photo: photos.get(c.owner_id) ?? null }));
   return cards.map((c) => {
     const d = more.get(c.owner_id);
-    if (!d) return c;
+    if (!d) return { ...c, photo: photos.get(c.owner_id) ?? null };
     return { ...c, person_name: d.person_name, business_name: d.business_name ?? c.business_name ?? null, avatar_path: d.avatar_path,
       logo_url: c.logo_url ?? d.logo_url, verified: Boolean(c.verified || d.verified), followers: d.followers,
       city: c.city ?? d.city, province: c.province ?? d.province, sector: c.sector ?? d.sector, slug: c.slug ?? d.slug,
-      member_type: d.member_type ?? c.member_type ?? null };
+      member_type: d.member_type ?? c.member_type ?? null, photo: photos.get(c.owner_id) ?? null };
   });
 }
 
@@ -104,14 +107,14 @@ export async function suggestedPeople(supabase: SupabaseClient, userId: string, 
 export async function peopleCards(supabase: SupabaseClient, ranked: { user_id: string; reason?: string; detail?: string | null }[]): Promise<Suggestion[]> {
   const ids = ranked.map((r) => r.user_id).slice(0, 50);
   if (!ids.length) return [];
-  const v2 = await cardDetails(supabase, ids);
+  const [v2, photos] = await Promise.all([cardDetails(supabase, ids), memberPhotos(supabase, ids)]);
   if (v2) {
     return ranked.flatMap((r) => {
       const c = v2.get(r.user_id);
       if (!c) return [];
       return [{ id: c.id, owner_id: c.id, name: c.business_name ?? c.person_name, slug: c.slug, sector: c.subsector || c.sector, city: c.city, province: c.province,
         chapter_id: c.chapter_id, logo_url: c.logo_url, person_name: c.person_name, business_name: c.business_name, avatar_path: c.avatar_path,
-        verified: c.verified, followers: c.followers, member_type: c.member_type ?? null, mutual: r.reason === "mutual" ? Number(r.detail) || 0 : 0,
+        verified: c.verified, followers: c.followers, member_type: c.member_type ?? null, photo: photos.get(c.id) ?? null, mutual: r.reason === "mutual" ? Number(r.detail) || 0 : 0,
         reason: r.reason ? reasonLabel({ reason: r.reason, detail: r.detail ?? null }) : null }];
     });
   }
