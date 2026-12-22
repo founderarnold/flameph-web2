@@ -98,11 +98,13 @@ test("Home is never more than one tap away", () => {
   assert.match(homeButton, /<span>FLAME PH<\/span>/);
   assert.match(homeButton, /"FLAME PH Home"/);
   assert.match(homeButton, /window\.scrollTo\(\{ top: 0/);
-  // b. tapping the active tab goes to the feed
-  assert.match(tabsNav, /if \(current\?\.href !== href\) return;\s*e\.preventDefault\(\);[\s\S]*else router\.push\(FEED\);/);
-  // c. back from a top-level tab goes to the feed
-  assert.match(tabsNav, /window\.history\.pushState\(\{ \.\.\.state, \[GUARD\]: true \}/);
-  assert.match(tabsNav, /router\.replace\(FEED\)/);
+  // b. tapping the active tab: on its own page, back to the top; inside the tab, the tab's page (never a jump Home)
+  assert.match(tabsNav, /if \(current\?\.href !== href\) return;\s*e\.preventDefault\(\);[\s\S]*if \(pathname === href\) window\.scrollTo[\s\S]*else router\.push\(href\);/);
+  // c. back from a top-level tab opened first in a browser tab goes to the feed: a Home step is slipped under it once
+  assert.match(tabsNav, /window\.history\.replaceState\(\{ _N: true, \[SEED\]: true \}, "", FEED\);\s*window\.history\.pushState\(state, "", here\);/);
+  // d. nothing jumps to the feed on popstate (in-page #section links and Next.js history rewrites fire or touch it)
+  assert.doesNotMatch(tabsNav, /addEventListener\("popstate"/);
+  assert.doesNotMatch(tabsNav, /router\.replace\(FEED\)/);
 });
 
 test("top bar: Home, search and Messages with an unread count; Home dot for unseen posts", () => {

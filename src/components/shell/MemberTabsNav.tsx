@@ -11,32 +11,44 @@ import { MobileMenu, type MenuLabels, type MenuMember } from "@/components/Mobil
 import { CountBadge } from "@/components/ui";
 import type { Lang } from "@/lib/i18n";
 
-const GUARD = "flTabGuard";
+/** Set (per browser tab) once a member page has opened, so the Home step below is added only on the first page of a visit. */
+const VISIT = "flInApp";
+/** Marks the Home step added under a top-level page that was opened first. */
+const SEED = "flFeedSeed";
 
 /**
  * The phone's back button on a top-level member page returns to the feed, not out of the app.
- * On such a page, an extra history entry (marked GUARD) sits on top of the page's own entry. Pressing back lands on
- * the unmarked entry underneath, and we replace it with the feed.
+ *
+ * Fix (owner, 22 Dec 2026, "taps go back to the Home screen"): this used to listen to every popstate on a top-level
+ * page and send the member to the feed when the history entry was not marked. Two things fire popstate or remove the
+ * mark without the member pressing Back: tapping an in-page section link (#notifications, #requests, #leads, #quotes
+ * on the Inbox), and Next.js itself, which rewrites the history entry (dropping the mark) after every refresh, form
+ * save and page update. So Workspace, Inbox, Notifications and Requests kept jumping to Home.
+ *
+ * Now nothing listens to popstate. Only when a top-level page is the FIRST page opened in this browser tab (from a
+ * phone notification, a link in another app, or the home-screen icon) do we slip a Home step underneath it, once.
+ * Back from it then opens the feed; in every other case Back simply goes to the page the member came from.
  */
 export function useBackToFeed() {
-  const pathname = usePathname();
-  const router = useRouter();
   useEffect(() => {
+    let first = false;
+    try { first = !window.sessionStorage.getItem(VISIT); window.sessionStorage.setItem(VISIT, "1"); } catch { return; }
+    if (!first) return;
     // The address bar, not the route: /fulfillment and /pos are served by the member pages under /m/.
-    const top = TOP_LEVEL.find((href) => href === window.location.pathname);
-    if (!top) return;
-    const state = window.history.state ?? {};
-    if (!state[GUARD]) window.history.pushState({ ...state, [GUARD]: true }, "", window.location.href);
-    const onPop = (e: PopStateEvent) => {
-      // Let Next.js finish restoring the page first, then swap it for the feed.
-      if (window.location.pathname === top && !(e.state && e.state[GUARD])) setTimeout(() => router.replace(FEED), 0);
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [pathname, router]);
+    if (!TOP_LEVEL.includes(window.location.pathname) || window.history.state?.[SEED]) return;
+    const here = window.location.href;
+    const state = window.history.state;
+    // The Home step carries no Next.js page data, so Back to it loads the feed fresh. "_N" makes Next.js leave this
+    // one history call alone (otherwise it would also move its own router to the feed's address).
+    window.history.replaceState({ _N: true, [SEED]: true }, "", FEED);
+    window.history.pushState(state, "", here);
+  }, []);
 }
 
-/** Tapping the tab you are already on takes you to the feed (on the feed itself, back to the top). */
+/**
+ * Tapping the tab you are already on (owner, 22 Dec 2026: it used to jump to the Home feed, even from Inbox, Requests
+ * or Account): on the tab's own page it scrolls back to the top; on a page inside the tab it opens the tab's page.
+ */
 function useTabClick() {
   const pathname = usePathname();
   const router = useRouter();
@@ -44,8 +56,8 @@ function useTabClick() {
   return (href: string) => (e: React.MouseEvent) => {
     if (current?.href !== href) return;
     e.preventDefault();
-    if (href === FEED && pathname === FEED) window.scrollTo({ top: 0, behavior: scrollBehavior() });
-    else router.push(FEED);
+    if (pathname === href) window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    else router.push(href);
   };
 }
 

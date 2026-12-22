@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { acceptFriend, removeFriend, sendFriendRequest } from "@/app/account/people-actions";
 import { startConversation } from "@/app/account/message-actions";
+import { FriendNowButton } from "./FriendNowButton";
 import { MutualFaces, PersonPhoto } from "./PersonPhoto";
 import { connectionLabel, mutualLabel, type FriendState } from "@/lib/people-ui";
 import type { Mutual } from "@/lib/business-card";
@@ -23,27 +23,26 @@ function Hidden({ id, back, extra }: { id: string; back: string; extra?: Record<
   );
 }
 
-/** Add friend / Confirm / Cancel request, or Message once you are Friends. Plain forms: they work before JavaScript. */
+/** Add friend / Confirm / Cancel request (instant, see FriendNowButton), or Message once you are Friends. All work before JavaScript. */
 export function FriendButton({ p, back }: { p: TilePerson; back: string }) {
   if (p.friend === "received") return (
-    <form action={acceptFriend}><Hidden id={p.id} back={back} /><button className={`${btn} btn-primary`} aria-label={`Confirm Friend request from ${p.name}`}>Confirm</button></form>
+    <FriendNowButton memberId={p.id} op="accept" back={back} className={`${btn} btn-primary`} ariaLabel={`Confirm Friend request from ${p.name}`} label="Confirm" />
   );
   if (p.friend === "sent") return (
-    <form action={removeFriend}><Hidden id={p.id} back={back} extra={{ what: "cancelled" }} /><button className={`${btn} btn-outline`} aria-label={`Cancel your Friend request to ${p.name}`}>Cancel request</button></form>
+    <FriendNowButton memberId={p.id} op="cancel" back={back} className={`${btn} btn-outline`} ariaLabel={`Cancel your Friend request to ${p.name}`} label="Cancel request" />
   );
   if (p.friend === "friends") return (
     <form action={startConversation}><Hidden id={p.id} back={back} /><button className={`${btn} btn-primary`} aria-label={`Message ${p.name}`}>Message</button></form>
   );
   return (
-    <form action={sendFriendRequest}><Hidden id={p.id} back={back} /><button className={`${btn} btn-primary`} aria-label={`Add ${p.name} as a Friend`}>Add friend</button></form>
+    <FriendNowButton memberId={p.id} op="add" back={back} className={`${btn} btn-primary`} ariaLabel={`Add ${p.name} as a Friend`} label="Add friend" />
   );
 }
 
 /** Delete a Friend request (they aren't told). */
 export function DeleteRequest({ p, back }: { p: TilePerson; back: string }) {
   return (
-    <form action={removeFriend}><Hidden id={p.id} back={back} extra={{ what: "declined" }} />
-      <button className={`${btn} btn-ghost bg-[var(--line,#e5e7eb)]`} aria-label={`Delete Friend request from ${p.name}`}>Delete</button></form>
+    <FriendNowButton memberId={p.id} op="decline" back={back} className={`${btn} btn-ghost bg-[var(--line,#e5e7eb)]`} ariaLabel={`Delete Friend request from ${p.name}`} label="Delete" />
   );
 }
 

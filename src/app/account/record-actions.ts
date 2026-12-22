@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { notify } from "@/lib/notify";
+import { notifyLater } from "@/lib/notify";
 import { memberCards } from "@/lib/people";
 import { cleanTags, DETAILS_MAX, parseAmount, recordErrorCode, RECORD_CATEGORIES, TERMS_MAX, TITLE_MAX } from "@/lib/records";
 import { fulfillmentTitle } from "@/lib/fulfillment";
@@ -34,10 +34,12 @@ export async function sendRequest(fd: FormData) {
   }).select("id").single();
   if (error || !data) fail(recordErrorCode(error?.message));
   if (to) {
-    const name = await nameOf(supabase, user.id);
-    await notify(to, "records", {
-      title: `${name} sent you a request`, body: short(title), url: `/requests/${data!.id}`,
-      email: { subject: `${name} asked your business for a quote on FLAME PH`, text: `${name} sent you a request:\n\n"${title}"\n\nOpen it in FLAME PH to send your terms. FLAME PH only records deals; no money passes through FLAME PH.` },
+    notifyLater(to, "records", async () => {
+      const name = await nameOf(supabase, user.id);
+      return {
+        title: `${name} sent you a request`, body: short(title), url: `/requests/${data!.id}`,
+        email: { subject: `${name} asked your business for a quote on FLAME PH`, text: `${name} sent you a request:\n\n"${title}"\n\nOpen it in FLAME PH to send your terms. FLAME PH only records deals; no money passes through FLAME PH.` },
+      };
     });
   }
   revalidatePath("/requests");
@@ -57,10 +59,12 @@ export async function sendFulfillmentRequest(fd: FormData) {
   }).select("id").single();
   if (error || !data) fail(recordErrorCode(error?.message));
   if (to) {
-    const name = await nameOf(supabase, user.id);
-    await notify(to, "records", {
-      title: `${name} sent you a fulfillment request`, body: short(title!), url: `/requests/${data!.id}`,
-      email: { subject: `${name} asked your business for fulfillment help on FLAME PH`, text: `${name} sent you a fulfillment request:\n\n"${title}"\n\nOpen it in FLAME PH to send your terms. FLAME PH only records deals; no money passes through FLAME PH.` },
+    notifyLater(to, "records", async () => {
+      const name = await nameOf(supabase, user.id);
+      return {
+        title: `${name} sent you a fulfillment request`, body: short(title!), url: `/requests/${data!.id}`,
+        email: { subject: `${name} asked your business for fulfillment help on FLAME PH`, text: `${name} sent you a fulfillment request:\n\n"${title}"\n\nOpen it in FLAME PH to send your terms. FLAME PH only records deals; no money passes through FLAME PH.` },
+      };
     });
   }
   revalidatePath("/requests");
@@ -90,10 +94,12 @@ export async function sendQuote(fd: FormData) {
   if (error) redirect(`/requests/${id}?error=${recordErrorCode(error.message)}#quote`);
   const { data: r } = await supabase.from("service_requests").select("requester_id, title").eq("id", id).maybeSingle();
   if (r) {
-    const name = await nameOf(supabase, user.id);
-    await notify(r.requester_id, "records", {
-      title: `${name} sent you a quote`, body: short(r.title), url: `/requests/${id}#quotes`,
-      email: { subject: `${name} sent you a quote on FLAME PH`, text: `${name} answered your request "${r.title}" with their terms.\n\nOpen it in FLAME PH to compare quotes and accept one.` },
+    notifyLater(r.requester_id, "records", async () => {
+      const name = await nameOf(supabase, user.id);
+      return {
+        title: `${name} sent you a quote`, body: short(r.title), url: `/requests/${id}#quotes`,
+        email: { subject: `${name} sent you a quote on FLAME PH`, text: `${name} answered your request "${r.title}" with their terms.\n\nOpen it in FLAME PH to compare quotes and accept one.` },
+      };
     });
   }
   revalidatePath("/requests");
@@ -120,10 +126,12 @@ export async function acceptQuote(fd: FormData) {
   if (error || !data) redirect(`/requests/${id}?error=${recordErrorCode(error?.message)}#quotes`);
   const { data: rec } = await supabase.from("transaction_records").select("provider_id, description").eq("id", data as string).maybeSingle();
   if (rec) {
-    const name = await nameOf(supabase, user.id);
-    await notify(rec.provider_id, "records", {
-      title: `${name} accepted your quote`, body: short(rec.description), url: `/records/${data}`,
-      email: { subject: `${name} accepted your quote on FLAME PH`, text: `${name} accepted your quote for "${rec.description}".\n\nAfter the work is done, both of you confirm the record in FLAME PH. Payment and delivery are between you and the other member; no money passes through FLAME PH.` },
+    notifyLater(rec.provider_id, "records", async () => {
+      const name = await nameOf(supabase, user.id);
+      return {
+        title: `${name} accepted your quote`, body: short(rec.description), url: `/records/${data}`,
+        email: { subject: `${name} accepted your quote on FLAME PH`, text: `${name} accepted your quote for "${rec.description}".\n\nAfter the work is done, both of you confirm the record in FLAME PH. Payment and delivery are between you and the other member; no money passes through FLAME PH.` },
+      };
     });
   }
   revalidatePath("/requests");
@@ -147,12 +155,14 @@ export async function confirmRecord(fd: FormData) {
   const { data: rec } = await supabase.from("transaction_records").select("requester_id, provider_id, description").eq("id", id).maybeSingle();
   if (rec) {
     const other = rec.requester_id === user.id ? rec.provider_id : rec.requester_id;
-    const name = await nameOf(supabase, user.id);
-    const done = data === "confirmed";
-    await notify(other, "records", {
-      title: done ? `Record confirmed with ${name}` : `${name} confirmed a record. Please confirm too`,
-      body: short(rec.description), url: `/records/${id}`,
-      email: done ? undefined : { subject: `${name} confirmed your deal on FLAME PH`, text: `${name} confirmed the record "${rec.description}".\n\nIt counts only after you confirm too. If something is wrong, open it and tap Dispute.` },
+    notifyLater(other, "records", async () => {
+      const name = await nameOf(supabase, user.id);
+      const done = data === "confirmed";
+      return {
+        title: done ? `Record confirmed with ${name}` : `${name} confirmed a record. Please confirm too`,
+        body: short(rec.description), url: `/records/${id}`,
+        email: done ? undefined : { subject: `${name} confirmed your deal on FLAME PH`, text: `${name} confirmed the record "${rec.description}".\n\nIt counts only after you confirm too. If something is wrong, open it and tap Dispute.` },
+      };
     });
   }
   revalidatePath("/records");

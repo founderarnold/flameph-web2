@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { Avatar, CountBadge, Notice } from "@/components/ui";
-import { acceptFriend, removeFriend } from "@/app/account/people-actions";
+import { FriendNowButton } from "@/components/people/FriendNowButton";
 import { friendLists, memberCards } from "@/lib/people";
 import { noteText } from "@/lib/people-rules";
 import { inquiryKind, KIND_LABEL } from "@/lib/inbox";
@@ -48,11 +48,14 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const quotes = rows.filter((q) => inquiryKind(q) === "quote");
   const newLeads = leads.filter((q) => q.status === "new").length;
   const newQuotes = quotes.filter((q) => q.status === "new").length;
-  const cards = await memberCards(supabase, lists.received.slice(0, 20));
   const list = (notes ?? []) as Note[];
   const unreadNotes = list.filter((n) => !n.read_at).length;
-  // Opening the inbox marks its notifications as seen (only the member's own; row level security).
-  if (unreadNotes) await supabase.from("member_notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null);
+  // Opening the inbox marks its notifications as seen (only the member's own; row level security). It runs at the same
+  // time as the names lookup instead of one after the other (speed, 22 Dec 2026).
+  const [cards] = await Promise.all([
+    memberCards(supabase, lists.received.slice(0, 20)),
+    unreadNotes ? supabase.from("member_notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null) : null,
+  ]);
   const note = noteText(sp.note);
   const msgCount = Number(unreadMsgs) || 0;
 
@@ -127,8 +130,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                     </span>
                   </span>
                   <span className="flex shrink-0 gap-2">
-                    <form action={acceptFriend}><input type="hidden" name="member_id" value={id} /><input type="hidden" name="back" value={BACK} /><button className={`${btn} btn-primary`} aria-label={`Accept Friend request from ${name}`}>Accept</button></form>
-                    <form action={removeFriend}><input type="hidden" name="member_id" value={id} /><input type="hidden" name="back" value={BACK} /><input type="hidden" name="what" value="declined" /><button className={`${btn} btn-outline`} aria-label={`Decline Friend request from ${name}`}>Decline</button></form>
+                    <FriendNowButton memberId={id} op="accept" back={BACK} className={`${btn} btn-primary`} ariaLabel={`Accept Friend request from ${name}`} label="Accept" />
+                    <FriendNowButton memberId={id} op="decline" back={BACK} className={`${btn} btn-outline`} ariaLabel={`Decline Friend request from ${name}`} label="Decline" />
                   </span>
                 </li>
               );

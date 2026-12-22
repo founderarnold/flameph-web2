@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-next";
 import { isModAction, isReason, isReportTarget, modErrorCode } from "@/lib/moderation";
-import { notify } from "@/lib/notify";
+import { notifyLater } from "@/lib/notify";
 
 // Reports, moderation actions, appeals and the keyword policy. Every rule (who may act, where, never on their own
 // business, the audit log) is enforced by the database (0019); these only ask and send the person back.
@@ -28,7 +28,7 @@ export async function fileReport(fd: FormData) {
     // A dispute: the other member of the record is told it is on hold (not who filed it; they can see that on the record).
     const { data: r } = await supabase.from("transaction_records").select("requester_id, provider_id, disputed_by, description").eq("id", id).maybeSingle();
     const other = r ? (r.disputed_by === r.requester_id ? r.provider_id : r.requester_id) : null;
-    if (other) await notify(other, "records", { title: "A transaction record is on hold", body: r!.description.slice(0, 120), url: `/records/${id}`,
+    if (other) notifyLater(other, "records", { title: "A transaction record is on hold", body: r!.description.slice(0, 120), url: `/records/${id}`,
       email: { subject: "A FLAME PH transaction record is on hold for review", text: `The record "${r!.description}" was disputed and is on hold. It doesn't count until a moderator reviews it, usually within 24 hours.` } });
     redirect(`/report?${qs({ sent: "record", back })}`);
   }

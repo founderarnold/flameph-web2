@@ -87,7 +87,12 @@ test("pages: Friend request inbox, groups, composer audience, profile and post b
   for (const id of ["requests", "friends", "following", "muted", "blocked"]) assert.match(friends, new RegExp(`id="${id}"`));
   // Confirm (accept) lives on the Facebook-style person tile since 22 Dec 2026 (business cards, 0064).
   assert.match(friends, /<FriendButton /);
-  assert.match(await read("src/components/people/PersonTile.tsx"), /acceptFriend/);
+  // Since 22 Dec 2026 (bounce-to-Home fix) the Friend buttons change on screen at once (FriendNowButton), and keep the
+  // plain-form actions for before JavaScript loads.
+  assert.match(await read("src/components/people/PersonTile.tsx"), /<FriendNowButton memberId=\{p\.id\} op="accept"/);
+  const now = await read("src/components/people/FriendNowButton.tsx");
+  assert.match(now, /add: sendFriendRequest, accept: acceptFriend, cancel: removeFriend, decline: removeFriend/);
+  assert.match(now, /await setFriend\(memberId, op\)/);
   const actions = await read("src/components/people/RelationshipActions.tsx");
   for (const w of ["Add Friend", "Accept Friend", "Unfriend", "Unblock", "Yes, block", "Unmute"]) assert.ok(actions.includes(w), w);
   assert.match(await read("src/components/listing/BusinessProfile.tsx"), /<RelationshipActions/);

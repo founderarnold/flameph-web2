@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email";
 import { sendPush } from "@/lib/push";
@@ -59,4 +60,16 @@ export async function notify(userId: string, type: NotifyType, note: Note): Prom
   } catch {
     return { push: false, email: false };
   }
+}
+
+/**
+ * notify() after the answer has gone back to the member (speed, 22 Dec 2026: Add friend, messages, requests and quotes
+ * waited for the other member's push and email, up to 6 trips to the database and mail server, before the screen
+ * changed). The notice, push and email still go out; the member who pressed the button no longer waits for them.
+ * `note` can be a function, so lookups only the notice needs (e.g. the sender's name) also run in the background.
+ */
+export function notifyLater(userId: string, type: NotifyType, note: Note | (() => Promise<Note>)) {
+  after(async () => {
+    try { await notify(userId, type, typeof note === "function" ? await note() : note); } catch { /* never fails the action */ }
+  });
 }
