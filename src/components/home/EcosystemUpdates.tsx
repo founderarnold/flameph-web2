@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { WhatsNew } from "./WhatsNew";
 import { ECOSYSTEM_UPDATES, FLAGSHIP_PROGRAMS, HOW_TO_TIPS, type HomeCard } from "@/lib/home-ecosystem";
 
 function CardLink({ c, className, children }: { c: HomeCard; className: string; children: React.ReactNode }) {
@@ -41,8 +42,9 @@ function Row({ id, title, sub, cards, wide, more }: { id: string; title: string;
 }
 
 /**
- * Signed-in Home (owner, 16 Dec 2026), before Members to connect with: updates about the FLAME PH ecosystem sites, tips
- * on using flameph.org, and the flagship programs. Pictures from the site's own images.
+ * Signed-in Home (owner, 16 Dec 2026), before Members to connect with: what's new across the FLAME PH web apps (22 Dec
+ * 2026), updates about the FLAME PH ecosystem sites, tips on using flameph.org, and the flagship programs. Pictures
+ * from the site's own images.
  */
 export function EcosystemUpdates() {
   return (
@@ -51,6 +53,7 @@ export function EcosystemUpdates() {
         <h2 id="home-eco-h" className="text-lg font-bold">FLAME PH Ecosystem Updates</h2>
         <p className="text-sm text-muted">Your one FLAME PH account works on flameph.org, MarketplacePH and NegosyoDepot.</p>
       </div>
+      <WhatsNew />
       <Row id="eco-apps" title="Our ecosystem web apps" sub="How each website can help your business" cards={ECOSYSTEM_UPDATES} wide />
       <Row id="eco-tips" title="How to use FLAME PH" sub="Quick tips to get more from flameph.org" cards={HOW_TO_TIPS} />
       <Row id="eco-flagships" title="Flagship programs" sub="FLAME PH programs for MSMEs and communities" cards={FLAGSHIP_PROGRAMS} wide more={{ href: "/programs-ecosystem", label: "See all" }} />
