@@ -51,6 +51,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     if (type === "member") what = (await memberCards(supabase, [id])).get(id)?.name ?? null;
     // Only the two members in a conversation can read its messages, so only they can report one.
     if (type === "message") what = (await supabase.from("direct_messages").select("body").eq("id", id).maybeSingle()).data?.body ?? null;
+    // Group messages (0070): only people who can read the group can see (and so report) one.
+    if (type === "group_message") what = (await supabase.from("group_messages").select("body").eq("id", id).maybeSingle()).data?.body ?? null;
     // Only the two members of a record can see it, so only they can dispute it.
     if (type === "record") {
       const r = (await supabase.from("transaction_records").select("deal_date, category, description").eq("id", id).maybeSingle()).data;
@@ -93,6 +95,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </div>
         {type === "record" && <p className="text-sm text-muted">Disputing puts the record on hold: it doesn&apos;t count toward badges, reputation or points until a FLAME PH admin reviews it. The admin sees only this record, then keeps it or voids it.</p>}
         {type === "message" && <p className="text-sm text-muted">Moderators see only this one message, not the rest of your conversation. To stop all messages from this member, use Block in the conversation.</p>}
+        {type === "group_message" && <p className="text-sm text-muted">Moderators see only this one message. Reports from a chapter&apos;s group or channel go to that chapter&apos;s moderators; reports from a member&apos;s own group go to the FLAME PH admins.</p>}
         {type !== "record" && <p className="text-sm text-muted">Moderators look at reports within 24 hours. The member isn&apos;t told who reported them. If someone is in danger, call 911.</p>}
         {error && <p id="report-error" role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{error}</p>}
         <SubmitButton className="btn btn-primary min-h-11 w-full" pendingText="Sending…">{type === "record" ? "Send dispute" : "Send report"}</SubmitButton>

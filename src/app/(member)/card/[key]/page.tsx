@@ -33,7 +33,8 @@ export default async function BusinessCardPage({ params, searchParams }: { param
     mine ? Promise.resolve(new Map()) : mutualFriends(supabase, [id]),
     // The database decides what this viewer may read (Friends-only posts show only to Friends).
     supabase.from("feed_posts").select("id, kind, body, created_at").eq("author_id", id).eq("status", "published").order("created_at", { ascending: false }).limit(3),
-    supabase.from("group_members").select("group_id, community_groups(name, slug)").eq("user_id", id).limit(6),
+    // Industry and chapter groups only: a member's group chats (0070) are private to their members.
+    supabase.from("group_members").select("group_id, community_groups!inner(name, slug, kind)").eq("user_id", id).in("community_groups.kind", ["industry", "chapter"]).limit(6),
   ]);
   const sp = await searchParams;
   const posts = (postsRes.error ? [] : postsRes.data ?? []) as CardPost[];
