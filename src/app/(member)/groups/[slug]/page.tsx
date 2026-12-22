@@ -12,6 +12,7 @@ import { getGroup } from "@/lib/groups-data";
 import { INVESTOR_GROUP, isGroupSlug } from "@/lib/groups";
 import { mutedIds } from "@/lib/people";
 import { noteText } from "@/lib/people-rules";
+import { openChapterChannel } from "@/app/account/group-chat-actions";
 
 export const metadata = { title: "Group" };
 
@@ -54,6 +55,13 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
   const labels = await investorLabels(supabase, [...page.posts, ...[...extras.comments.values()].flat()]);
   const back = sp.before ? `${here}?before=${encodeURIComponent(sp.before)}` : here;
   const tag = { slug: g.slug, name: g.name };
+  // A chapter group has a group chat and an announcement channel (0070). Before that update: no links.
+  const chapterChat = g.kind === "chapter" && g.chapter_id
+    ? await Promise.all([
+        supabase.rpc("my_group_role", { p_group: g.id }),
+        supabase.from("community_groups").select("id").eq("channel_chapter", g.chapter_id).maybeSingle(),
+      ]).then(([r, c]) => (r.error ? null : { inChat: Boolean(r.data), admin: r.data === "admin" || r.data === "owner", channel: (c.data as { id: string } | null)?.id ?? null }))
+    : null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -69,6 +77,18 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
             : <JoinLeave slug={g.slug} member={false} name={g.name} back={here} />}
           {found.member && <JoinLeave slug={g.slug} groupId={g.id} member name={g.name} back={here} />}
         </div>
+        {chapterChat && (chapterChat.inChat || chapterChat.channel) && (
+          <div className="grid grid-cols-2 gap-2">
+            {chapterChat.inChat && <Link href={`/messages/g/${g.id}`} className="btn btn-outline min-h-12 px-3 text-sm">💬 Group chat</Link>}
+            {chapterChat.channel && <Link href={`/messages/g/${chapterChat.channel}`} className="btn btn-outline min-h-12 px-3 text-sm">📣 Announcements</Link>}
+          </div>
+        )}
+        {chapterChat?.admin && !chapterChat.channel && g.chapter_id && (
+          <form action={openChapterChannel}>
+            <input type="hidden" name="chapter_id" value={g.chapter_id} /><input type="hidden" name="back" value={here} />
+            <button className="btn btn-outline min-h-12 w-full px-3 text-sm">📣 Start the chapter&apos;s announcements</button>
+          </form>
+        )}
         {investor && <InvestorWarning />}
       </div>
 

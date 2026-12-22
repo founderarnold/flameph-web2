@@ -7,6 +7,7 @@ import { cleanFilter, FILTERS, KIND_LABELS, openHref, SOURCE_NAMES, isChatSource
 import { ConversationsLive } from "@/components/messages/ConversationsLive";
 import { ChatSoundToggle } from "@/components/messages/ChatSounds";
 import { hideLinkedThread, setConversationSetting } from "@/app/account/message-actions";
+import { groupUnread, kindIcon, kindLabel, sortGroups, type GroupChat } from "@/lib/group-chats";
 
 export const metadata = { title: "Messages", robots: { index: false } };
 
@@ -24,13 +25,13 @@ type Row =
  * signed in through FLAME PH. Only names, titles and unread counts come from the other sites, never message text.
  */
 type Hit = { message_id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
-type View = "chats" | "requests" | "archived";
+type View = "chats" | "requests" | "archived" | "groups";
 
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ msg_error?: string; f?: string; v?: string; q?: string }> }) {
   const { supabase, user } = await requireUser("/messages");
   const sp = await searchParams;
   const filter = cleanFilter(sp.f);
-  const view: View = sp.v === "requests" || sp.v === "archived" ? sp.v : "chats";
+  const view: View = sp.v === "requests" || sp.v === "archived" || sp.v === "groups" ? sp.v : "chats";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const [own, other, settingsRes, friendsRes, found] = await Promise.all([
     supabase.from("conversations").select("*")
@@ -44,6 +45,11 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
     supabase.from("friendships").select("requester_id, addressee_id").eq("status", "accepted").or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`).limit(5000),
     q.length >= 2 ? supabase.rpc("search_my_messages", { p_q: q, p_limit: 30 }) : Promise.resolve({ data: null, error: null }),
   ]);
+  // Phase 4 (0070): group chats, the chapter's group and the announcement channels. Before that update: none.
+  const groupsRes = await supabase.rpc("my_group_chats");
+  const hasGroups = !groupsRes.error;
+  const groups = sortGroups(hasGroups ? (groupsRes.data ?? []) as GroupChat[] : []);
+  const groupNew = groups.reduce((n, g) => n + groupUnread(g), 0);
   const comforts = !settingsRes.error;
   const settings = new Map(((settingsRes.data ?? []) as ChatSetting[]).map((x) => [x.conversation_id, x]));
   const friends = new Set(((friendsRes.data ?? []) as { requester_id: string; addressee_id: string }[]).map((f) => (f.requester_id === user.id ? f.addressee_id : f.requester_id)));
@@ -125,9 +131,9 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
           <p className="text-xs text-muted">Search looks in your FLAME PH chats only. Chats on other sites are searched on that site.</p>
         </section>
       )}
-      {comforts && (requestCount > 0 || archivedCount > 0 || view !== "chats") && (
+      {comforts && (hasGroups || requestCount > 0 || archivedCount > 0 || view !== "chats") && (
         <nav aria-label="Folders" className="flex flex-wrap gap-2">
-          {([["chats", "Chats", 0], ["requests", "Requests", requestCount], ["archived", "Archived", archivedCount]] as const).map(([v, label, n]) => (
+          {([["chats", "Chats", 0], ...(hasGroups ? [["groups", "Groups", groupNew] as const] : []), ["requests", "Requests", requestCount], ["archived", "Archived", archivedCount]] as const).map(([v, label, n]) => (
             <Link key={v} href={v === "chats" ? "/messages" : `/messages?v=${v}`} aria-current={view === v ? "page" : undefined}
               className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${view === v ? "border-flame bg-flame text-white" : "border-line bg-bg hover:bg-bg-soft"}`}>
               {label}{n > 0 ? ` (${n})` : ""}
@@ -135,7 +141,16 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
           ))}
         </nav>
       )}
+      {view === "groups" && <GroupList groups={groups} />}
+      {view === "chats" && hasGroups && !q && filter === "all" && groups.some((g) => groupUnread(g) > 0) && (
+        <section aria-labelledby="gnew-h" className="space-y-2">
+          <h2 id="gnew-h" className="text-sm font-bold text-muted">New in your groups</h2>
+          <ul className="card divide-y divide-line">{groups.filter((g) => groupUnread(g) > 0).slice(0, 3).map((g) => <GroupRow key={g.id} g={g} />)}</ul>
+          <Link href="/messages?v=groups" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">See all groups</Link>
+        </section>
+      )}
       {view === "requests" && <p className="text-sm text-muted">People who aren&apos;t your friends yet wait here until you accept or reply. They aren&apos;t told that you haven&apos;t answered.</p>}
+      {view !== "groups" && <>
       <nav aria-label="Show" className="-mx-4 overflow-x-auto px-4">
         <ul className="flex gap-2 pb-1">
           {chips.map((f) => {
@@ -165,7 +180,50 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
           {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} s={r.s} me={user.id} unread={r.unread} name={cards.get(otherMember(r.c, user.id))?.name ?? "FLAME PH member"} request={view === "requests"} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} />)}
         </ul>
       )}
+      </>}
     </div>
+  );
+}
+
+/** Groups: group chats, the member's chapter group and the announcement channels (0070). */
+function GroupList({ groups }: { groups: GroupChat[] }) {
+  return (
+    <section aria-labelledby="groups-h" className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="groups-h" className="font-bold">Groups and channels</h2>
+        <Link href="/messages/new-group" className="btn btn-primary min-h-12 px-4">＋ New group</Link>
+      </div>
+      {groups.length === 0
+        ? <EmptyState title="No groups yet." text="Make a group for your suppliers, buyers or team, or join one with an invite link." cta={{ href: "/messages/new-group", label: "Make a group" }} />
+        : <ul className="card divide-y divide-line">{groups.map((g) => <GroupRow key={g.id} g={g} />)}</ul>}
+      <p className="text-xs text-muted">📣 Channels are announcements from FLAME PH HQ and your chapter: only admins post, everyone reads and reacts.</p>
+    </section>
+  );
+}
+
+function GroupRow({ g }: { g: GroupChat }) {
+  const n = groupUnread(g);
+  const pending = g.my_status === "pending";
+  return (
+    <li>
+      <Link href={`/messages/g/${g.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-bg-soft"
+        aria-label={`${g.name}, ${kindLabel(g)}${pending ? ", waiting for approval" : ""}${g.mentioned ? ", you were mentioned" : ""}${n ? `, ${n} new` : ""}${g.notify === "mentions" ? ", mentions only" : g.notify === "off" ? ", alerts off" : ""}`}>
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-xl">{kindIcon(g.kind)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className={`truncate ${n ? "font-extrabold" : "font-semibold"}`}>{g.name}</span>
+            <span className="flex shrink-0 items-center gap-1 text-xs text-muted">
+              {g.notify === "off" ? <span aria-hidden title="Alerts off">🔕</span> : g.notify === "mentions" ? <span aria-hidden title="Mentions only">@</span> : null}
+              {g.last_message_at && shortTime(g.last_message_at)}
+            </span>
+          </span>
+          <span className="block truncate text-sm text-muted">
+            {pending ? "Waiting for an admin to let you in" : `${kindLabel(g)}${g.members ? ` · ${g.members} members` : ""}`}{g.mentioned ? " · Mentions you" : ""}
+          </span>
+        </span>
+        {n > 0 && <span className={`min-w-6 shrink-0 rounded-full px-1.5 text-center text-xs font-bold text-white ${g.mentioned ? "bg-flame" : "bg-primary"}`}>{g.mentioned ? "@" : n > 99 ? "99+" : n}</span>}
+      </Link>
+    </li>
   );
 }
 

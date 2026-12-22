@@ -164,14 +164,14 @@ export function ReplyQuote({ who, text, onJump, onClose }: { who: string; text: 
   );
   return (
     <div className="flex items-stretch gap-2 rounded-xl border-l-4 border-flame bg-bg-soft/80 px-3 py-1.5 text-left text-fg">
-      {onJump ? <button type="button" onClick={onJump} className="min-w-0 flex-1 text-left">{inner}</button> : <span className="min-w-0 flex-1">{inner}</span>}
+      {onJump ? <button type="button" onClick={onJump} className="min-h-12 min-w-0 flex-1 text-left">{inner}</button> : <span className="min-w-0 flex-1">{inner}</span>}
       {onClose && <button type="button" onClick={onClose} aria-label="Stop replying" className="grid min-h-11 min-w-11 place-items-center text-lg">✕</button>}
     </div>
   );
 }
 
 /** Reactions under a bubble: one chip per emoji with a count; mine is outlined. Tapping mine takes it back. */
-export function ReactionChips({ list, me, onTap }: { list: Reaction[]; me: string; onTap: (emoji: string) => void }) {
+export function ReactionChips({ list, me, onTap, big }: { list: Reaction[]; me: string; onTap: (emoji: string) => void; big?: boolean }) {
   if (!list.length) return null;
   const counts = new Map<string, number>();
   for (const r of list) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
@@ -181,7 +181,7 @@ export function ReactionChips({ list, me, onTap }: { list: Reaction[]; me: strin
       {[...counts].map(([e, n]) => (
         <button key={e} type="button" onClick={() => onTap(e)} aria-pressed={mine === e}
           aria-label={`${e} ${n}${mine === e ? ", yours. Tap to take it back" : ""}`}
-          className={`inline-flex min-h-8 items-center gap-0.5 rounded-full border px-2 text-sm ${mine === e ? "border-primary bg-primary-soft" : "border-line bg-bg"}`}>
+          className={`inline-flex ${big ? "min-h-12 min-w-12 justify-center" : "min-h-8"} items-center gap-0.5 rounded-full border px-2 text-sm ${mine === e ? "border-primary bg-primary-soft" : "border-line bg-bg"}`}>
           <span aria-hidden>{e}</span>{n > 1 && <span className="text-xs font-semibold">{n}</span>}
         </button>
       ))}
@@ -193,6 +193,8 @@ export function ReactionChips({ list, me, onTap }: { list: Reaction[]; me: strin
 export function MessageMenu(props: {
   mine: boolean; canEdit: boolean; canRemove: boolean; myReaction?: string;
   onReact: (emoji: string | null) => void; onReply: () => void; onCopy: () => void; onEdit: () => void; onRemove: () => void; onClose: () => void;
+  /** Group chats (0070): no Reply in a channel for readers, other words for Remove, and admin-only items (Hide). */
+  canReply?: boolean; removeNote?: string; extra?: { label: string; icon: string; onClick: () => void }[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState(false);
@@ -214,12 +216,13 @@ export function MessageMenu(props: {
             aria-label={`React ${e}`} className={`grid size-9 place-items-center rounded-full text-xl ${props.myReaction === e ? "bg-primary-soft" : "hover:bg-bg-soft"}`}>{e}</button>
         ))}
       </div>
-      <button type="button" role="menuitem" className={item} onClick={props.onReply}><span aria-hidden>↩️</span> Reply</button>
+      {props.canReply !== false && <button type="button" role="menuitem" className={item} onClick={props.onReply}><span aria-hidden>↩️</span> Reply</button>}
       <button type="button" role="menuitem" className={item} onClick={props.onCopy}><span aria-hidden>📋</span> Copy text</button>
       {props.canEdit && <button type="button" role="menuitem" className={item} onClick={props.onEdit}><span aria-hidden>✏️</span> Edit</button>}
+      {props.extra?.map((x) => <button key={x.label} type="button" role="menuitem" className={item} onClick={x.onClick}><span aria-hidden>{x.icon}</span> {x.label}</button>)}
       {props.canRemove && (confirm ? (
         <div className="space-y-1 border-t border-line p-2">
-          <p className="text-xs text-muted">Remove for both of you? It shows &quot;Message removed&quot;.</p>
+          <p className="text-xs text-muted">{props.removeNote ?? "Remove for both of you? It shows \"Message removed\"."}</p>
           <div className="flex gap-2">
             <button type="button" className="btn btn-outline min-h-11 flex-1 text-sm" onClick={() => setConfirm(false)}>Keep</button>
             <button type="button" role="menuitem" className="btn min-h-11 flex-1 bg-danger text-sm text-white" onClick={props.onRemove}>Remove</button>
