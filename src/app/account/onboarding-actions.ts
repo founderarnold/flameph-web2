@@ -174,6 +174,17 @@ export async function saveAvatar(path: string | null): Promise<{ ok: boolean }> 
   const clean = path ? s(path, 300) : "";
   if (clean && !new RegExp(`^${user.id}/avatar-[A-Za-z0-9_.-]+$`).test(clean)) return { ok: false };
   const { error } = await supabase.from("profiles").update({ avatar_path: clean || null }).eq("id", user.id);
-  if (!error) { refreshMemberShell(user.id); revalidatePath("/account/profile"); revalidatePath("/members", "layout"); }
+  if (!error) { refreshMemberShell(user.id); revalidatePath("/account/profile"); revalidatePath("/members", "layout"); revalidatePath(`/card/${user.id}`); }
   return { ok: !error };
+}
+
+/** The cover photo across the top of the member's business card (0065). Uploads go to the member's own media folder. */
+export async function saveCover(path: string | null): Promise<{ ok: boolean; missing?: boolean }> {
+  const { supabase, user } = await requireUser("/account/profile");
+  const clean = path ? s(path, 300) : "";
+  if (clean && !new RegExp(`^${user.id}/cover-[A-Za-z0-9_.-]+$`).test(clean)) return { ok: false };
+  const { error } = await supabase.from("profiles").update({ cover_path: clean || null }).eq("id", user.id);
+  if (!error) { revalidatePath("/account/profile"); revalidatePath(`/card/${user.id}`); }
+  // Before database update 0065 the column does not exist yet.
+  return { ok: !error, missing: Boolean(error && /cover_path/.test(error.message)) };
 }

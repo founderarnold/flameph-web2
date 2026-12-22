@@ -9,6 +9,9 @@ import { ProfileTypePicker } from "@/components/profile/ProfileTypePicker";
 import { MemberTypeGuide } from "@/components/profile/MemberTypeGuide";
 import { Notice } from "@/components/ui";
 import { AvatarPicker } from "@/components/shell/AvatarPicker";
+import { PhotoChanger } from "@/components/people/PhotoChanger";
+import { BusinessProfileForm, ProfileShowcaseTips } from "@/components/profile/BusinessProfileForm";
+import { mediaUrl } from "@/lib/content";
 import { INVESTOR_ERRORS, isMemberType, REGISTRATION_LABEL_MEANING, REGISTRATION_LABEL_MEANING_TL, REGULATORS, registrationLabel, type MemberType, type Regulator } from "@/lib/investor";
 
 const INVESTOR_DONE: Record<string, string> = {
@@ -17,7 +20,7 @@ const INVESTOR_DONE: Record<string, string> = {
   removed: "Registration removed. The label is no longer shown.",
 };
 
-export default async function Profile({ searchParams }: { searchParams: Promise<{ welcome?: string; error?: string; investor_error?: string; investor_done?: string }> }) {
+export default async function Profile({ searchParams }: { searchParams: Promise<{ welcome?: string; error?: string; investor_error?: string; investor_done?: string; bp_error?: string; bp_done?: string }> }) {
   const { supabase, user } = await requireUser("/account/profile");
   const sp = await searchParams;
   const { data: p } = await supabase.from("profiles").select("*").eq("id", user.id).single();
@@ -40,10 +43,22 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           <StagePicker back="/account/profile?welcome=1" narrow />
         </div>
       )}
+      <ProfileShowcaseTips />
       {p && "avatar_path" in p && (
-        <section aria-labelledby="photo-h" className="card mt-6 space-y-3 p-5">
-          <h2 id="photo-h" className="text-lg font-extrabold">Photo or logo</h2>
+        <section id="photos" aria-labelledby="photo-h" className="card mt-6 scroll-mt-24 space-y-4 p-5">
+          <h2 id="photo-h" className="text-lg font-extrabold">Profile photo and cover photo</h2>
+          <p className="text-sm text-muted">Use a clear photo of your face: it is printed on your <Link href="/account#member-id" className="underline">digital ID</Link>. <Link href={`/card/${user.id}`} className="font-semibold underline">See your business card</Link></p>
           <AvatarPicker userId={user.id} name={p.full_name ?? ""} avatarPath={(p.avatar_path as string | null) ?? null} logoPath={logo} />
+          {"cover_path" in p && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">Cover photo</p>
+              <div className="relative h-28 overflow-hidden rounded-xl bg-gradient-to-r from-[#003289] via-[#00246b] to-[#c63d0c] sm:h-36">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {p.cover_path && <img src={mediaUrl(p.cover_path as string) ?? ""} alt="Your cover photo" className="h-full w-full object-cover" />}
+                <PhotoChanger kind="cover" userId={user.id} has={Boolean(p.cover_path)} className="absolute bottom-2 right-2" />
+              </div>
+            </div>
+          )}
         </section>
       )}
       {sp.error === "place" ? (
@@ -70,6 +85,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         <p className="text-sm text-muted">Signed in as {user.email}</p>
         <button className="btn btn-primary">Save profile</button>
       </form>
+
+      <BusinessProfileForm p={p as Record<string, unknown> | null} available={Boolean(p && "headline" in p)} error={sp.bp_error} done={sp.bp_done === "1"} />
 
       <section id="profile-type" aria-labelledby="profile-type-h" className="card mt-6 scroll-mt-24 space-y-4 p-5">
         <h2 id="profile-type-h" className="text-lg font-extrabold">Profile type</h2>

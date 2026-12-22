@@ -48,11 +48,13 @@ test("points and caps match the database rules", () => {
 });
 
 test("levels go by points earned and say how far the next one is", () => {
-  assert.deepEqual(P.pointLevel(0), { name: "Silver", step: 1, of: 5, next: "Gold", toNext: 100, min: 0, nextMin: 100 });
+  assert.deepEqual(P.pointLevel(0), { name: "Bronze", step: 1, of: 6, next: "Silver", toNext: 50, min: 0, nextMin: 50 });
+  assert.equal(P.pointLevel(49).name, "Bronze");
+  assert.equal(P.pointLevel(50).name, "Silver");
   assert.equal(P.pointLevel(100).name, "Gold");
   assert.equal(P.pointLevel(299).toNext, 1);
-  assert.deepEqual(P.pointLevel(5000), { name: "Black Diamond", step: 5, of: 5, next: null, toNext: 0, min: 1500, nextMin: null });
-  assert.equal(P.pointLevel(-5).name, "Silver");
+  assert.deepEqual(P.pointLevel(5000), { name: "Black Diamond", step: 6, of: 6, next: null, toNext: 0, min: 1500, nextMin: null });
+  assert.equal(P.pointLevel(-5).name, "Bronze");
 });
 
 test("event endpoint: signed single-use call, allowed sites, limits, switch, active members, log", () => {
@@ -97,8 +99,8 @@ test("Rewards shows the level and NegosyoDepot points", () => {
 });
 
 test("one points system: gem and metal level names, four sites listed", () => {
-  assert.deepEqual(P.POINT_LEVELS.map((l) => l.name), ["Silver", "Gold", "Platinum", "Diamond", "Black Diamond"]);
-  assert.deepEqual(P.POINT_LEVELS.map((l) => l.min), [0, 100, 300, 750, 1500]);
+  assert.deepEqual(P.POINT_LEVELS.map((l) => l.name), ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Black Diamond"]);
+  assert.deepEqual(P.POINT_LEVELS.map((l) => l.min), [0, 50, 100, 300, 750, 1500]);
   // Never the paid membership tier names.
   for (const l of P.POINT_LEVELS) assert.doesNotMatch(l.name, /apprentice|starter|micro|neo|pro\b|champion/i);
   assert.deepEqual(P.ECOSYSTEM_SITES.map((s) => s.name), ["FLAME PH", "NegosyoDepot", "MarketplacePH", "Manager's Pizza"]);

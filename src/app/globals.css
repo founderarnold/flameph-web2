@@ -220,3 +220,8 @@ input[type="file"] { max-width: 100%; }
   100% { opacity: 0; transform: translate(-50%, -44px) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) { .points-pop { animation: none; } }
+
+/* The FLAME PH digital ID font (Plus Jakarta Sans, OFL). Downloaded only on pages that show the ID. */
+@font-face { font-family: "IdJakarta"; font-weight: 500; font-display: swap; src: url("/fonts/plus-jakarta-sans-latin-500-normal.woff") format("woff"); }
+@font-face { font-family: "IdJakarta"; font-weight: 700; font-display: swap; src: url("/fonts/plus-jakarta-sans-latin-700-normal.woff") format("woff"); }
+@font-face { font-family: "IdJakarta"; font-weight: 800; font-display: swap; src: url("/fonts/plus-jakarta-sans-latin-800-normal.woff") format("woff"); }
