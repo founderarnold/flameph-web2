@@ -21,8 +21,9 @@ export const shellSession = cache(getSession);
 export const unreadMessages = cache(async (): Promise<number> => {
   const { supabase, user } = await shellSession();
   if (!supabase || !user) return 0;
-  const { data, error } = await supabase.rpc("unread_direct_messages");
-  return error ? 0 : Number(data) || 0;
+  // Plus unread chats on MarketplacePH, Manager's Pizza and NegosyoDepot (0067; 0 before it), so one number covers all.
+  const [own, linked] = await Promise.all([supabase.rpc("unread_direct_messages"), supabase.rpc("unread_linked_threads")]);
+  return (own.error ? 0 : Number(own.data) || 0) + (linked.error ? 0 : Number(linked.data) || 0);
 });
 
 /**
