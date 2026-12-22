@@ -144,7 +144,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
 
       <EcosystemPointsNote live={shareConf.on} />
 
-      <section className="card p-5">
+      <section id="invite" className="card scroll-mt-24 p-5">
         <h2 className="text-xl font-extrabold">Invite fellow entrepreneurs</h2>
         <p className="mt-1 text-muted">Copy your link, or send it by SMS or Messenger. You get {POINTS.referral} points for each friend who joins with it and confirms their email.</p>
         <div className="mt-3"><ShareInvite code={p?.member_code} signedIn /></div>
