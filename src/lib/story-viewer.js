@@ -43,6 +43,8 @@
     ".fsv{position:fixed;inset:0;z-index:2147483000;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#05070d;color:#fff;font:15px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}",
     ".fsv::backdrop{background:#05070d}",
     ".fsv *{box-sizing:border-box}",
+    // The host site's own styles (p, a, button colours) must not leak in: the same look on every FLAME PH site.
+    ".fsv p{margin:0}.fsv .fsv-caption,.fsv .fsv-name,.fsv .fsv-sub,.fsv .fsv-who,.fsv .fsv-chip,.fsv .fsv-say input,.fsv .fsv-own a{color:#fff}.fsv .fsv-link,.fsv .fsv-toast{color:#0b1b3a}",
     ".fsv-bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(36px) saturate(1.3) brightness(.55);transform:scale(1.1);transition:background-image .3s}",
     ".fsv-bg:after{content:'';position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 0%,rgba(255,106,0,.22),transparent 60%),radial-gradient(120% 80% at 50% 100%,rgba(0,59,149,.35),transparent 60%)}",
     ".fsv-wrap{position:relative;height:100%;display:flex;align-items:center;justify-content:center;gap:18px}",
