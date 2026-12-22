@@ -16,7 +16,7 @@ const SALE_SOURCES = ["marketplaceph"];
  *                                               code for the buyer; order: the site's order id; completedAt: ISO time
  *     void  { link, order, void: true }         the order was disputed, refunded or cancelled: pending points go back
  * Answers { results: [{ order, result, points }] }. The database applies every rule (share_sale): the buyer must be a
- * confirmed member, not the sharer, not the business; the same order counts once; points wait 7 days after completion.
+ * confirmed member, not the sharer, not the business; the same order counts once; points wait 14 days after completion (the dispute window).
  * Logged as 'share_sale'. Before 0063 every event answers "failed" and the site keeps it to try again.
  */
 export async function POST(req: Request) {
