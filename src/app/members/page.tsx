@@ -10,6 +10,9 @@ import { SuggestedMemberCard } from "@/components/shell/MemberCard";
 import { REGIONS, filterDirectory, filtersQuery, readFilters } from "@/lib/directory-search";
 import { regionOf as regionOfProvince } from "@/content/ph-regions";
 import { MEMBER_TYPES, MEMBER_TYPE_TAGS, type MemberType } from "@/lib/investor";
+import { friendLists } from "@/lib/people";
+import { followerIds, mutualFriends } from "@/lib/business-card";
+import type { FriendState } from "@/lib/people-ui";
 
 const TYPE_IDS = Object.keys(MEMBER_TYPES) as MemberType[];
 
@@ -52,6 +55,11 @@ export default async function Members({ searchParams }: { searchParams: Promise<
   const total = found ? found.total : legacy.length;
   const cards = found ? await withCardDetails(supabase, found.cards)
     : await withCardDetails(supabase, legacy.slice(0, 60).map((b) => ({ ...b, business_name: b.name, sector: b.subsector || b.sector })));
+  // Friend state, followers and mutual friends for this page of cards: Add friend / Confirm, "Follows you", mutual faces.
+  const [lists, followers, mutual] = await Promise.all([friendLists(supabase, user.id), followerIds(supabase, user.id), mutualFriends(supabase, cards.map((c) => c.owner_id))]);
+  const friendOf = new Map<string, FriendState>([
+    ...lists.friends.map((id) => [id, "friends"] as const), ...lists.sent.map((id) => [id, "sent"] as const), ...lists.received.map((id) => [id, "received"] as const),
+  ]);
   const back = `/members${filtersQuery(f)}`;
   const filtered = Boolean(f.q || f.industry || f.chapter || f.region || f.minisite || f.category || f.verified || types.length);
   const typesWaiting = types.length > 0 && !found?.typesApplied;
@@ -70,9 +78,19 @@ export default async function Members({ searchParams }: { searchParams: Promise<
   return (
     <div className="container-x py-6">
       <FollowCountProvider initial={following.size}>
-      <div className="mx-auto max-w-3xl space-y-5">
-        <h1 className="text-2xl font-extrabold sm:text-3xl">Find members</h1>
-        <p className="text-muted">The FLAME PH member directory. Follow members to see their updates in your feed. You follow <FollowCount fallback={following.size} />.</p>
+      <div className="mx-auto max-w-5xl space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h1 className="text-2xl font-extrabold sm:text-3xl">Find members</h1>
+          <Link href="/friends" className="btn btn-outline min-h-11 px-3 text-sm">Your Friends{lists.received.length ? ` · ${lists.received.length} new request${lists.received.length === 1 ? "" : "s"}` : ""}</Link>
+        </div>
+        <p className="text-muted">The FLAME PH member directory. Press a photo or name to open the member&apos;s <strong>business card</strong>: their business, badges, points, directory listing and mini-website.
+          {" "}<strong>Add friend</strong> is two-way (they confirm). <strong>Follow</strong> is one-way: you see their posts in your feed. You follow <FollowCount fallback={following.size} />.</p>
+        <nav aria-label="Your connections" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          <Link href="/friends?tab=all" className="chip min-h-11 shrink-0 content-center font-semibold">{lists.friends.length} Friends</Link>
+          <Link href="/friends?tab=followers" className="chip min-h-11 shrink-0 content-center font-semibold">{followers.size} Followers</Link>
+          <Link href="/friends?tab=following" className="chip min-h-11 shrink-0 content-center font-semibold">{following.size} Following</Link>
+          <Link href="/friends?tab=suggestions" className="chip min-h-11 shrink-0 content-center font-semibold">People you may know</Link>
+        </nav>
         {quick.length > 0 && (
           <nav aria-label="Quick picks" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
             <span className="shrink-0 self-center text-sm font-semibold text-muted">For you:</span>
@@ -82,37 +100,43 @@ export default async function Members({ searchParams }: { searchParams: Promise<
         <form role="search" className="grid gap-2 sm:grid-cols-2">
           <label htmlFor="mq" className="sr-only">Name or place</label>
           <input id="mq" name="q" defaultValue={f.q} placeholder="Name, business, city or province (optional)" className="input min-h-11 sm:col-span-2" />
-          <label htmlFor="mi" className="sr-only">Industry</label>
-          <select id="mi" name="industry" defaultValue={f.industry} className="input min-h-11"><option value="">All industries</option>{INDUSTRY_NAMES.map((x) => <option key={x}>{x}</option>)}</select>
-          <label htmlFor="mc" className="sr-only">Chapter</label>
-          <select id="mc" name="chapter" defaultValue={f.chapter} className="input min-h-11"><option value="">All chapters</option>{chapters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          <label htmlFor="mr" className="sr-only">Region</label>
-          <select id="mr" name="region" defaultValue={f.region} className="input min-h-11"><option value="">All regions</option>{REGIONS.map((x) => <option key={x}>{x}</option>)}</select>
-          <label htmlFor="mcat" className="sr-only">Business category</label>
-          <select id="mcat" name="category" defaultValue={f.category} className="input min-h-11">
-            <option value="">All business categories</option>
-            {INDUSTRIES.filter((i) => i.subs.length).map((i) => <optgroup key={i.name} label={i.name}>{i.subs.map((x) => <option key={x}>{x}</option>)}</optgroup>)}
-          </select>
-          <fieldset className="min-w-0 sm:col-span-2">
-            <legend className="mb-1 text-sm font-semibold">Find members by type <span className="font-normal text-muted">(pick one or more)</span></legend>
-            <div className="flex flex-wrap gap-2">
-              {TYPE_IDS.map((t) => (
-                <label key={t} title={MEMBER_TYPES[t].label} className="group chip min-h-11 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary">
-                  <input type="checkbox" name="type" value={t} defaultChecked={types.includes(t)} className="sr-only" />
-                  <span aria-hidden className="hidden group-has-[:checked]:inline">✓</span>{MEMBER_TYPE_TAGS[t].plural}
-                </label>
-              ))}
+          <details className="sm:col-span-2" open={Boolean(f.industry || f.chapter || f.region || f.minisite || f.category || f.verified || types.length)}>
+            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-primary">More filters: industry, chapter, region, type</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <label htmlFor="mi" className="sr-only">Industry</label>
+              <select id="mi" name="industry" defaultValue={f.industry} className="input min-h-11"><option value="">All industries</option>{INDUSTRY_NAMES.map((x) => <option key={x}>{x}</option>)}</select>
+              <label htmlFor="mc" className="sr-only">Chapter</label>
+              <select id="mc" name="chapter" defaultValue={f.chapter} className="input min-h-11"><option value="">All chapters</option>{chapters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <label htmlFor="mr" className="sr-only">Region</label>
+              <select id="mr" name="region" defaultValue={f.region} className="input min-h-11"><option value="">All regions</option>{REGIONS.map((x) => <option key={x}>{x}</option>)}</select>
+              <label htmlFor="mcat" className="sr-only">Business category</label>
+              <select id="mcat" name="category" defaultValue={f.category} className="input min-h-11">
+                <option value="">All business categories</option>
+                {INDUSTRIES.filter((i) => i.subs.length).map((i) => <optgroup key={i.name} label={i.name}>{i.subs.map((x) => <option key={x}>{x}</option>)}</optgroup>)}
+              </select>
+              <fieldset className="min-w-0 sm:col-span-2">
+                <legend className="mb-1 text-sm font-semibold">Find members by type <span className="font-normal text-muted">(pick one or more)</span></legend>
+                <div className="flex flex-wrap gap-2">
+                  {TYPE_IDS.map((t) => (
+                    <label key={t} title={MEMBER_TYPES[t].label} className="group chip min-h-11 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary">
+                      <input type="checkbox" name="type" value={t} defaultChecked={types.includes(t)} className="sr-only" />
+                      <span aria-hidden className="hidden group-has-[:checked]:inline">✓</span>{MEMBER_TYPE_TAGS[t].plural}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="verified" value="1" defaultChecked={f.verified} className="h-5 w-5" /> Verified businesses only</label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="minisite" value="1" defaultChecked={f.minisite} className="h-5 w-5" /> Has a mini-website</label>
             </div>
-          </fieldset>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="verified" value="1" defaultChecked={f.verified} className="h-5 w-5" /> Verified businesses only</label>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="minisite" value="1" defaultChecked={f.minisite} className="h-5 w-5" /> Has a mini-website</label>
+          </details>
           <button className="btn btn-primary min-h-11 sm:col-span-2">Search</button>
         </form>
         {typesWaiting && <p className="rounded-xl bg-warn-soft p-3 text-sm" role="note">Finding members by type turns on after a small database update. For now, all types are shown.</p>}
         <p className="text-sm text-muted" role="status">{total} {total === 1 ? "member" : "members"}{!filtered && total > 0 && " · most relevant to you first"}{filtered && <> · <Link href="/members" className="underline">Clear filters</Link></>}</p>
         {cards.length === 0 ? <p className="text-muted">{filtered ? <>No members match these filters. <Link href="/members" className="underline">Show all members</Link></> : "No other members yet. Invite people to join FLAME PH."}</p> : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {cards.map((b) => <li key={b.id} className="min-w-0"><SuggestedMemberCard b={b} following={following.has(b.owner_id)} back={back} minisite={withMinisite.has(b.owner_id)} /></li>)}
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {cards.map((b) => <li key={b.id} className="min-w-0"><SuggestedMemberCard b={b} following={following.has(b.owner_id)} back={back} minisite={withMinisite.has(b.owner_id)}
+              friend={lists.available ? friendOf.get(b.owner_id) ?? "none" : undefined} followsYou={followers.has(b.owner_id)} mutual={mutual.get(b.owner_id)} /></li>)}
           </ul>
         )}
         {found && (page > 0 || (page + 1) * PER_PAGE < total) && (

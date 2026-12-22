@@ -74,26 +74,33 @@ export function RelationshipActions({ memberId, name, rel, back }: { memberId: s
           <button className={`${btn} btn-outline`} aria-label={`Decline Friend request from ${name}`}>Decline request</button>
         </form>
       )}
-      <details>
-        <summary className="min-h-11 flex items-center cursor-pointer text-sm text-muted">More: mute, block or report</summary>
-        <div className="mt-2 grid gap-2">
-          <form action={setMute}>
-            <Hidden memberId={memberId} back={back} extra={{ on: rel.muted ? "0" : "1" }} />
-            <button className={`${btn} btn-outline`} aria-pressed={rel.muted} aria-label={`${rel.muted ? "Unmute" : "Mute"} ${name}`}>
-              {rel.muted ? "Unmute" : "Mute (hide their posts from my feed)"}
-            </button>
-          </form>
-          <Link href={reportHref("member", memberId, back)} className={`${btn} btn-outline`}>Report {name}</Link>
-          <details>
-            <summary className={`${btn} btn-outline list-none cursor-pointer`}>Block {name}</summary>
-            <form action={setBlock} className="mt-2 grid gap-2">
-              <Hidden memberId={memberId} back={back} extra={{ on: "1" }} />
-              <p className="text-sm text-muted">Blocking ends any friendship and follow between you, stops messages both ways, and hides your posts and comments from each other. They aren&apos;t told.</p>
-              <button className={`${btn} btn-primary`} aria-label={`Yes, block ${name}`}>Yes, block</button>
-            </form>
-          </details>
-        </div>
-      </details>
+      <MoreOptions memberId={memberId} name={name} rel={rel} back={back} />
     </div>
+  );
+}
+
+/** Mute, report or block one member (behind "More", so it is never pressed by accident). */
+export function MoreOptions({ memberId, name, rel, back }: { memberId: string; name: string; rel: Pick<Relationship, "muted">; back: string }) {
+  return (
+    <details>
+      <summary className="min-h-11 flex items-center cursor-pointer text-sm text-muted">More: mute, block or report</summary>
+      <div className="mt-2 grid gap-2">
+        <form action={setMute}>
+          <Hidden memberId={memberId} back={back} extra={{ on: rel.muted ? "0" : "1" }} />
+          <button className={`${btn} btn-outline`} aria-pressed={rel.muted} aria-label={`${rel.muted ? "Unmute" : "Mute"} ${name}`}>
+            {rel.muted ? "Unmute" : "Mute (hide their posts from my feed)"}
+          </button>
+        </form>
+        <Link href={reportHref("member", memberId, back)} className={`${btn} btn-outline`}>Report {name}</Link>
+        <details>
+          <summary className={`${btn} btn-outline list-none cursor-pointer`}>Block {name}</summary>
+          <form action={setBlock} className="mt-2 grid gap-2">
+            <Hidden memberId={memberId} back={back} extra={{ on: "1" }} />
+            <p className="text-sm text-muted">Blocking ends any friendship and follow between you, stops messages both ways, and hides your posts and comments from each other. They aren&apos;t told.</p>
+            <button className={`${btn} btn-primary`} aria-label={`Yes, block ${name}`}>Yes, block</button>
+          </form>
+        </details>
+      </div>
+    </details>
   );
 }
