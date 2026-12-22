@@ -36,4 +36,4 @@ export function allowedOrigin(site: ShareSite, origin: string | null): string | 
 }
 
 /** Where "Create story" on another site sends the member: flameph.org's New Post, that site already ticked. */
-export const createStoryHref = (site: ShareSite) => `https://www.flameph.org/new-post?share=${site}#post-photos`;
+export const createStoryHref = (site: ShareSite) => `https://www.flameph.org/new-post?share=${site}&story=1#post-photos`;

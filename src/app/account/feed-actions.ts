@@ -8,6 +8,7 @@ import { COMMENT_MAX, POST_ERRORS, POST_MAX, isAudience, isPostKind, isReaction,
 import { isGroupSlug } from "@/lib/groups";
 import { parseMedia, videoLink } from "@/lib/post-media";
 import { cleanShareSites } from "@/lib/shared-stories";
+import { isStorySound } from "@/lib/story-sounds";
 
 const s = (v: FormDataEntryValue | null, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const uuid = (v: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null);
@@ -18,7 +19,7 @@ export type FormState = { error?: string; values?: Record<string, string>; done?
 /** New Post: publish, then go back to the feed scrolled to the new post. */
 export async function createPost(_: FormState, fd: FormData): Promise<FormState> {
   const { supabase, user } = await requireUser("/new-post");
-  const raw = typeof fd.get("body") === "string" ? (fd.get("body") as string).trim() : "";
+  const typed = typeof fd.get("body") === "string" ? (fd.get("body") as string).trim() : "";
   const kind = s(fd.get("kind"), 20);
   const cat = parseCategory(s(fd.get("category"), 200));
   const audience = s(fd.get("audience"), 20);
@@ -28,7 +29,12 @@ export async function createPost(_: FormState, fd: FormData): Promise<FormState>
   const link = videoLink(rawLink);
   // "Also show on" other FLAME PH sites (0060). Never for Friends-only or group posts (the database checks it too).
   const share = (isAudience(audience) && audience !== "members") || isGroupSlug(groupSlug) ? [] : cleanShareSites(fd.getAll("share_sites"));
-  const values = { body: raw, kind, category: s(fd.get("category"), 200), audience, group: groupSlug, media: JSON.stringify(media), video_url: rawLink, share_sites: share.join(",") };
+  const sound = s(fd.get("story_sound"), 40);
+  // "Create story" (owner, 22 Dec 2026): like Facebook, a photo or video story needs no words. The post still needs
+  // text for the feed and the forum, so an empty caption becomes a short line.
+  const story = s(fd.get("story"), 2) === "1";
+  const raw = story && typed.length < 2 && (media.length || link) ? "📸 New story" : typed;
+  const values = { body: typed, story_sound: isStorySound(sound) ? sound : "", kind, category: s(fd.get("category"), 200), audience, group: groupSlug, media: JSON.stringify(media), video_url: rawLink, share_sites: share.join(",") };
   if (rawLink && !link) return { error: POST_ERRORS.bad_video_link, values };
   if (link && media.some((m) => m.type === "video")) return { error: POST_ERRORS.one_video, values };
   if (!cat) return { error: POST_ERRORS.category, values };
@@ -46,7 +52,13 @@ export async function createPost(_: FormState, fd: FormData): Promise<FormState>
     row.group_id = g.id;
   }
   if (share.length) row.share_sites = share;
+  if (isStorySound(sound) && (media.length || link)) row.story_sound = sound;
   let { data, error } = await supabase.from("feed_posts").insert(row).select("id, status").single();
+  // Before the 0069 database update the sound column is missing: post anyway, without the sound.
+  if (row.story_sound && error && /story_sound/.test(error.message)) {
+    delete row.story_sound;
+    ({ data, error } = await supabase.from("feed_posts").insert(row).select("id, status").single());
+  }
   // Before the 0060 database update the column is missing: post anyway, on flameph.org only.
   if (share.length && error && /share_sites/.test(error.message)) {
     delete row.share_sites;

@@ -1,0 +1,8 @@
+FLAME PH story sounds
+
+These background sounds were made from scratch by FLAME PH with scripts/make-story-sounds.py in the
+flameph-web2 repository: synthesized tones and noise only, with no samples, recordings or music by anyone else.
+
+They are dedicated to the public domain under CC0 1.0 Universal
+(https://creativecommons.org/publicdomain/zero/1.0/). Anyone may use, copy and change them, in FLAME PH
+stories or anywhere else, without asking and without credit.

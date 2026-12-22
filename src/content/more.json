@@ -239,6 +239,7 @@
     "/m/academy": "Member version of /academy (same address for members; listed as FLAME Academy).",
     "/m/volunteering": "Member version of /volunteering (same address for members; listed as Volunteering).",
     "/posts/[id]": "One member post with its comments, opened from the feed, the forum or a shared link.",
+    "/stories/[id]": "A member's stories full screen, opened from the Stories row, a story reply or another FLAME PH site.",
     "/calc/r/[id]": "One calculator result a member chose to share (Calculators Plus); opened only from the link they shared.",
     "/groups/[slug]": "One group's page, opened from Groups.",
     "/report": "The report form, opened from the Report button on a post, comment, member or listing."

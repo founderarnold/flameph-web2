@@ -11,11 +11,13 @@ import { cleanShareSites } from "@/lib/shared-stories";
 export const metadata = { title: "New Post" };
 
 /** New Post tab: opens the composer directly. Publishing returns the member to the Home feed, scrolled to the new post. */
-export default async function NewPostTab({ searchParams }: { searchParams: Promise<{ kind?: string; industry?: string; group?: string; share?: string | string[] }> }) {
+export default async function NewPostTab({ searchParams }: { searchParams: Promise<{ kind?: string; industry?: string; group?: string; share?: string | string[]; story?: string }> }) {
   const sp = await searchParams;
   const shareAsked = typeof sp.share === "string" && /^[a-z,]{1,60}$/.test(sp.share) ? sp.share : "";
-  // Keep "Create story" from another site's choice through sign-in.
-  const { supabase, user } = await requireUser(shareAsked ? `/new-post?share=${shareAsked}` : "/new-post");
+  const story = sp.story === "1";
+  // Keep "Create story" (and another site's choice) through sign-in.
+  const keep = new URLSearchParams({ ...(shareAsked ? { share: shareAsked } : {}), ...(story ? { story: "1" } : {}) }).toString();
+  const { supabase, user } = await requireUser(keep ? `/new-post?${keep}` : "/new-post");
   const [{ data: p }, { data: biz }, friendsCheck, found] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
     supabase.from("businesses").select("sector, subsector").eq("owner_id", user.id).limit(1).maybeSingle(),
@@ -30,14 +32,16 @@ export default async function NewPostTab({ searchParams }: { searchParams: Promi
   const category = picked ? (picked === biz?.sector && biz?.subsector ? `${picked}||${biz.subsector}` : picked) : "";
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="text-2xl font-extrabold">New Post</h1>
-      <p className="mb-4 text-muted"><span lang="fil">Ibahagi sa komunidad.</span> Your post appears in the Home feed and the forum.</p>
+      <h1 className="text-2xl font-extrabold">{story ? "Create story" : "New Post"}</h1>
+      <p className="mb-4 text-muted">{story
+        ? <>Add photos or a short video, a sound if you like, and share. It shows full screen in Stories for 3 days, and in the Home feed.</>
+        : <><span lang="fil">Ibahagi sa komunidad.</span> Your post appears in the Home feed and the forum.</>}</p>
       {group && !found?.member && (
         <div className="mb-4 space-y-2"><Notice tone="info">Join {group.name} first, then you can post in it.</Notice>
           <JoinLeave slug={group.slug} member={false} name={group.name} back={`/new-post?group=${group.slug}`} /></div>
       )}
       <div className="card p-4 sm:p-5">
-        <Composer kind={isPostKind(sp.kind) ? sp.kind : "update"} category={category} group={group && found?.member ? group : null} friendsAvailable={!friendsCheck.error} userId={user.id} investorAuthor={p?.member_type === "investor_funder"} share={share} />
+        <Composer kind={isPostKind(sp.kind) ? sp.kind : "update"} category={category} group={group && found?.member ? group : null} friendsAvailable={!friendsCheck.error} userId={user.id} investorAuthor={p?.member_type === "investor_funder"} share={share} story={story} />
       </div>
     </div>
   );

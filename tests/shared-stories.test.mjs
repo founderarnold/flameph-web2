@@ -15,7 +15,7 @@ test("only the three other sites can be picked, in a fixed order", () => {
   assert.deepEqual(S.SHARE_SITE_KEYS, ["negosyodepot", "marketplaceph", "managerspizza"]);
   assert.deepEqual(S.cleanShareSites(["managerspizza", "evilsite", "negosyodepot", "negosyodepot", 5]), ["negosyodepot", "managerspizza"]);
   assert.equal(S.isShareSite("flameph"), false);
-  assert.equal(S.createStoryHref("marketplaceph"), "https://www.flameph.org/new-post?share=marketplaceph#post-photos");
+  assert.equal(S.createStoryHref("marketplaceph"), "https://www.flameph.org/new-post?share=marketplaceph&story=1#post-photos");
 });
 
 test("captions are one short line without links", () => {
@@ -34,11 +34,12 @@ test("each site's stories answer only that site's own addresses (CORS)", () => {
 test("the stories endpoint sends only what a story needs, from opted-in published posts", async () => {
   const r = await read("src/app/api/ecosystem/stories/route.ts");
   assert.match(r, /\.eq\("status", "published"\)\.contains\("share_sites", \[site\]\)/);
-  assert.match(r, /person\?\.status !== "active"/);
+  assert.match(r, /who\.get\(id\)\?\.status !== "active"/);
   assert.match(r, /switchOn\(admin, "stories"\)/);
   assert.match(r, /s-maxage=120/);
   assert.doesNotMatch(r, /select\("[^"]*(email|member_type|phone)/);
-  assert.doesNotMatch(r, /stories\.push\(\{[^}]*author_id/);
+  assert.doesNotMatch(r, /author_id: /);
+  assert.doesNotMatch(r, /key: g\.key/, "never the member id");
   // Public and cached: the sign-in check is skipped for it.
   assert.match(await read("src/middleware.ts"), /path === "\/api\/ecosystem\/stories"\) return response/);
 });

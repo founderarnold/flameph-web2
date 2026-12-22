@@ -9,6 +9,8 @@ import { memberCards } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
 import { LIVE_COLS, LIVE_COLS_V3 as COLS_V3, MESSAGE_MAX, isTopic, msgErrorCode } from "@/lib/messages";
 import type { Attachment, AttachmentKind } from "@/lib/chat-media";
+import { storyCaption } from "@/lib/shared-stories";
+import { storyReplyText } from "@/lib/stories";
 
 // Member-to-member messages. Every rule is enforced by the database (0021); these only ask and send the member back.
 
@@ -162,4 +164,26 @@ export async function setConversationSetting(fd: FormData) {
   }
   revalidatePath("/messages", "layout");
   redirect(back);
+}
+
+/**
+ * Reply to a member's story from the full-screen viewer (owner, 22 Dec 2026): opens (or starts) the chat with the
+ * story's author and sends the reply there, with a line saying which story it answers. The database checks the rules
+ * (blocked members, message limits) as for any message. The member stays in the viewer.
+ */
+export async function replyToStory(postId: string, text: string): Promise<{ ok: boolean; code?: string }> {
+  const { supabase, user } = await requireUser("/home");
+  const id = uuid(String(postId ?? "").slice(0, 40));
+  const said = String(text ?? "").trim().slice(0, 500);
+  if (!id || !said) return { ok: false, code: "empty" };
+  const { data: post } = await supabase.from("feed_posts").select("author_id, body").eq("id", id).eq("status", "published").maybeSingle();
+  if (!post || post.author_id === user.id) return { ok: false, code: "not_found" };
+  const { data: conv, error } = await supabase.rpc("start_conversation", { p_other: post.author_id });
+  if (error || !conv) return { ok: false, code: msgErrorCode(error?.message ?? "not_found") };
+  const body = storyReplyText(said, storyCaption(post.body), id).slice(0, MESSAGE_MAX);
+  const { error: sent } = await supabase.from("direct_messages").insert({ conversation_id: conv, body });
+  if (sent) return { ok: false, code: msgErrorCode(sent.message) };
+  tellOther(supabase, user.id, conv as string, body);
+  revalidatePath("/messages", "layout");
+  return { ok: true };
 }
