@@ -15,5 +15,7 @@ test("privacy notice explains NegosyoDepot alerts in plain words", async () => {
 
 test("the Settings label the notice names exists", async () => {
   const prefs = await read("src/lib/notification-prefs.ts");
-  assert.match(prefs, /label: "Alerts from NegosyoDepot"/);
+  // Renamed when the FLAME POS daily summary joined these alerts (owner, 21 Dec 2026); the notice names the same label.
+  assert.match(prefs, /label: "Alerts from NegosyoDepot and FLAME POS"/);
+  assert.match(await read("src/app/legal/privacy/page.tsx"), /&ldquo;Alerts from NegosyoDepot and FLAME POS&rdquo;/);
 });

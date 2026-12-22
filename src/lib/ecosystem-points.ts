@@ -17,6 +17,64 @@ export const SITE_POINTS: Record<string, { points: number; label: string; rule: 
 /** Caps per member and site, Philippine time. */
 export const SITE_POINT_CAPS = { day: 100, month: 400 };
 
+/**
+ * Points for everyday FLAME PH activity (database update 0061, owner-approved amounts, 21 Dec 2026). Triggers in the
+ * database add them when the member acts; undoing the action takes them back. The numbers must match
+ * ecosystem_point_award() in 0061. "total" says what the member gets in all where an existing 15-point milestone already
+ * gives part of it (first business in the directory, MarketplacePH store, first MarketplacePH product).
+ */
+export const FLAME_POINTS: Record<string, { points: number; total?: number; label: string; rule: string }> = {
+  member_profile_complete: { points: 20, label: "Profile complete: name, mobile, city, business stage and photo", rule: "Once" },
+  business_listed: { points: 30, label: "Business listed in the FLAME PH directory", rule: "Up to 3 businesses" },
+  mph_store_opened: { points: 35, total: 50, label: "Storefront opened on MarketplacePH", rule: "Once" },
+  mph_first_product: { points: 5, total: 20, label: "First product listed on MarketplacePH", rule: "Once" },
+  friend_added: { points: 2, label: "New FLAME PH friend", rule: "Up to 5 a day" },
+  follower_gained: { points: 1, label: "New follower", rule: "Up to 10 a day" },
+  following: { points: 1, label: "Following someone", rule: "Up to 5 a day" },
+  post_created: { points: 3, label: "Post", rule: "Up to 3 a day" },
+  post_media: { points: 2, label: "Photo or video in your post (extra)", rule: "Up to 3 a day" },
+  story_shared: { points: 2, label: "Post shown as a story on the other FLAME PH sites", rule: "Up to 3 a day" },
+  group_buy_posted: { points: 10, label: "Group buy started", rule: "Up to 2 a week" },
+  reaction_given: { points: 1, label: "Like or love on someone's post", rule: "Up to 5 a day" },
+  comment_given: { points: 1, label: "Comment on someone's post", rule: "Up to 5 a day" },
+  post_shared: { points: 2, label: "Sharing a post", rule: "Up to 5 a day" },
+  reaction_received: { points: 1, label: "Likes, loves and shares your posts get", rule: "Up to 10 a day" },
+};
+/** Social activity stops at this many points a day; all FLAME PH activity at SITE_POINT_CAPS. */
+export const SOCIAL_POINTS_DAY = 60;
+
+/**
+ * Plus extras unlocked by points earned in total (owner decision, 21 Dec 2026: the basic tools stay free for everyone;
+ * points unlock extras on top). Spending points never locks an extra again. live: false until the tool itself offers the
+ * extras (each tool reads the unlock from FLAME PH); members see "opens soon" until then, and keep the unlock.
+ */
+export const POINT_UNLOCKS = [
+  { key: "calculators_plus", min: 100, name: "Calculators Plus", tool: "Business calculators", extras: "Save your results to your account and compare them side by side", live: false },
+  { key: "minisite_plus", min: 300, name: "Mini website Plus", tool: "Mini website", extras: "The Basic plan free for 30 days at a time: no FLAME PH badge, a sales funnel section, more benefits and FAQs, more AI rewrites and a premium address. It renews while you earn 50 points a month", live: true },
+  { key: "pos_plus", min: 750, name: "POS Plus", tool: "FLAME POS", extras: "Branch comparison, best and slow sellers, a month of sales as a spreadsheet, daily sales summary and your logo on receipts", live: true },
+] as const;
+export type UnlockKey = (typeof POINT_UNLOCKS)[number]["key"];
+
+/** Which Plus extras a member has, by points earned in total, and how far each locked one is. */
+export function pointUnlocks(earned: number) {
+  const e = Math.max(0, Math.floor(Number(earned) || 0));
+  return POINT_UNLOCKS.map((u) => ({ key: u.key, name: u.name, min: u.min, unlocked: e >= u.min, toGo: Math.max(0, u.min - e), live: u.live as boolean }));
+}
+
+/**
+ * Mini website Plus is a 30-day pass (owner, 21 Dec 2026): the Basic plan of the mini website builder, free, for members
+ * with 300 points earned in total. Each pass lasts 30 days and renews while the member stays active: at least 50 points
+ * earned in the last 30 days. A member who stops earning keeps the pass until it ends, and can always pay for Basic.
+ */
+export const MINISITE_PASS = { min: 300, days: 30, activeMin: 50 };
+
+/** Whether a member qualifies for a new or renewed 30-day pass now. */
+export function minisitePass(earned: number, last30: number) {
+  const e = Math.max(0, Math.floor(Number(earned) || 0)), r = Math.max(0, Math.floor(Number(last30) || 0));
+  const unlocked = e >= MINISITE_PASS.min;
+  return { unlocked, active: unlocked && r >= MINISITE_PASS.activeMin, last30: r, toUnlock: Math.max(0, MINISITE_PASS.min - e), toRenew: Math.max(0, MINISITE_PASS.activeMin - r) };
+}
+
 /** Levels go by points earned in total (spending points never lowers a level). Precious metal and gem names (owner,
  *  21 Dec 2026), so members see at a glance how valuable their level is. Kept apart from paid membership tiers
  *  (Apprentice to Champion); trust badges are named by deals (records.ts), not by metals. */

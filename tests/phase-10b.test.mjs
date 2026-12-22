@@ -136,7 +136,7 @@ test("the warning survives every rendering path", async () => {
   assert.match(await read("src/middleware.ts"), /"\/posts\/:path\*"/);
   // The share sheet and the copied link say it is a FLAME PH post, its kind and who posted it; an investor post adds the short warning and the reminder link.
   assert.match(card, /const sig = mine && previewAllowed\(post\) \? shareSig\(post\.id, post\.author_id\) : "";/);
-  assert.match(card, /<ShareButton path=\{sharePath\(post\.id, investor \? "investor" : sharedKind\(post\.kind\), sig\)\} title=\{share\.title\} text=\{share\.text\} rich=\{Boolean\(sig\)\} \/>/);
+  assert.match(card, /<ShareButton path=\{sharePath\(post\.id, investor \? "investor" : sharedKind\(post\.kind\), sig\)\} title=\{share\.title\} text=\{share\.text\} rich=\{Boolean\(sig\)\} postId=\{post\.id\} \/>/);
   const share = await read("src/components/feed/ShareButton.tsx");
   assert.match(share, /navigator\.share\(text \? \{ title, text, url \} : \{ title, url \}\)/);
   assert.match(share, /const full = text \? `\$\{text\}\\n\\n\$\{url\}` : url;/);

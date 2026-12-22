@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { saveReaction, reactToPost } from "@/app/account/feed-actions";
+import { checkPoints } from "@/components/points/PointsPop";
 import { REACTIONS, nextReaction, type ReactionKind, type ShownReaction as Shown } from "@/lib/feed-rules";
 
 const KINDS = Object.keys(REACTIONS) as ReactionKind[];
@@ -31,7 +32,7 @@ export function PostReactions({ postId, likes, loves, helpful, mine: initialMine
     setFailed(false);
     queue.current = queue.current.then(async () => {
       const res = await saveReaction(postId, next.mine).catch(() => ({ ok: false }));
-      if (res.ok) { saved.current = next; return; }
+      if (res.ok) { saved.current = next; checkPoints(); return; }
       // Not saved (offline, signed out or blocked): show what is really saved.
       latest.current = saved.current;
       setShown(saved.current);

@@ -111,7 +111,7 @@ export function PostCard({ post, stats, comments, viewerId, back, detail = false
       {post.status === "published" ? (
         <PostReactions postId={post.id} likes={stats.likes} loves={stats.loves} helpful={stats.helpful} mine={stats.mine} comments={stats.comments} back={back}>
           {detail ? <span /> : <Link href={`/posts/${post.id}#comments`} className="btn btn-ghost min-h-11 w-full flex-col gap-0 px-1 text-xs"><span aria-hidden className="text-base leading-none">💬</span>Comment</Link>}
-          <ShareButton path={sharePath(post.id, investor ? "investor" : sharedKind(post.kind), sig)} title={share.title} text={share.text} rich={Boolean(sig)} />
+          <ShareButton path={sharePath(post.id, investor ? "investor" : sharedKind(post.kind), sig)} title={share.title} text={share.text} rich={Boolean(sig)} postId={post.id} />
         </PostReactions>
       ) : (
         <p className="mt-3 text-xs text-muted">

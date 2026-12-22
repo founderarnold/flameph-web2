@@ -11,7 +11,7 @@ export const NOTIFY_TYPES = {
   records: { label: "Requests, quotes and records", help: "When a member sends you a request or a quote, accepts your quote, confirms or disputes a record." },
   workshops: { label: "Workshops and events", help: "When a workshop you signed up for opens in your area, or a seat frees up for you." },
   applications: { label: "My applications", help: "When the FLAME PH team approves, declines or asks for changes on something you applied for or sent for review." },
-  sites: { label: "Alerts from NegosyoDepot", help: "When someone sends you an inquiry, RFQ, quote, offer or deal-room message on NegosyoDepot. Only a short alert and a link come here; you read the message on NegosyoDepot." },
+  sites: { label: "Alerts from NegosyoDepot and FLAME POS", help: "When someone sends you an inquiry, RFQ, quote, offer or deal-room message on NegosyoDepot (only a short alert and a link come here; you read the message on NegosyoDepot), and the FLAME POS daily sales summary if you turned it on." },
   staff: { label: "Admin alerts (team only)", help: "When someone sends a new application, form, offer, complaint or campaign that the team must review." },
 } as const;
 export type NotifyType = keyof typeof NOTIFY_TYPES;

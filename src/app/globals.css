@@ -210,3 +210,13 @@ a { text-underline-offset: 3px; }
 /* Phones: a fieldset is as wide as its widest content by default (file inputs pushed My business sideways at 320px). */
 fieldset { min-width: 0; }
 input[type="file"] { max-width: 100%; }
+
+/* "+N points" (0061): floats up and fades. Still for members who prefer less motion. */
+.points-pop { animation: points-pop 2.6s ease-out forwards; }
+@keyframes points-pop {
+  0% { opacity: 0; transform: translate(-50%, 12px) scale(.9); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+  75% { opacity: 1; transform: translate(-50%, -28px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .points-pop { animation: none; } }
