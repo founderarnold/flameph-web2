@@ -225,3 +225,7 @@ input[type="file"] { max-width: 100%; }
 @font-face { font-family: "IdJakarta"; font-weight: 500; font-display: swap; src: url("/fonts/plus-jakarta-sans-latin-500-normal.woff") format("woff"); }
 @font-face { font-family: "IdJakarta"; font-weight: 700; font-display: swap; src: url("/fonts/plus-jakarta-sans-latin-700-normal.woff") format("woff"); }
 @font-face { font-family: "IdJakarta"; font-weight: 800; font-display: swap; src: url("/fonts/plus-jakarta-sans-latin-800-normal.woff") format("woff"); }
+
+/* FLAME PH Chat (Phase 1): the message box sits just above the phone bottom bar, and drops to the bottom of the screen
+   while the keyboard is open (the bar hides itself then, see MemberTabsNav useTyping). */
+body:has(nav[data-shell="bottom-bar"][data-typing]) [data-chat-composer] { bottom: 0; }

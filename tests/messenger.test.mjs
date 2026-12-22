@@ -101,7 +101,9 @@ test("unsubscribe links are signed per member and topic, and every notification 
 
 test("block and report from inside a conversation; moderators see only the reported message", async () => {
   const page = await read("src/app/(member)/messages/[id]/page.tsx");
-  assert.match(page, /reportHref\("message", m\.id, here\)/);
+  // Report under each message now lives in the live chat screen (Chat Phase 1), same /report link.
+  assert.match(await read("src/components/messages/ChatRoom.tsx"), /\/report\?\$\{new URLSearchParams\(\{ type: "message", id: m\.id, back: props\.backPath \}\)\}/);
+  assert.match(page, /backPath=\{here\}/);
   assert.match(page, /reportHref\("member", other, here\)/);
   assert.match(page, /action=\{setBlock\}/);
   const mod = await read("src/lib/moderation.ts");

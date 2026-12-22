@@ -13,9 +13,15 @@ export async function saveNotificationPrefs(fd: FormData) {
   const staff = isAdminRole(roles);
   // Team-only choices are saved only by the team (a member never sees them, so their defaults stay).
   const cols = PREF_COLUMNS.filter((c) => staff || !STAFF_ONLY_TYPES.some((t) => c.startsWith(`${t}_`)));
-  const row = Object.fromEntries(cols.map((c) => [c, fd.get(c) === "on"]));
+  const row: Record<string, boolean> = Object.fromEntries(cols.map((c) => [c, fd.get(c) === "on"]));
+  // "Show message text in alerts" (0066). Until that database update, it is left out and the rest still saves.
+  row.messages_preview = fd.get("messages_preview") === "on";
   const stamp = { user_id: user.id, updated_at: new Date().toISOString() };
   let { error } = await supabase.from("notification_prefs").upsert({ ...stamp, ...row }, { onConflict: "user_id" });
+  if (error && /messages_preview/.test(error.message)) {
+    delete row.messages_preview;
+    ({ error } = await supabase.from("notification_prefs").upsert({ ...stamp, ...row }, { onConflict: "user_id" }));
+  }
   if (error && /column/i.test(error.message)) {
     ({ error } = await supabase.from("notification_prefs").upsert({ ...stamp, ...Object.fromEntries(Object.entries(row).filter(([c]) => !NEW_0053.includes(c))) }, { onConflict: "user_id" }));
   }

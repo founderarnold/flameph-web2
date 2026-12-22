@@ -26,7 +26,73 @@ export async function startConversation(fd: FormData) {
   redirect(`/messages/${data}${isTopic(topic) ? `?topic=${topic}` : ""}#write`);
 }
 
-/** Send one message in a conversation, then tell the other member (push and email, as they chose in Settings). */
+type Supa = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
+/**
+ * Tell the other member about a new message (push and email, as they chose in Settings), after the sender's screen
+ * has updated. One email per unread run: only when this is the first message they haven't seen yet.
+ * The message text goes into the alert only if the receiver turned on "Show message text in alerts" (0066); otherwise
+ * a lock screen or a shared inbox shows only who wrote.
+ */
+function tellOther(supabase: Supa, me: string, conv: string, body: string) {
+  after(async () => {
+    const { data: c } = await supabase.from("conversations").select("member_a, member_b, a_read_at, b_read_at").eq("id", conv).maybeSingle();
+    if (!c) return;
+    const other = c.member_a === me ? c.member_b : c.member_a;
+    const theirRead = c.member_a === me ? c.b_read_at : c.a_read_at;
+    const admin = createAdminClient();
+    let firstUnread = true;
+    let showText = false;
+    if (admin) {
+      let q = admin.from("direct_messages").select("id", { count: "exact", head: true }).eq("conversation_id", conv).eq("sender_id", me);
+      if (theirRead) q = q.gt("created_at", theirRead);
+      const [{ count }, { data: pref }] = await Promise.all([q, admin.from("notification_prefs").select("messages_preview").eq("user_id", other).maybeSingle()]);
+      firstUnread = (count ?? 1) <= 1;
+      showText = (pref as { messages_preview?: boolean } | null)?.messages_preview === true;
+    }
+    const name = (await memberCards(supabase, [me])).get(me)?.name ?? "A FLAME PH member";
+    const preview = body.length > 120 ? `${body.slice(0, 117)}…` : body;
+    await notify(other, "messages", {
+      title: `New message from ${name}`, body: showText ? preview : "Open FLAME PH to read it.", url: `/messages/${conv}`, inApp: false, tag: `conv:${conv}`,
+      email: firstUnread ? {
+        subject: `${name} sent you a message on FLAME PH`,
+        text: showText
+          ? `${name} sent you a message:\n\n"${preview}"\n\nReply in FLAME PH. For your safety, the sender's email isn't shared; reply inside FLAME PH.`
+          : `${name} sent you a message on FLAME PH. Open Messages to read and reply.\n\nTo see the message text in emails and phone alerts, turn on "Show message text in alerts" in Settings.`,
+      } : undefined,
+    });
+  });
+}
+
+export type LiveMessage = { id: string; sender_id: string; body: string; created_at: string; hidden_at: string | null; client_id: string | null };
+export type LiveSendResult = { ok: true; message: LiveMessage } | { ok: false; code: string };
+const COLS = "id, sender_id, body, created_at, hidden_at, client_id";
+
+/**
+ * Send from the live chat screen (no page reload). `clientId` is made by the phone once per message: sending it again
+ * after a weak signal or a double tap returns the message already saved instead of making a second one (0066).
+ */
+export async function sendMessageLive(conversationId: string, text: string, clientId: string): Promise<LiveSendResult> {
+  const { supabase, user } = await requireUser("/messages");
+  const conv = uuid(String(conversationId ?? ""));
+  const cid = uuid(String(clientId ?? ""));
+  if (!conv || !cid) return { ok: false, code: "not_found" };
+  const body = String(text ?? "").trim().slice(0, MESSAGE_MAX);
+  if (!body) return { ok: false, code: "empty" };
+  const { data, error } = await supabase.from("direct_messages").insert({ conversation_id: conv, body, client_id: cid }).select(COLS).single();
+  if (error) {
+    // Already saved on an earlier try: hand back that message.
+    if (error.code === "23505") {
+      const { data: same } = await supabase.from("direct_messages").select(COLS).eq("sender_id", user.id).eq("client_id", cid).maybeSingle();
+      if (same) return { ok: true, message: same as LiveMessage };
+    }
+    return { ok: false, code: msgErrorCode(error.message) };
+  }
+  tellOther(supabase, user.id, conv, body);
+  return { ok: true, message: data as LiveMessage };
+}
+
+/** Send one message from the plain form (works before the page's script loads, or without it). */
 export async function sendMessage(fd: FormData) {
   const { supabase, user } = await requireUser("/messages");
   const conv = uuid(s(fd.get("conversation_id"), 40));
@@ -35,29 +101,7 @@ export async function sendMessage(fd: FormData) {
   if (!body) redirect(`/messages/${conv}?error=empty#write`);
   const { error } = await supabase.from("direct_messages").insert({ conversation_id: conv, body });
   if (error) redirect(`/messages/${conv}?error=${msgErrorCode(error.message)}#write`);
-
-  // Tell the other member, after the sender's screen has updated (speed, 22 Dec 2026). One email per unread run: only
-  // when this is the first message they haven't seen yet.
-  after(async () => {
-    const { data: c } = await supabase.from("conversations").select("member_a, member_b, a_read_at, b_read_at").eq("id", conv).maybeSingle();
-    if (!c) return;
-    const other = c.member_a === user.id ? c.member_b : c.member_a;
-    const theirRead = c.member_a === user.id ? c.b_read_at : c.a_read_at;
-    const admin = createAdminClient();
-    let firstUnread = true;
-    if (admin) {
-      let q = admin.from("direct_messages").select("id", { count: "exact", head: true }).eq("conversation_id", conv).eq("sender_id", user.id);
-      if (theirRead) q = q.gt("created_at", theirRead);
-      const { count } = await q;
-      firstUnread = (count ?? 1) <= 1;
-    }
-    const name = (await memberCards(supabase, [user.id])).get(user.id)?.name ?? "A FLAME PH member";
-    const preview = body.length > 120 ? `${body.slice(0, 117)}…` : body;
-    await notify(other, "messages", {
-      title: `New message from ${name}`, body: preview, url: `/messages/${conv}`, inApp: false,
-      email: firstUnread ? { subject: `${name} sent you a message on FLAME PH`, text: `${name} sent you a message:\n\n"${preview}"\n\nReply in FLAME PH. For your safety, the sender's email isn't shared; reply inside FLAME PH.` } : undefined,
-    });
-  });
+  tellOther(supabase, user.id, conv, body);
   revalidatePath("/messages", "layout");
   redirect(`/messages/${conv}#latest`);
 }

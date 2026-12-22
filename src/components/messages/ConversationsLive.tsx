@@ -1,0 +1,40 @@
+"use client";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/browser";
+
+/**
+ * Messages list: re-reads the list the moment one of the member's conversations changes (a new message, or the other
+ * member reading it). Realtime follows row level security, so only the member's own conversations ever arrive (0066).
+ * If the live connection is down, the page still checks every minute.
+ */
+export function ConversationsLive({ me }: { me: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    const supabase = createClient();
+    if (!supabase) return;
+    let timer: number | undefined;
+    let stop = false;
+    const refresh = () => { window.clearTimeout(timer); timer = window.setTimeout(() => router.refresh(), 400); };
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (stop) return;
+      if (data.session) supabase.realtime.setAuth(data.session.access_token);
+      channel = supabase.channel(`conversations:${me}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "conversations", filter: `member_a=eq.${me}` }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "conversations", filter: `member_b=eq.${me}` }, refresh)
+        .subscribe();
+    });
+    const wake = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", wake);
+    const net = window.setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 60000);
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+      window.clearInterval(net);
+      document.removeEventListener("visibilitychange", wake);
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [router, me]);
+  return null;
+}
