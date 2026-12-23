@@ -5,6 +5,8 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.
 const SW_PATHS = ["/sw.js", "/service-worker.js", "/serviceworker.js", "/serviceWorker.js", "/sw-v2.js", "/firebase-messaging-sw.js", "/OneSignalSDKWorker.js"];
 
 const nextConfig: NextConfig = {
+  // The commit this build came from, so open pages can tell when a newer version is live (NewVersionReload).
+  env: { NEXT_PUBLIC_BUILD_SHA: process.env.VERCEL_GIT_COMMIT_SHA || "dev" },
   poweredByHeader: false,
   // Put metadata in <head> for every client (not streamed), so all crawlers and audits see descriptions.
   htmlLimitedBots: /.*/,

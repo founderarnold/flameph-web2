@@ -5,6 +5,7 @@ import { NavTrail } from "@/components/NavTrail";
 import "./globals.css";
 import "./ridesafe/ridesafe.css";
 import { Header } from "@/components/Header";
+import { NewVersionReload } from "@/components/NewVersionReload";
 import { Footer } from "@/components/Footer";
 import { PageShareBar } from "@/components/PageShareBar";
 import { RegisterSW } from "@/components/RegisterSW";
@@ -85,6 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         {signedIn && <KaFlameFab />}
         <RegisterSW />
+        <NewVersionReload />
         <EmailLinkSignIn />
         <Analytics />
         <SiteMonitor />
