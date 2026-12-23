@@ -89,6 +89,11 @@ export function ChatRoom(props: {
    * name on top, so the team can tell who said what. The customer never gets this.
    */
   team?: Record<string, string>;
+  /**
+   * Business chat, customer's side (owner's choice, 23 Dec 2026): the first name of the staff member who wrote each
+   * reply, shown over their bubble ("Ana"), by member id. The business's name stays in the header.
+   */
+  senderNames?: Record<string, string>;
   /** Team inbox: whose "read" column means "Seen" (the customer's side, "a" or "b"). */
   seenSide?: "a" | "b";
   /** Hide the per-message Report link (team members who aren't one of the two members can't file it). */
@@ -426,7 +431,7 @@ export function ChatRoom(props: {
             const mine = m.sender_id === me;
             // Our side: my messages, and in the Team inbox my teammates' too (with their name on top).
             const side = ours(m.sender_id);
-            const mate = team && !mine && side ? team[m.sender_id] : null;
+            const mate = team && !mine && side ? team[m.sender_id] : !side ? props.senderNames?.[m.sender_id] ?? null : null;
             const day = dayKey(m.created_at);
             const showDay = day !== prevDay;
             prevDay = day;
@@ -448,7 +453,7 @@ export function ChatRoom(props: {
                   <div id={`m-${m.id}`} className={`relative max-w-[85%] rounded-2xl transition-shadow ${side ? "text-right" : ""}`}>
                     {mate && <p className="mb-0.5 text-xs font-bold text-primary">{mate}</p>}
                     {m.reply_to && !gone && (
-                      <div className="mb-1"><ReplyQuote who={quoted ? (quoted.sender_id === me ? t("chat.you") : team?.[quoted.sender_id] ?? otherName) : t("chat.reply_label")} text={quoteText(quoted)} onJump={quoted ? () => jumpTo(quoted.id) : undefined} /></div>
+                      <div className="mb-1"><ReplyQuote who={quoted ? (quoted.sender_id === me ? t("chat.you") : team?.[quoted.sender_id] ?? props.senderNames?.[quoted.sender_id] ?? otherName) : t("chat.reply_label")} text={quoteText(quoted)} onJump={quoted ? () => jumpTo(quoted.id) : undefined} /></div>
                     )}
                     {hasFile && (
                       <div className={`mb-1 inline-block ${m.status === "failed" ? "opacity-70" : ""}`}>

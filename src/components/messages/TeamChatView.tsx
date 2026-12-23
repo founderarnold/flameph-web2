@@ -157,7 +157,7 @@ export function TeamChatView(p: {
         theirReadAt={customerReadAt(c)} myReadAtBefore={businessReadAt(c)} canSend={p.canSend} startText={p.startText}
         serverError={p.serverError ? MSG_ERRORS[p.serverError] ?? MSG_ERRORS.failed : null} backPath={here} comforts
         initialReactions={p.reactions} team={p.teamNames} seenSide={p.seenSide} quickReplies={replies}
-        noReport={!p.isOwner} emptyText={`Only ${custName} and the ${bizName} staff who handle this chat can read it. Staff notes never reach the customer.`} translate={p.translate} />
+        noReport={!p.isOwner} emptyText={`Only ${custName} and the ${bizName} staff who handle this chat can read it. Staff notes never reach the customer. The customer sees your first name on your replies.`} translate={p.translate} />
       <ChatLangPicker translate={p.translate} />
 
       {p.blocked && <Notice tone="info">{custName} blocked {bizName}, so nobody on the team can reply here.</Notice>}
