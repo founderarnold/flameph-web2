@@ -6,6 +6,8 @@ import type { LiveMessage } from "@/app/account/message-actions";
 import type { Reaction } from "@/components/messages/ChatExtras";
 import { memberCards } from "@/lib/people";
 import { LIVE_COLS_V3 } from "@/lib/messages";
+import { ChatWordsProvider } from "@/components/messages/ChatLanguage";
+import { getChatWords, translateConfigured } from "@/lib/chat-words-server";
 import {
   canTakeOver, customerSide, eventText, fillReply, firstName, onTeamSide, peopleIn, ROLE_LABELS, runsInbox, TEAM_ERRORS, TEAM_NOTES, teamErrorCode,
   type Branch, type BusinessChat, type RecordCard, type SavedReply, type TeamMember, type TeamNote, type TeamRole,
@@ -87,12 +89,16 @@ export default async function TeamChatPage({ params, searchParams }: { params: P
   }));
   const seenSide = customerSide(c);
 
+  const { lang, words } = await getChatWords(); // Phase 6: chat words in English, Taglish or Bisaya
+
   return (
+    <ChatWordsProvider lang={lang} words={words}>
     <TeamChatView id={id} me={user.id} c={c} role={role} bizName={bizName} custName={custName} custCard={cards.get(customer)}
       names={names} teamNames={teamNames} others={others.map((o) => ({ id: o, label: `${nameOf(o)} · ${ROLE_LABELS[roleOf(o)]}` }))}
       shownNotes={shownNotes} replies={replies} reply={reply} startText={startText} msgs={msgs} hasOlder={hasOlder}
       reactions={(reactsRes.data ?? []) as Reaction[]} blocked={blocked} canSend={canSend} takeOver={takeOver} manager={manager}
       note={note} err={err} serverError={sp.error} seenSide={seenSide} isOwner={user.id === owner}
-      branches={branches} cards={(cardRes.data ?? []) as RecordCard[]} />
+      branches={branches} cards={(cardRes.data ?? []) as RecordCard[]} translate={translateConfigured()} />
+    </ChatWordsProvider>
   );
 }

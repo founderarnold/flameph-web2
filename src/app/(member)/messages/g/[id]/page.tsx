@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { Notice } from "@/components/ui";
 import { GroupRoom } from "@/components/messages/GroupRoom";
+import { ChatWordsProvider } from "@/components/messages/ChatLanguage";
+import { getChatWords } from "@/lib/chat-words-server";
 import type { Reaction } from "@/components/messages/ChatExtras";
 import { memberCards } from "@/lib/people";
 import { GROUP_COLS, GROUP_ERRORS, kindIcon, kindLabel, type GroupKind, type GroupMessage, type GroupRole, type NotifyMode } from "@/lib/group-chats";
@@ -57,7 +59,10 @@ export default async function GroupChatPage({ params, searchParams }: { params: 
   await supabase.rpc("mark_group_read", { p_group: id });
   const count = kind === "channel" ? null : Object.keys(names).length;
 
+  // Phase 6: the shared chat pieces (menus, files, voice notes) use the member's chat language. No Translate in groups.
+  const { lang, words } = await getChatWords();
   return (
+    <ChatWordsProvider lang={lang} words={words}>
     <div className="mx-auto max-w-2xl space-y-3">
       <Link href="/messages?v=groups" className="inline-flex min-h-12 items-center gap-1 font-semibold text-primary"><span aria-hidden>←</span> Groups</Link>
       <header className="card flex items-center gap-3 p-3">
@@ -73,5 +78,6 @@ export default async function GroupChatPage({ params, searchParams }: { params: 
         initial={msgs} hasOlder={got.length > PAGE} myReadAtBefore={(me?.last_read_at ?? me?.joined_at ?? null) as string | null}
         notify={((me?.notify as NotifyMode | undefined) ?? "all")} names={names} initialReactions={(reacts ?? []) as Reaction[]} backPath={here} />
     </div>
+    </ChatWordsProvider>
   );
 }

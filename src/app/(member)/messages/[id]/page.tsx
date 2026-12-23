@@ -16,6 +16,8 @@ import { noteText } from "@/lib/people-rules";
 import { LIVE_COLS, LIVE_COLS_V3, MSG_ERRORS, TOPICS, isRequest, isTopic, myReadAt, otherMember, theirReadAt, topicText, type ChatSetting, type Conversation, type MessageTopic } from "@/lib/messages";
 import { NO_MONEY_EN as NO_MONEY } from "@/lib/legal-text";
 import { reportHref } from "@/components/feed/PostCard";
+import { ChatLangPicker, ChatWordsProvider } from "@/components/messages/ChatLanguage";
+import { getChatWords, translateConfigured } from "@/lib/chat-words-server";
 
 export const metadata = { title: "Conversation", robots: { index: false } };
 
@@ -29,6 +31,8 @@ export default async function ConversationPage({ params, searchParams }: { param
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const here = `/messages/${id}`;
   const { supabase, user } = await requireUser(here);
+  // Phase 6: chat words in English, Taglish or Bisaya; Translate only in a business chat.
+  const { lang, words, t } = await getChatWords();
   // Row level security: this returns nothing unless the signed-in member is one of the two in the conversation.
   const { data: conv } = await supabase.from("conversations").select("*").eq("id", id).maybeSingle();
   if (!conv) notFound();
@@ -85,17 +89,20 @@ export default async function ConversationPage({ params, searchParams }: { param
   const setting = (mine ?? undefined) as ChatSetting | undefined;
   const request = comforts && !blocked && isRequest(c, user.id, setting, Boolean(friend));
 
+  const translate = Boolean(business) && translateConfigured();
+
   return (
+    <ChatWordsProvider lang={lang} words={words}>
     <div className="mx-auto max-w-2xl space-y-3">
-      <Link href="/messages" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary"><span aria-hidden>←</span> Messages</Link>
+      <Link href="/messages" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary"><span aria-hidden>←</span> {t("chat.messages")}</Link>
       <header className="card flex items-center gap-3 p-3">
         <Avatar name={name} size={44} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-bold">{name}</h1>
           {business ? <>
-            <p className="text-sm text-muted">Business chat · {business.name} staff answer here</p>
-            <Link href={`/directory/${business.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">See the business</Link>
-          </> : card?.slug ? <Link href={`/members/${card.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">See their page</Link>
+            <p className="text-sm text-muted">{t("chat.business_chat_staff", { name: business.name })}</p>
+            <Link href={`/directory/${business.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">{t("chat.see_business")}</Link>
+          </> : card?.slug ? <Link href={`/members/${card.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">{t("chat.see_their_page")}</Link>
             : <p className="text-sm text-muted">{[card?.sector, card?.city].filter(Boolean).join(" · ") || "FLAME PH member"}</p>}
           {investor && <InvestorBadge label={investor} />}
         </div>
@@ -106,23 +113,23 @@ export default async function ConversationPage({ params, searchParams }: { param
 
       {request && (
         <section aria-labelledby="req-h" className="card space-y-2 border-flame/40 p-3">
-          <h2 id="req-h" className="font-bold">Message request from {name}</h2>
-          <p className="text-sm text-muted">You aren&apos;t friends yet, so this chat waits in Requests. Be careful with links and requests for money. Accept or reply to move it to your chats, or block or report them below.</p>
+          <h2 id="req-h" className="font-bold">{t("chat.request_title", { name })}</h2>
+          <p className="text-sm text-muted">{t("chat.request_body")}</p>
           <form action={setConversationSetting} className="flex gap-2">
             <input type="hidden" name="id" value={id} /><input type="hidden" name="what" value="accept" /><input type="hidden" name="back" value={here} />
-            <button className="btn btn-primary min-h-11 flex-1">Accept</button>
-            <a href="#safety-h" className="btn btn-outline min-h-11 flex-1">Block or report</a>
+            <button className="btn btn-primary min-h-11 flex-1">{t("chat.accept")}</button>
+            <a href="#safety-h" className="btn btn-outline min-h-11 flex-1">{t("chat.block_or_report")}</a>
           </form>
         </section>
       )}
 
       {/* Quick starts (owner, 14 Dec 2026): fill the box for an inquiry or an order; the member edits it before sending. */}
       {!blocked && (
-        <div className="flex flex-wrap gap-2" aria-label="Quick start">
+        <div className="flex flex-wrap gap-2" aria-label={t("chat.quick_start")}>
           {(Object.keys(TOPICS) as MessageTopic[]).map((k) => (
             <Link key={k} href={`${here}?topic=${k}#write`} replace scroll={false} aria-current={topic === k ? "true" : undefined}
               className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-semibold ${topic === k ? "border-primary bg-primary-soft text-primary" : "border-line hover:border-primary"}`}>
-              <span aria-hidden>{TOPICS[k].icon}</span>{TOPICS[k].label}
+              <span aria-hidden>{TOPICS[k].icon}</span>{t(`chat.topic_${k}`)}
             </Link>
           ))}
         </div>
@@ -134,14 +141,16 @@ export default async function ConversationPage({ params, searchParams }: { param
         theirReadAt={seen} myReadAtBefore={myReadAt(c, user.id)} canSend={!blocked}
         startText={topic ? topicText(topic, name) : undefined} orderNote={topic === "order" ? NO_MONEY : undefined}
         serverError={err} backPath={here} comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]}
-        emptyText={business ? `Ask ${business.name} anything. Their staff read and answer this chat; your personal chats stay private.` : undefined} />
+        emptyText={business ? t("chat.biz_empty", { name: business.name }) : undefined} translate={translate} />
+
+      <ChatLangPicker translate={translate} />
 
       {comforts && (
-        <nav aria-label="Chat options" className="flex flex-wrap gap-2">
+        <nav aria-label={t("chat.chat_options")} className="flex flex-wrap gap-2">
           {([
-            setting?.pinned_at ? ["unpin", "📌 Unpin"] : ["pin", "📌 Pin to top"],
-            setting?.muted ? ["unmute", "🔔 Unmute"] : ["mute", "🔕 Mute"],
-            setting?.archived_at ? ["unarchive", "📤 Unarchive"] : ["archive", "📥 Archive"],
+            setting?.pinned_at ? ["unpin", t("chat.unpin")] : ["pin", t("chat.pin")],
+            setting?.muted ? ["unmute", t("chat.unmute")] : ["mute", t("chat.mute")],
+            setting?.archived_at ? ["unarchive", t("chat.unarchive")] : ["archive", t("chat.archive")],
           ] as const).map(([what, label]) => (
             <form key={what} action={setConversationSetting}>
               <input type="hidden" name="id" value={id} /><input type="hidden" name="what" value={what} />
@@ -153,31 +162,32 @@ export default async function ConversationPage({ params, searchParams }: { param
       )}
 
       {blocked && (
-        <Notice tone="info">{iBlocked ? `You blocked ${name}. Neither of you can send messages here.` : "You can't reply in this conversation."}</Notice>
+        <Notice tone="info">{iBlocked ? t("chat.you_blocked", { name }) : t("chat.cant_reply")}</Notice>
       )}
 
       <section aria-labelledby="safety-h" className="card p-3">
-        <h2 id="safety-h" className="font-bold">Safety</h2>
+        <h2 id="safety-h" className="font-bold">{t("chat.safety")}</h2>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          <Link href={reportHref("member", other, here)} className={`${btn} btn-outline`}>Report {name}</Link>
+          <Link href={reportHref("member", other, here)} className={`${btn} btn-outline`}>{t("chat.report_name", { name })}</Link>
           {iBlocked ? (
             <form action={setBlock}>
               <input type="hidden" name="member_id" value={other} /><input type="hidden" name="back" value={here} /><input type="hidden" name="on" value="0" />
-              <button className={`${btn} btn-outline`} aria-label={`Unblock ${name}`}>Unblock {name}</button>
+              <button className={`${btn} btn-outline`} aria-label={t("chat.unblock", { name })}>{t("chat.unblock", { name })}</button>
             </form>
           ) : (
             <details>
-              <summary className={`${btn} btn-outline cursor-pointer list-none`}>Block {name}</summary>
+              <summary className={`${btn} btn-outline cursor-pointer list-none`}>{t("chat.block", { name })}</summary>
               <form action={setBlock} className="mt-2 grid gap-2">
                 <input type="hidden" name="member_id" value={other} /><input type="hidden" name="back" value={here} /><input type="hidden" name="on" value="1" />
-                <p className="text-sm text-muted">Blocking stops messages both ways, ends any friendship and follow, and hides your posts from each other. They aren&apos;t told.</p>
-                <button className={`${btn} btn-primary`} aria-label={`Yes, block ${name}`}>Yes, block</button>
+                <p className="text-sm text-muted">{t("chat.block_explain_member")}</p>
+                <button className={`${btn} btn-primary`} aria-label={`${t("chat.block_yes")}: ${name}`}>{t("chat.block_yes")}</button>
               </form>
             </details>
           )}
         </div>
-        <p className="mt-2 text-xs text-muted">To report one message, tap Report under it. Moderators see only the message you report, never the rest of this conversation.</p>
+        <p className="mt-2 text-xs text-muted">{t("chat.report_one_note")}</p>
       </section>
     </div>
+    </ChatWordsProvider>
   );
 }
