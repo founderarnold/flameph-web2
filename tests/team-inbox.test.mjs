@@ -136,3 +136,11 @@ test("every database error code has plain words", () => {
   assert.equal(teamErrorCode("ERROR: shortcut_taken"), "shortcut_taken");
   assert.equal(teamErrorCode('Could not find the function public.route_business_chat'), "unavailable");
 });
+
+test("customers see the first name of the staff member who replied (owner's choice, 23 Dec 2026)", () => {
+  const page = read("src/app/(member)/messages/[id]/page.tsx");
+  assert.match(page, /senderNames=\{business \? senderNames : undefined\}/);
+  assert.match(page, /firstName\(staffCards\.get\(x\)\?\.name\)/);
+  const room = read("src/components/messages/ChatRoom.tsx");
+  assert.match(room, /!side \? props\.senderNames\?\.\[m\.sender_id\]/);
+});

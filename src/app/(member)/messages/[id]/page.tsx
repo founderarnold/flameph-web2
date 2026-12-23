@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { Avatar, Notice } from "@/components/ui";
 import { ChatRoom } from "@/components/messages/ChatRoom";
 import { RecordCards } from "@/components/messages/RecordCards";
-import type { RecordCard } from "@/lib/team-inbox";
+import { firstName, type RecordCard } from "@/lib/team-inbox";
 import { setConversationSetting, type LiveMessage } from "@/app/account/message-actions";
 import type { Reaction } from "@/components/messages/ChatExtras";
 import { setBlock } from "@/app/account/people-actions";
@@ -71,6 +71,11 @@ export default async function ConversationPage({ params, searchParams }: { param
   }
   const hasOlder = got.length > PAGE;
   const msgs = got.slice(0, PAGE).reverse();
+  // Business chat: the first name of whoever on the staff wrote each reply ("Ana"), so the customer knows who they
+  // are talking to (owner's choice, 23 Dec 2026). Only first names; the header keeps the business's name.
+  const staffIds = business ? [...new Set([other, ...msgs.map((m) => m.sender_id).filter((x) => x !== user.id)])] : [];
+  const staffCards = staffIds.length ? await memberCards(supabase, staffIds) : new Map();
+  const senderNames = Object.fromEntries(staffIds.map((x) => [x, firstName(staffCards.get(x)?.name)]).filter(([, v]) => v !== "Teammate"));
   const card = cards.get(other);
   const name = business?.name ?? card?.name ?? "FLAME PH member";
   const blocked = Boolean(blockedEither);
@@ -141,7 +146,8 @@ export default async function ConversationPage({ params, searchParams }: { param
         theirReadAt={seen} myReadAtBefore={myReadAt(c, user.id)} canSend={!blocked}
         startText={topic ? topicText(topic, name) : undefined} orderNote={topic === "order" ? NO_MONEY : undefined}
         serverError={err} backPath={here} comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]}
-        emptyText={business ? t("chat.biz_empty", { name: business.name }) : undefined} translate={translate} />
+        emptyText={business ? t("chat.biz_empty", { name: business.name }) : undefined} translate={translate}
+        senderNames={business ? senderNames : undefined} />
 
       <ChatLangPicker translate={translate} />
 
