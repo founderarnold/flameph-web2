@@ -5,8 +5,10 @@ import { setInquiryStatus } from "../actions";
 import { builderHref, sourceLabel } from "@/lib/minisites";
 import { inquiryKind, KIND_LABEL } from "@/lib/inbox";
 import { startConversation } from "../message-actions";
+import { openLeadChat } from "../team-inbox-actions";
+import { TEAM_ERRORS, teamErrorCode } from "@/lib/team-inbox";
 
-type Inquiry = { id: string; name: string; email: string | null; mobile: string | null; message: string; product_name: string | null; status: string; created_at: string; source?: string | null; minisite_slug?: string | null; kind?: string | null; from_user_id?: string | null };
+type Inquiry = { id: string; name: string; email: string | null; mobile: string | null; message: string; product_name: string | null; status: string; created_at: string; source?: string | null; minisite_slug?: string | null; kind?: string | null; from_user_id?: string | null; business_id?: string | null };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   new: { label: "New", cls: "bg-flame-soft text-flame-strong" },
@@ -15,7 +17,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   archived: { label: "Archived", cls: "bg-bg-soft text-muted" },
 };
 
-export default async function Inquiries({ searchParams }: { searchParams: Promise<{ show?: string; kind?: string }> }) {
+export default async function Inquiries({ searchParams }: { searchParams: Promise<{ show?: string; kind?: string; team_error?: string }> }) {
   const { supabase, user } = await requireUser("/account/inquiries");
   const sp = await searchParams;
   const showArchived = sp.show === "archived";
@@ -43,6 +45,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         <h1 className="text-3xl font-extrabold text-primary">Leads and inquiries</h1>
         <p className="mt-2 text-muted">Inquiries and quote requests buyers send from your listing&apos;s inquiry form and from your <a href={builderHref()} className="font-semibold text-mph underline">mini-website</a>. We also email them to you when email is set up.</p>
       </div>
+      {sp.team_error && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{TEAM_ERRORS[teamErrorCode(sp.team_error)]}</p>}
       <dl className="grid grid-cols-3 gap-3">
         {[{ k: "Listing views", v: views }, { k: "Contact taps", v: clicks }, { k: "Inquiries", v: last30 }].map((x) => (
           <div key={x.k} className="card p-4"><dt className="text-sm text-muted">{x.k}</dt><dd className="font-display text-2xl font-extrabold tabular-nums text-primary">{x.v}</dd><p className="text-xs text-muted">last 30 days</p></div>
@@ -83,6 +86,13 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
                         <form action={startConversation}>
                           <input type="hidden" name="member_id" value={q.from_user_id} /><input type="hidden" name="back" value="/account/inquiries" />
                           <button className="btn btn-primary min-h-11 px-3 text-sm" aria-label={`Message ${q.name} in FLAME PH`}>Message in FLAME PH</button>
+                        </form>
+                      )}
+                      {/* Team inbox (0071): answer as the business, so the whole team can follow and help. */}
+                      {q.from_user_id && q.from_user_id !== user.id && q.business_id && (
+                        <form action={openLeadChat}>
+                          <input type="hidden" name="inquiry_id" value={q.id} />
+                          <button className="btn btn-outline min-h-11 px-3 text-sm" aria-label={`Answer ${q.name} in your Team inbox`}>Answer in Team inbox</button>
                         </form>
                       )}
                       {q.email && <a className="btn btn-primary min-h-11 px-3 text-sm" href={`mailto:${q.email}?subject=${encodeURIComponent(`Re: your inquiry to ${biz?.name ?? "us"}`)}`}>Reply by email</a>}

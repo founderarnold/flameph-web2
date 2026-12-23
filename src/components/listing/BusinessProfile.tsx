@@ -8,6 +8,9 @@ import { getSession } from "@/lib/auth";
 import { createAdminClient, createPublicClient } from "@/lib/supabase/server";
 import { peso } from "@/lib/growth";
 import { InquiryForm } from "@/components/listing/InquiryForm";
+import { startBusinessChat } from "@/app/account/team-inbox-actions";
+import { TEAM_ERRORS, teamErrorCode } from "@/lib/team-inbox";
+import { MSG_ERRORS } from "@/lib/messages";
 import { ListingTracker } from "@/components/listing/ListingTracker";
 import { saveReview, deleteReview } from "@/app/directory/[slug]/actions";
 import { forViewer, FIELD_GROUPS } from "@/lib/privacy";
@@ -36,7 +39,7 @@ type Review = { id: string; user_id: string; rating: number; body: string | null
  * A business profile on flameph.org. Used by /members/[slug] (members and visitors) and the older /directory/[slug].
  * Details the owner made members-only are removed for visitors who are not signed in.
  */
-export async function BusinessProfile({ business, review, basePath, note }: { business: B; review?: string; basePath: "/members" | "/directory"; note?: string }) {
+export async function BusinessProfile({ business, review, basePath, note, teamError }: { business: B; review?: string; basePath: "/members" | "/directory"; note?: string; teamError?: string }) {
   const sp = { review };
   const pub = createPublicClient();
   const admin = createAdminClient();
@@ -128,12 +131,20 @@ export async function BusinessProfile({ business, review, basePath, note }: { bu
             {viber && <a data-track href={viber} className="btn btn-primary">Viber</a>}
             {tel && <a data-track href={tel} className="btn btn-outline">Call</a>}
             {b.contact_email && <a data-track href={`mailto:${b.contact_email}`} className="btn btn-outline">Email</a>}
+            {/* Team inbox (0071): a chat with the business, answered by its team. Members only; visitors sign in first. */}
+            {!isOwner && (user ? (
+              <form action={startBusinessChat}>
+                <input type="hidden" name="business_id" value={b.id} /><input type="hidden" name="back" value={`${basePath}/${b.slug}`} />
+                <button className="btn btn-primary min-h-12">💬 Chat with this business</button>
+              </form>
+            ) : <Link href={`/login?next=${encodeURIComponent(`${basePath}/${b.slug}`)}`} className="btn btn-primary min-h-12">💬 Chat with this business</Link>)}
             <a href="#inquire" className="btn btn-outline">Send inquiry</a>
             {shop && <a data-track href={shop} target="_blank" rel="noopener" className="btn btn-flame">Shop on MarketplacePH ↗</a>}
             {minisites.map((m, i) => (
               <a key={m.slug} data-track href={minisiteUrl(m.slug)} target="_blank" rel="noopener" className="btn btn-flame">{i === 0 ? "Visit mini-website ↗" : `${m.name} ↗`}</a>
             ))}
           </div>
+          {teamError && <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{TEAM_ERRORS[teamErrorCode(teamError)] ?? MSG_ERRORS[teamError] ?? TEAM_ERRORS.failed}</p>}
           {noteText(note) && <p role="status" className="mt-3 rounded-xl bg-ok-soft p-3 text-sm">{noteText(note)}</p>}
           {user && !isOwner && rel && <div className="mt-3 max-w-sm"><RelationshipActions memberId={b.owner_id} name={b.name} rel={rel} back={`${basePath}/${b.slug}`} /></div>}
           {user && !isOwner && <p className="mt-2"><Link href={`/report?${new URLSearchParams({ type: "listing", id: b.id, back: `${basePath}/${b.slug}` })}`} className="inline-flex min-h-11 items-center text-sm text-muted underline">Report this listing</Link></p>}

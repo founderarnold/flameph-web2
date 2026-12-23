@@ -2,10 +2,12 @@ import Link from "next/link";
 import { investorProfiles } from "@/lib/feed-data";
 import { InvestorBadge } from "@/components/feed/PostCard";
 import { InvestorWarning } from "@/components/feed/InvestorWarning";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { Avatar, Notice } from "@/components/ui";
 import { ChatRoom } from "@/components/messages/ChatRoom";
+import { RecordCards } from "@/components/messages/RecordCards";
+import type { RecordCard } from "@/lib/team-inbox";
 import { setConversationSetting, type LiveMessage } from "@/app/account/message-actions";
 import type { Reaction } from "@/components/messages/ChatExtras";
 import { setBlock } from "@/app/account/people-actions";
@@ -30,8 +32,18 @@ export default async function ConversationPage({ params, searchParams }: { param
   // Row level security: this returns nothing unless the signed-in member is one of the two in the conversation.
   const { data: conv } = await supabase.from("conversations").select("*").eq("id", id).maybeSingle();
   if (!conv) notFound();
-  const c = conv as Conversation;
+  const c = conv as Conversation & { business_id?: string | null; customer_id?: string | null };
+  // A business chat (0071): the team answers it from the Team inbox; the customer sees the business's name.
+  if (c.customer_id && c.customer_id !== user.id) redirect(`/messages/team/${id}`);
   const other = otherMember(c, user.id);
+  // Quote and order cards (0071) come only from the real records; the customer sees them the same way the staff do.
+  const [{ data: biz }, { data: cardRows }] = c.business_id
+    ? await Promise.all([
+        supabase.from("businesses").select("name, slug").eq("id", c.business_id).maybeSingle(),
+        supabase.from("chat_record_cards").select("*").eq("conversation_id", id).order("updated_at", { ascending: false }).limit(20),
+      ])
+    : [{ data: null }, { data: [] }];
+  const business = biz as { name: string; slug: string } | null;
   const [{ data: rows }, cards, { data: iBlocked }, { data: blockedEither }, , investors] = await Promise.all([
     supabase.from("direct_messages").select(LIVE_COLS_V3).eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE + 1),
     memberCards(supabase, [other]),
@@ -56,7 +68,7 @@ export default async function ConversationPage({ params, searchParams }: { param
   const hasOlder = got.length > PAGE;
   const msgs = got.slice(0, PAGE).reverse();
   const card = cards.get(other);
-  const name = card?.name ?? "FLAME PH member";
+  const name = business?.name ?? card?.name ?? "FLAME PH member";
   const blocked = Boolean(blockedEither);
   const seen = theirReadAt(c, user.id);
   const err = sp.error ? MSG_ERRORS[sp.error] ?? MSG_ERRORS.failed : null;
@@ -80,7 +92,10 @@ export default async function ConversationPage({ params, searchParams }: { param
         <Avatar name={name} size={44} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-bold">{name}</h1>
-          {card?.slug ? <Link href={`/members/${card.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">See their page</Link>
+          {business ? <>
+            <p className="text-sm text-muted">Business chat · {business.name} staff answer here</p>
+            <Link href={`/directory/${business.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">See the business</Link>
+          </> : card?.slug ? <Link href={`/members/${card.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">See their page</Link>
             : <p className="text-sm text-muted">{[card?.sector, card?.city].filter(Boolean).join(" · ") || "FLAME PH member"}</p>}
           {investor && <InvestorBadge label={investor} />}
         </div>
@@ -113,10 +128,13 @@ export default async function ConversationPage({ params, searchParams }: { param
         </div>
       )}
 
+      {business && <RecordCards cards={(cardRows ?? []) as RecordCard[]} />}
+
       <ChatRoom key={topic ?? "chat"} conversationId={id} me={user.id} otherName={name} initial={msgs} hasOlder={hasOlder}
         theirReadAt={seen} myReadAtBefore={myReadAt(c, user.id)} canSend={!blocked}
         startText={topic ? topicText(topic, name) : undefined} orderNote={topic === "order" ? NO_MONEY : undefined}
-        serverError={err} backPath={here} comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]} />
+        serverError={err} backPath={here} comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]}
+        emptyText={business ? `Ask ${business.name} anything. Their staff read and answer this chat; your personal chats stay private.` : undefined} />
 
       {comforts && (
         <nav aria-label="Chat options" className="flex flex-wrap gap-2">

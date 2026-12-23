@@ -38,11 +38,21 @@ type Supa = Awaited<ReturnType<typeof requireUser>>["supabase"];
  * a lock screen or a shared inbox shows only who wrote.
  */
 function tellOther(supabase: Supa, me: string, conv: string, body: string) {
+  // "*" below: the business chat columns (0071) are read when the database has them.
   after(async () => {
-    const { data: c } = await supabase.from("conversations").select("member_a, member_b, a_read_at, b_read_at").eq("id", conv).maybeSingle();
+    const { data: c } = await supabase.from("conversations").select("*").eq("id", conv).maybeSingle();
     if (!c) return;
-    const other = c.member_a === me ? c.member_b : c.member_a;
-    const theirRead = c.member_a === me ? c.b_read_at : c.a_read_at;
+    // A business chat (0071): the customer's message goes to whoever handles it (or the owner); a reply from anyone on
+    // the team goes to the customer, from the business's name.
+    const biz = (c as { business_id?: string | null; customer_id?: string | null; assigned_to?: string | null });
+    const teamChat = Boolean(biz.business_id && biz.customer_id);
+    const owner = teamChat ? (c.member_a === biz.customer_id ? c.member_b : c.member_a) : null;
+    const other = !teamChat ? (c.member_a === me ? c.member_b : c.member_a)
+      : me === biz.customer_id ? (biz.assigned_to ?? owner) : biz.customer_id!;
+    if (!other || other === me) return;
+    const customerSide = teamChat ? (c.member_a === biz.customer_id ? "a" : "b") : null;
+    const theirRead = !teamChat ? (c.member_a === me ? c.b_read_at : c.a_read_at)
+      : me === biz.customer_id ? (customerSide === "a" ? c.b_read_at : c.a_read_at) : (customerSide === "a" ? c.a_read_at : c.b_read_at);
     const admin = createAdminClient();
     let firstUnread = true;
     let showText = false;
@@ -58,10 +68,18 @@ function tellOther(supabase: Supa, me: string, conv: string, body: string) {
       firstUnread = (count ?? 1) <= 1;
       showText = (pref as { messages_preview?: boolean } | null)?.messages_preview === true;
     }
-    const name = (await memberCards(supabase, [me])).get(me)?.name ?? "A FLAME PH member";
+    let name = (await memberCards(supabase, [me])).get(me)?.name ?? "A FLAME PH member";
+    let url = `/messages/${conv}`;
+    if (teamChat) {
+      // Only the business's name is read here (no messages): the team's page may not be public yet.
+      const { data: b } = admin ? await admin.from("businesses").select("name").eq("id", biz.business_id!).maybeSingle() : { data: null };
+      const bizName = (b as { name?: string } | null)?.name ?? "the business";
+      if (me === biz.customer_id) { name = `${name} (for ${bizName})`; url = `/messages/team/${conv}`; }
+      else name = bizName;
+    }
     const preview = body.length > 120 ? `${body.slice(0, 117)}…` : body;
     await notify(other, "messages", {
-      title: `New message from ${name}`, body: showText ? preview : "Open FLAME PH to read it.", url: `/messages/${conv}`, inApp: false, tag: `conv:${conv}`,
+      title: `New message from ${name}`, body: showText ? preview : "Open FLAME PH to read it.", url, inApp: false, tag: `conv:${conv}`,
       email: firstUnread ? {
         subject: `${name} sent you a message on FLAME PH`,
         text: showText

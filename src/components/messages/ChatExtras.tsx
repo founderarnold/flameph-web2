@@ -141,7 +141,7 @@ export function VoiceRecorder({ onDone, onError, onRecording, disabled }: {
   if (!rec) {
     return (
       <button type="button" onClick={start} disabled={disabled} aria-label="Record a voice note"
-        className="grid size-11 shrink-0 place-items-center rounded-full text-xl hover:bg-bg-soft disabled:opacity-50">🎤</button>
+        className="grid size-12 shrink-0 place-items-center rounded-full text-xl hover:bg-bg-soft disabled:opacity-50">🎤</button>
     );
   }
   return (
