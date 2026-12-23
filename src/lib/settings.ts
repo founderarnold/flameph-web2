@@ -17,6 +17,8 @@ export type Settings = {
   workshop_pilot?: { enabled?: boolean; review_threshold?: number; manual_min?: number; regions?: string[]; program_name?: string };
   /** Sponsors, kiosks and ad placements switches (0046). All off; read with sponsorFlags() in src/lib/sponsor-flags.ts. */
   sponsor_pilot?: unknown;
+  /** Chat launch switches (0073). Read with chatModes() in src/lib/chat-switches.ts. */
+  chat_switches?: unknown;
 };
 
 export const DEFAULT_SETTINGS: Settings = {

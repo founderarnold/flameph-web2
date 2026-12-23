@@ -7,6 +7,7 @@ import { recordsWaiting } from "@/lib/records-server";
 import { mySignups } from "@/lib/role-signups-server";
 import { signupKeys } from "@/lib/role-signups";
 import { shellFacts, type ShellFacts } from "@/lib/member-shell-cache";
+import { myChatSwitches } from "@/lib/chat-switches-server";
 
 /** The signed-in member for the shell, once per request (the layout and the page share it). */
 export const shellSession = cache(getSession);
@@ -22,8 +23,9 @@ export const unreadMessages = cache(async (): Promise<number> => {
   const { supabase, user } = await shellSession();
   if (!supabase || !user) return 0;
   // Plus unread chats on MarketplacePH, Manager's Pizza and NegosyoDepot (0067; 0 before it), so one number covers all.
-  const [own, linked] = await Promise.all([supabase.rpc("unread_direct_messages"), supabase.rpc("unread_linked_threads")]);
-  return (own.error ? 0 : Number(own.data) || 0) + (linked.error ? 0 : Number(linked.data) || 0);
+  // With the "one inbox" switch off (0073), the other sites' chats are left out here too, so the number matches the list.
+  const [own, linked, sw] = await Promise.all([supabase.rpc("unread_direct_messages"), supabase.rpc("unread_linked_threads"), myChatSwitches(supabase, user.id)]);
+  return (own.error ? 0 : Number(own.data) || 0) + (linked.error || !sw.on.hub ? 0 : Number(linked.data) || 0);
 });
 
 /**

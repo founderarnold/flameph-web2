@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requestClient } from "@/lib/auth";
 import { isChatLang, makeLimiter, translateText } from "@/lib/chat-translate";
+import { myChatSwitches } from "@/lib/chat-switches-server";
 
 // "Translate" on one message (FLAME PH Chat, Phase 6). Business chats only (a conversation with a business_id, 0071).
 // - The message and its chat are read as the signed-in member, so row level security decides: the customer and the
@@ -21,6 +22,8 @@ export async function POST(req: Request) {
   const supabase = await requestClient();
   const { data: auth } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
   if (!supabase || !auth.user) return no("signed_out", 401);
+  // Launch switch (0073): with Phase 6 off (or on for the pilot only and this member is not in it), no Translate.
+  if (!(await myChatSwitches(supabase, auth.user.id)).on.languages) return no("off", 503);
   const { data: m } = await supabase.from("direct_messages")
     .select("id, conversation_id, body, hidden_at, removed_at").eq("id", b.id).maybeSingle();
   const msg = m as { conversation_id: string; body: string | null; hidden_at: string | null; removed_at?: string | null } | null;

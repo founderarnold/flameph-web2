@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { ChatPaused } from "@/components/messages/ChatPilot";
 import { requireUser } from "@/lib/auth";
 import { Notice } from "@/components/ui";
 import { REPORT_DAYS, TeamManageView } from "@/components/messages/TeamManageView";
@@ -19,6 +21,8 @@ export const metadata = { title: "Staff, quick replies and hours", robots: { ind
  */
 export default async function ManageTeamPage({ searchParams }: { searchParams: Promise<{ b?: string; note?: string; team_error?: string }> }) {
   const { supabase, user } = await requireUser("/messages/team");
+  // Chat launch switch (0073): this part of chat can be paused without a redeploy.
+  if (!(await myChatSwitches(supabase, user.id)).on.team) return <ChatPaused what="team" />;
   const sp = await searchParams;
   const { data: rows, error } = await supabase.rpc("my_team_inboxes");
   const cur = ((error ? [] : rows ?? []) as TeamInbox[]).find((x) => x.business_id === sp.b && x.my_status === "active");

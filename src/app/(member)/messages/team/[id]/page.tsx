@@ -1,4 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { ChatPaused } from "@/components/messages/ChatPilot";
 import { requireUser } from "@/lib/auth";
 import { TeamChatView } from "@/components/messages/TeamChatView";
 import type { ShownNote } from "@/components/messages/TeamPanel";
@@ -30,6 +32,9 @@ export default async function TeamChatPage({ params, searchParams }: { params: P
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const here = `/messages/team/${id}`;
   const { supabase, user } = await requireUser(here);
+  // Chat launch switch (0073): this part of chat can be paused without a redeploy.
+  const sw = await myChatSwitches(supabase, user.id);
+  if (!sw.on.team) return <ChatPaused what="team" />;
   // Row level security: only the two members and (for a business chat) the business's team get the row.
   const { data: conv } = await supabase.from("conversations").select("*").eq("id", id).maybeSingle();
   if (!conv) notFound();
@@ -89,7 +94,7 @@ export default async function TeamChatPage({ params, searchParams }: { params: P
   }));
   const seenSide = customerSide(c);
 
-  const { lang, words } = await getChatWords(); // Phase 6: chat words in English, Taglish or Bisaya
+  const { lang, words } = await getChatWords(sw.on.languages ? undefined : "en"); // Phase 6: chat words in English, Taglish or Bisaya
 
   return (
     <ChatWordsProvider lang={lang} words={words}>
@@ -98,7 +103,8 @@ export default async function TeamChatPage({ params, searchParams }: { params: P
       shownNotes={shownNotes} replies={replies} reply={reply} startText={startText} msgs={msgs} hasOlder={hasOlder}
       reactions={(reactsRes.data ?? []) as Reaction[]} blocked={blocked} canSend={canSend} takeOver={takeOver} manager={manager}
       note={note} err={err} serverError={sp.error} seenSide={seenSide} isOwner={user.id === owner}
-      branches={branches} cards={(cardRes.data ?? []) as RecordCard[]} translate={translateConfigured()} />
+      branches={branches} cards={(cardRes.data ?? []) as RecordCard[]} translate={translateConfigured() && sw.on.languages}
+      languages={sw.on.languages} live={sw.on.live} measure={sw.on.metrics} />
     </ChatWordsProvider>
   );
 }

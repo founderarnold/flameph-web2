@@ -67,6 +67,7 @@ export const ADMIN_MENU: AdminMenuGroup[] = [
       { label: "Privacy requests", href: "/admin/privacy", hint: "Members asking for a copy, fix or deletion of their data", keywords: "privacy data request delete download dpo", roles: ADMIN, count: "privacy" },
       { label: "Breaches (72 hours)", href: "/admin/privacy/incidents", hint: "Data breach records and deadlines", keywords: "breach incident npc leak", roles: ADMIN },
       { label: "Security, abuse and retention", href: "/admin/privacy/security", hint: "Security signals and data clean-up", keywords: "security abuse retention attack login", roles: ADMIN },
+      { label: "Chat launch", href: "/admin/chat-launch", hint: "Turn parts of chat on or off, the 2-week pilot and its numbers", keywords: "chat messages pilot switch off rollback launch kill switch measure complaints usapan", roles: ADMIN },
     ],
   },
   {

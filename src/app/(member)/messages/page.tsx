@@ -9,6 +9,10 @@ import { ChatSoundToggle } from "@/components/messages/ChatSounds";
 import { hideLinkedThread, setConversationSetting } from "@/app/account/message-actions";
 import { groupUnread, kindIcon, kindLabel, sortGroups, type GroupChat } from "@/lib/group-chats";
 import type { TeamInbox } from "@/lib/team-inbox";
+import { after } from "next/server";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { unreadMessages } from "@/lib/member-shell-data";
+import { ChatProblemForm, PilotNotice } from "@/components/messages/ChatPilot";
 
 export const metadata = { title: "Messages", robots: { index: false } };
 
@@ -28,12 +32,14 @@ type Row =
 type Hit = { message_id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
 type View = "chats" | "requests" | "archived" | "groups";
 
-export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ msg_error?: string; f?: string; v?: string; q?: string }> }) {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ msg_error?: string; f?: string; v?: string; q?: string; problem?: string }> }) {
   const { supabase, user } = await requireUser("/messages");
   const sp = await searchParams;
   const filter = cleanFilter(sp.f);
   const view: View = sp.v === "requests" || sp.v === "archived" || sp.v === "groups" ? sp.v : "chats";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
+  // Chat launch switches (0073): a phase that is switched off (or on for the pilot only) is left out of this page.
+  const sw = await myChatSwitches(supabase, user.id);
   const [own, other, settingsRes, friendsRes, found] = await Promise.all([
     supabase.from("conversations").select("*")
       .or(`member_a.eq.${user.id},member_b.eq.${user.id}`).not("last_message_at", "is", null)
@@ -49,22 +55,24 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   // Phase 4 (0070): group chats, the chapter's group and the announcement channels. Before that update: none.
   // Phase 5 (0071): business chats. The team's side lives in the Team inbox; a customer sees the business's name.
   const [groupsRes, teamRes] = await Promise.all([supabase.rpc("my_group_chats"), supabase.rpc("my_team_inboxes")]);
-  const teamInboxes = (teamRes.error ? [] : teamRes.data ?? []) as TeamInbox[];
+  const teamInboxes = (teamRes.error || !sw.on.team ? [] : teamRes.data ?? []) as TeamInbox[];
   const teamNew = teamInboxes.reduce((n, x) => n + (x.my_status === "invited" ? 1 : x.unread), 0);
-  const hasGroups = !groupsRes.error;
+  const hasGroups = !groupsRes.error && sw.on.groups;
   const groups = sortGroups(hasGroups ? (groupsRes.data ?? []) as GroupChat[] : []);
   const groupNew = groups.reduce((n, g) => n + groupUnread(g), 0);
-  const comforts = !settingsRes.error;
+  const comforts = !settingsRes.error && sw.on.comforts;
   const settings = new Map(((settingsRes.data ?? []) as ChatSetting[]).map((x) => [x.conversation_id, x]));
   const friends = new Set(((friendsRes.data ?? []) as { requester_id: string; addressee_id: string }[]).map((f) => (f.requester_id === user.id ? f.addressee_id : f.requester_id)));
   const convs = ((own.data ?? []) as (Conversation & { customer_id?: string | null; business_id?: string | null })[])
-    .filter((c) => !c.customer_id || c.customer_id === user.id);
+    // Business chats are answered from the Team inbox; with the Team inbox switched off, the owner (one of the two
+    // members) answers them here, as before Phase 5.
+    .filter((c) => !c.customer_id || c.customer_id === user.id || (!sw.on.team && (c.member_a === user.id || c.member_b === user.id)));
   const bizIds = [...new Set(convs.map((c) => c.business_id).filter((x): x is string => Boolean(x)))];
   const { data: bizRows } = bizIds.length ? await supabase.from("businesses").select("id, name").in("id", bizIds) : { data: [] };
   const bizName = new Map(((bizRows ?? []) as { id: string; name: string }[]).map((b) => [b.id, b.name]));
   const chatName = (c: Conversation & { business_id?: string | null }) =>
     (c.business_id && bizName.get(c.business_id)) || cards.get(otherMember(c, user.id))?.name || "FLAME PH member";
-  const linked = other.error ? [] : ((other.data ?? []) as Linked[]).filter((t) => isChatSource(t.source));
+  const linked = other.error || !sw.on.hub ? [] : ((other.data ?? []) as Linked[]).filter((t) => isChatSource(t.source));
   const hits = ((found.data ?? []) as Hit[]);
   const cards = await memberCards(supabase, convs.map((c) => otherMember(c, user.id)));
   const convName = (id: string) => { const c = convs.find((x) => x.id === id); return c ? chatName(c) : "FLAME PH member"; };
@@ -96,6 +104,14 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   const chips = FILTERS.filter((f) => ["all", "unread", "flameph"].includes(f.key) || f.key === filter || all.some((r) => keep(r, f.key)));
   const unreadTotal = all.filter((r) => r.unread).length;
 
+  // Pilot measuring (0073): does the top-bar number agree with this list? n1 = the top bar's number (same request, so
+  // no extra database call), n2 = chats shown as unread in any folder. Saved after the page is sent; numbers only.
+  if (sw.on.metrics && !q) {
+    const shownUnread = every.filter((r) => r.unread).length + (hasGroups ? groups.filter((g) => groupUnread(g) > 0).length : 0);
+    const badge = await unreadMessages();
+    after(async () => { await supabase.rpc("log_chat_events", { p_events: [{ kind: "unread_check", n1: badge, n2: shownUnread, place: "list" }] }); });
+  }
+
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <ConversationsLive me={user.id} />
@@ -112,8 +128,10 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
       <p className="text-sm text-muted">
-        Your chats on FLAME PH, MarketplacePH, NegosyoDepot and Manager&apos;s Pizza in one list. Chats from other sites open on that site.
+        {sw.on.hub ? <>Your chats on FLAME PH, MarketplacePH, NegosyoDepot and Manager&apos;s Pizza in one list. Chats from other sites open on that site.</>
+          : <>Your FLAME PH chats. Chats on MarketplacePH, NegosyoDepot and Manager&apos;s Pizza are in each site&apos;s own inbox.</>}
       </p>
+      {sw.on.metrics && <PilotNotice />}
       {comforts && (
         <form role="search" action="/messages" className="flex gap-2">
           <label htmlFor="msg-q" className="sr-only">Search your FLAME PH messages</label>
@@ -196,6 +214,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         </ul>
       )}
       </>}
+      {sw.on.metrics && <ChatProblemForm result={sp.problem} />}
     </div>
   );
 }

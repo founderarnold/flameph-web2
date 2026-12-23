@@ -18,6 +18,7 @@ import { NO_MONEY_EN as NO_MONEY } from "@/lib/legal-text";
 import { reportHref } from "@/components/feed/PostCard";
 import { ChatLangPicker, ChatWordsProvider } from "@/components/messages/ChatLanguage";
 import { getChatWords, translateConfigured } from "@/lib/chat-words-server";
+import { myChatSwitches } from "@/lib/chat-switches-server";
 
 export const metadata = { title: "Conversation", robots: { index: false } };
 
@@ -31,14 +32,18 @@ export default async function ConversationPage({ params, searchParams }: { param
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const here = `/messages/${id}`;
   const { supabase, user } = await requireUser(here);
-  // Phase 6: chat words in English, Taglish or Bisaya; Translate only in a business chat.
-  const { lang, words, t } = await getChatWords();
+  // Chat launch switches (0073): each phase can be off, on for the pilot only, or on for everyone.
+  const sw = await myChatSwitches(supabase, user.id);
+  // Phase 6: chat words in English, Taglish or Bisaya; Translate only in a business chat. Switched off: English.
+  const { lang, words, t } = await getChatWords(sw.on.languages ? undefined : "en");
   // Row level security: this returns nothing unless the signed-in member is one of the two in the conversation.
   const { data: conv } = await supabase.from("conversations").select("*").eq("id", id).maybeSingle();
   if (!conv) notFound();
   const c = conv as Conversation & { business_id?: string | null; customer_id?: string | null };
   // A business chat (0071): the team answers it from the Team inbox; the customer sees the business's name.
-  if (c.customer_id && c.customer_id !== user.id) redirect(`/messages/team/${id}`);
+  // With the Team inbox switched off (0073), the owner answers here, as before Phase 5; other staff wait for it to return.
+  const isPair = c.member_a === user.id || c.member_b === user.id;
+  if (c.customer_id && c.customer_id !== user.id && (sw.on.team || !isPair)) redirect(`/messages/team/${id}`);
   const other = otherMember(c, user.id);
   // Quote and order cards (0071) come only from the real records; the customer sees them the same way the staff do.
   const [{ data: biz }, { data: cardRows }] = c.business_id
@@ -60,7 +65,7 @@ export default async function ConversationPage({ params, searchParams }: { param
   // Before 0068 the reply/file columns are missing, and before 0066 client_id too: read again with fewer columns, so the
   // screen still works (without the Phase 3 extras) whatever the database has.
   let got = (rows ?? null) as unknown as LiveMessage[] | null;
-  const comforts = got !== null;
+  const comforts = got !== null && sw.on.comforts;
   if (!got) {
     const { data: v2 } = await supabase.from("direct_messages").select(LIVE_COLS).eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE + 1);
     got = (v2 ?? null) as LiveMessage[] | null;
@@ -94,7 +99,7 @@ export default async function ConversationPage({ params, searchParams }: { param
   const setting = (mine ?? undefined) as ChatSetting | undefined;
   const request = comforts && !blocked && isRequest(c, user.id, setting, Boolean(friend));
 
-  const translate = Boolean(business) && translateConfigured();
+  const translate = Boolean(business) && translateConfigured() && sw.on.languages;
 
   return (
     <ChatWordsProvider lang={lang} words={words}>
@@ -147,9 +152,9 @@ export default async function ConversationPage({ params, searchParams }: { param
         startText={topic ? topicText(topic, name) : undefined} orderNote={topic === "order" ? NO_MONEY : undefined}
         serverError={err} backPath={here} comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]}
         emptyText={business ? t("chat.biz_empty", { name: business.name }) : undefined} translate={translate}
-        senderNames={business ? senderNames : undefined} />
+        senderNames={business ? senderNames : undefined} live={sw.on.live} measure={sw.on.metrics} />
 
-      <ChatLangPicker translate={translate} />
+      {sw.on.languages && <ChatLangPicker translate={translate} />}
 
       {comforts && (
         <nav aria-label={t("chat.chat_options")} className="flex flex-wrap gap-2">

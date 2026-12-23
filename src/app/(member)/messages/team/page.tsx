@@ -1,4 +1,6 @@
 import { requireUser } from "@/lib/auth";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { ChatPaused } from "@/components/messages/ChatPilot";
 import { memberCards } from "@/lib/people";
 import { cleanView, inView, TEAM_ERRORS, TEAM_NOTES, TEAM_VIEWS, teamErrorCode, teamUnread, type Branch, type BusinessChat, type TeamInbox } from "@/lib/team-inbox";
 import { TeamInboxView } from "@/components/messages/TeamInboxView";
@@ -13,6 +15,8 @@ export const metadata = { title: "Team inbox", robots: { index: false } };
  */
 export default async function TeamInboxPage({ searchParams }: { searchParams: Promise<{ b?: string; v?: string; note?: string; team_error?: string }> }) {
   const { supabase, user } = await requireUser("/messages/team");
+  // Chat launch switch (0073): this part of chat can be paused without a redeploy.
+  if (!(await myChatSwitches(supabase, user.id)).on.team) return <ChatPaused what="team" />;
   const sp = await searchParams;
   const { data: rows, error } = await supabase.rpc("my_team_inboxes");
   const inboxes = (error ? [] : (rows ?? [])) as TeamInbox[];

@@ -44,7 +44,7 @@ test("old chats never move to Requests, and the undo file and local tests exist"
 test("the chat screen still works before the database update, and uses the extras after it", () => {
   const page = read("src/app/(member)/messages/[id]/page.tsx");
   assert.match(page, /select\(LIVE_COLS_V3\)/);
-  assert.match(page, /const comforts = got !== null;/);
+  assert.match(page, /const comforts = got !== null( && sw\.on\.comforts)?;/); // 0073: the Phase 3 switch can turn it off
   const room = read("src/components/messages/ChatRoom.tsx");
   assert.match(room, /comforts && !editing && !recording/);
   assert.match(room, /uploadChatFile\(/);
@@ -53,7 +53,7 @@ test("the chat screen still works before the database update, and uses the extra
   assert.match(room, /rpc\("remove_message"/);
   assert.match(room, /event: "reacted"/);
   const list = read("src/app/(member)/messages/page.tsx");
-  assert.match(list, /const comforts = !settingsRes\.error;/);
+  assert.match(list, /const comforts = !settingsRes\.error( && sw\.on\.comforts)?;/);
   assert.match(list, /rpc\("search_my_messages"/);
 });
 

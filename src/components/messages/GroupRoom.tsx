@@ -6,6 +6,7 @@ import { groupAction, sendGroupMessage } from "@/app/account/group-chat-actions"
 import { MessageMenu, ReactionChips, ReplyQuote, type Reaction } from "@/components/messages/ChatExtras";
 import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
 import { playChatSound } from "@/lib/chat-sound";
+import { makeChatMeter, type ChatMeter } from "@/lib/chat-metrics";
 import { EDIT_MINUTES } from "@/lib/chat-media";
 import { MESSAGE_MAX } from "@/lib/messages";
 import { SCAM_TEXT, scamHint } from "@/lib/scam-check";
@@ -71,6 +72,8 @@ export function GroupRoom(props: {
   groupId: string; me: string; myName: string; kind: GroupKind; role: GroupRole | null; groupName: string;
   initial: GroupMessage[]; hasOlder: boolean; myReadAtBefore: string | null; notify: NotifyMode;
   names: Record<string, string>; initialReactions: Reaction[]; backPath: string;
+  /** Launch switches (0073): false = no live connection (checks every 20 seconds); measure = pilot timing on. */
+  live?: boolean; measure?: boolean;
 }) {
   const { groupId: gid, me, kind } = props;
   const admin = isAdminRole(props.role);
@@ -94,6 +97,14 @@ export function GroupRoom(props: {
   const [live, setLive] = useState(false);
   const liveRef = useRef(false);
   liveRef.current = live;
+  const useLive = props.live !== false;
+  const meter = useRef<ChatMeter | null>(null);
+  useEffect(() => {
+    if (!props.measure) return;
+    const m = makeChatMeter(supabase, "group", () => liveRef.current);
+    meter.current = m;
+    return () => { m.stop(); meter.current = null; };
+  }, [props.measure, supabase]);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -169,6 +180,14 @@ export function GroupRoom(props: {
 
   useEffect(() => {
     if (!supabase || gone) return;
+    if (!useLive) {
+      // Phase 1 switched off (0073): no live connection; check every 20 seconds while the screen is on, and on wake-up.
+      const wake = () => { if (document.visibilityState === "visible") { void catchUp(); readNow(); } };
+      const poll = window.setInterval(() => { if (document.visibilityState === "visible") void catchUp(); }, 20000);
+      document.addEventListener("visibilitychange", wake);
+      window.addEventListener("online", wake);
+      return () => { window.clearInterval(poll); document.removeEventListener("visibilitychange", wake); window.removeEventListener("online", wake); };
+    }
     let stop = false;
     const subscribe = async () => {
       const { data } = await supabase.auth.getSession();
@@ -179,6 +198,7 @@ export function GroupRoom(props: {
           const m = p.new as GroupMessage;
           const wasNear = nearBottom();
           const isNew = !itemsRef.current.some((x) => x.id === m.id || (x.client_id && x.client_id === m.client_id));
+          if (m.sender_id === me && m.client_id) meter.current?.echo(m.client_id);
           setItems((l) => merge(l, [{ ...m, status: "sent" }]));
           void learnNames([m.sender_id]);
           if (m.sender_id !== me) {
@@ -228,7 +248,7 @@ export function GroupRoom(props: {
     };
     // names is read inside the typing handler only for display; re-subscribing on every name change is not wanted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, gid, me, gone, catchUp, readNow, loadReactions, checkStillIn, learnNames, props.notify]);
+  }, [supabase, gid, me, gone, catchUp, readNow, loadReactions, checkStillIn, learnNames, props.notify, useLive]);
 
   const broadcast = (event: string, payload: Record<string, unknown>) => {
     const ch = channelRef.current;
@@ -241,10 +261,12 @@ export function GroupRoom(props: {
   };
 
   const deliver = async (item: Item) => {
+    meter.current?.start(item.client_id!);
     const res = await sendGroupMessage(gid, item.body, item.client_id!, item.reply_to, item.mentions).catch(() => ({ ok: false as const, code: "failed" }));
     if (res.ok) { setItems((l) => merge(l, [{ ...res.message, status: "sent" }])); playChatSound("sent"); return; }
     if (res.code === "not_found") void checkStillIn();
     setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: errText(res.code) } : x)));
+    meter.current?.fail(item.client_id!, res.code);
   };
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {

@@ -97,7 +97,7 @@ test("/messages: one list with site labels and filters; other sites' chats open 
   assert.match(page, /openHref\(t\.source, t\.path\)/);
   assert.match(page, /FILTERS/);
   assert.match(page, /hideLinkedThread/);
-  assert.match(page, /other\.error \? \[\]/); // works before 0067 (FLAME PH messages only)
+  assert.match(page, /other\.error( \|\| !sw\.on\.hub)? \? \[\]/); // works before 0067 (FLAME PH messages only)
   const shell = await read("src/lib/member-shell-data.ts");
   assert.match(shell, /rpc\("unread_linked_threads"\)/);
   const live = await read("src/components/messages/ConversationsLive.tsx");

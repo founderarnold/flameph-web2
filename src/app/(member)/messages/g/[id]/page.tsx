@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { ChatPaused } from "@/components/messages/ChatPilot";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { Notice } from "@/components/ui";
@@ -19,6 +21,9 @@ export default async function GroupChatPage({ params, searchParams }: { params: 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const here = `/messages/g/${id}`;
   const { supabase, user } = await requireUser(here);
+  // Chat launch switch (0073): this part of chat can be paused without a redeploy.
+  const sw = await myChatSwitches(supabase, user.id);
+  if (!sw.on.groups) return <ChatPaused what="groups" />;
   const [{ data: g, error: gErr }, { data: role, error: rErr }] = await Promise.all([
     supabase.from("community_groups").select("id, kind, name, privacy, about, chapter_id, channel_chapter").eq("id", id).maybeSingle(),
     supabase.rpc("my_group_role", { p_group: id }),
@@ -60,7 +65,7 @@ export default async function GroupChatPage({ params, searchParams }: { params: 
   const count = kind === "channel" ? null : Object.keys(names).length;
 
   // Phase 6: the shared chat pieces (menus, files, voice notes) use the member's chat language. No Translate in groups.
-  const { lang, words } = await getChatWords();
+  const { lang, words } = await getChatWords(sw.on.languages ? undefined : "en");
   return (
     <ChatWordsProvider lang={lang} words={words}>
     <div className="mx-auto max-w-2xl space-y-3">
@@ -76,7 +81,8 @@ export default async function GroupChatPage({ params, searchParams }: { params: 
       {sp.error && <Notice tone="danger">{GROUP_ERRORS[sp.error] ?? GROUP_ERRORS.failed}</Notice>}
       <GroupRoom groupId={id} me={user.id} myName={names[user.id]} kind={kind} role={myRole} groupName={g.name}
         initial={msgs} hasOlder={got.length > PAGE} myReadAtBefore={(me?.last_read_at ?? me?.joined_at ?? null) as string | null}
-        notify={((me?.notify as NotifyMode | undefined) ?? "all")} names={names} initialReactions={(reacts ?? []) as Reaction[]} backPath={here} />
+        notify={((me?.notify as NotifyMode | undefined) ?? "all")} names={names} initialReactions={(reacts ?? []) as Reaction[]} backPath={here}
+        live={sw.on.live} measure={sw.on.metrics} />
     </div>
     </ChatWordsProvider>
   );
