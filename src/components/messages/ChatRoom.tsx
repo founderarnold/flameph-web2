@@ -184,13 +184,23 @@ export function ChatRoom(props: {
   }, []);
 
 
+  // Marks the chat read at most every 1.5 seconds. A message that arrives inside that window is marked by a second,
+  // later call (owner, 23 Dec 2026: before, it was skipped, so a quick second message in a busy chat stayed "unread" in
+  // the list and on the Messages icon while the chat was open). Every badge is told to count again once it is saved.
   const markRead = useRef(0);
+  const markLater = useRef<number | undefined>(undefined);
   const readNow = useCallback(() => {
-    if (!supabase || document.visibilityState !== "visible" || Date.now() - markRead.current < 1500) return;
-    markRead.current = Date.now();
-    // The header and menu counts update as soon as the read is saved (live counts, 23 Dec 2026).
-    void supabase.rpc("mark_conversation_read", { p_conversation: conv }).then(() => askRecount(), () => {});
+    if (!supabase || document.visibilityState !== "visible") return;
+    const mark = () => {
+      markRead.current = Date.now();
+      void supabase.rpc("mark_conversation_read", { p_conversation: conv }).then(() => askRecount(), () => {});
+    };
+    const wait = 1500 - (Date.now() - markRead.current);
+    window.clearTimeout(markLater.current);
+    if (wait > 0) markLater.current = window.setTimeout(() => { if (document.visibilityState === "visible") mark(); }, wait + 50);
+    else mark();
   }, [supabase, conv]);
+  useEffect(() => () => window.clearTimeout(markLater.current), []);
 
   // Anything saved since the newest message on screen (after a reconnect, or when the phone wakes up).
   const catchUp = useCallback(async () => {
