@@ -21,36 +21,57 @@ export const CHAT_SWITCHES = {
 export type ChatSwitchName = keyof typeof CHAT_SWITCHES;
 export const CHAT_SWITCH_NAMES = Object.keys(CHAT_SWITCHES) as ChatSwitchName[];
 
-export type ChatModes = Record<ChatSwitchName, ChatMode>;
-export type ChatSwitchesOn = Record<ChatSwitchName, boolean>;
+/**
+ * Phase 7 call switches (migration 0074). All start OFF, and unknown or missing values count as OFF (the database does
+ * the same). `locked` ones can't be turned on from the admin screen or by the database: video and group calls stay off
+ * until the owner approves the higher-tier rules and the cost (plan Step 15); a later database update lifts the lock.
+ */
+export const CALL_SWITCHES = {
+  voice_calls: { phase: "Phase 7 · Calls", label: "One-to-one voice calls (two people who already chat)", off: "No call button. Text chat works as usual.", note: "Not built yet: the Call button comes in a later step. Keep this Off until then.", locked: false },
+  call_relay: { phase: "Phase 7 · Calls", label: "Call helper (rented relay) for phones that can't connect directly", off: "Calls only work when the two phones can reach each other directly. Nothing is spent.", note: "Not built yet: needs the Cloudflare setting first (plan Step 7). Keep this Off until then.", locked: false },
+  video_calls: { phase: "Phase 7 · Higher tier", label: "Video calls", off: "Voice only. The camera never turns on.", note: "Locked until you approve the higher-tier rules and the cost (plan Step 15).", locked: true },
+  group_calls: { phase: "Phase 7 · Higher tier", label: "Group calls", off: "One-to-one calls only.", note: "Locked until you approve the higher-tier rules and the cost (plan Step 15).", locked: true },
+} as const;
+export type CallSwitchName = keyof typeof CALL_SWITCHES;
+export const CALL_SWITCH_NAMES = Object.keys(CALL_SWITCHES) as CallSwitchName[];
+export const isLockedSwitch = (k: SwitchName) => k in CALL_SWITCHES && CALL_SWITCHES[k as CallSwitchName].locked;
 
-/** Today's chat: every phase for everyone, measuring off. Also what an unknown or missing value means. */
+/** Every switch on the admin screen: the chat phases, then the calls. */
+export type SwitchName = ChatSwitchName | CallSwitchName;
+export const SWITCH_NAMES: SwitchName[] = [...CHAT_SWITCH_NAMES, ...CALL_SWITCH_NAMES];
+
+export type ChatModes = Record<SwitchName, ChatMode>;
+export type ChatSwitchesOn = Record<SwitchName, boolean>;
+
+/** Today's chat: every phase for everyone, measuring off, every call switch off. Also what an unknown or missing value means. */
 export const DEFAULT_CHAT_MODES: ChatModes = {
   live: "everyone", hub: "everyone", comforts: "everyone", groups: "everyone", team: "everyone", languages: "everyone", metrics: "off",
+  voice_calls: "off", call_relay: "off", video_calls: "off", group_calls: "off",
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const isMode = (v: unknown): v is ChatMode => typeof v === "string" && (CHAT_MODES as readonly string[]).includes(v);
 
-/** Read the stored row safely, the same way the database does (chat_switch_mode). */
+/** Read the stored row safely, the same way the database does (chat_switch_mode). Locked switches always read "off". */
 export function chatModes(v: unknown): ChatModes {
   const raw = isObj(v) ? v : {};
   const out = { ...DEFAULT_CHAT_MODES };
-  for (const k of CHAT_SWITCH_NAMES) if (isMode(raw[k])) out[k] = raw[k];
+  for (const k of SWITCH_NAMES) if (isMode(raw[k]) && !isLockedSwitch(k)) out[k] = raw[k];
   return out;
 }
 
-export const anyPilot = (m: ChatModes) => CHAT_SWITCH_NAMES.some((k) => m[k] === "pilot");
+export const anyPilot = (m: ChatModes) => SWITCH_NAMES.some((k) => m[k] === "pilot");
 
 /** What this member gets: "everyone" = on, "pilot" = on only for a pilot member, "off" = off. */
 export function switchesFor(m: ChatModes, isPilot: boolean): ChatSwitchesOn {
-  return Object.fromEntries(CHAT_SWITCH_NAMES.map((k) => [k, m[k] === "everyone" || (m[k] === "pilot" && isPilot)])) as ChatSwitchesOn;
+  return Object.fromEntries(SWITCH_NAMES.map((k) => [k, m[k] === "everyone" || (m[k] === "pilot" && isPilot)])) as ChatSwitchesOn;
 }
 
-/** The value saved by the admin form: only known switches and modes; anything else keeps its current value. */
+/** The value saved by the admin form: only known switches and modes; anything else keeps its current value. Locked
+ * switches are always saved as "off", whatever the form sends. */
 export function modesFromForm(get: (name: string) => unknown, current: ChatModes): ChatModes & { version: 1 } {
   const out = { ...current };
-  for (const k of CHAT_SWITCH_NAMES) { const v = get(`sw_${k}`); if (isMode(v)) out[k] = v; }
+  for (const k of SWITCH_NAMES) { const v = get(`sw_${k}`); if (isMode(v)) out[k] = v; if (isLockedSwitch(k)) out[k] = "off"; }
   return { version: 1, ...out };
 }
 

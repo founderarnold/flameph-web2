@@ -2,7 +2,7 @@ import Link from "next/link";
 import { adminContext } from "@/lib/admin/guard";
 import { Notice } from "@/components/ui";
 import {
-  CHAT_SWITCHES, CHAT_SWITCH_NAMES, COMPLAINT_REASONS, MIN_SENDS_TO_JUDGE, PILOT_SITES, PILOT_TARGETS, chatModes,
+  CALL_SWITCHES, CALL_SWITCH_NAMES, CHAT_SWITCHES, CHAT_SWITCH_NAMES, COMPLAINT_REASONS, MIN_SENDS_TO_JUDGE, PILOT_SITES, PILOT_TARGETS, chatModes,
   judgeSpeed, msText, pct, type ChatMode, type PilotReport, type PilotSite, type Verdict,
 } from "@/lib/chat-switches";
 import { addPilotMember, removePilotMember, resetChatSwitches, saveChatSwitches } from "./actions";
@@ -15,7 +15,7 @@ export const metadata = { title: "Chat launch", robots: { index: false } };
 const MODE_LABEL: Record<ChatMode, string> = { off: "Off", pilot: "Pilot only", everyone: "Everyone" };
 const SAVED: Record<string, { tone: "ok" | "danger"; text: string }> = {
   "1": { tone: "ok", text: "Switches saved. Members get them on the next chat page they open; the database applies them at once." },
-  reset: { tone: "ok", text: "Every chat phase is back on for everyone, and measuring is off (today's chat)." },
+  reset: { tone: "ok", text: "Every chat phase is back on for everyone, measuring is off, and every call switch is off." },
   error: { tone: "danger", text: "That didn't save. Please try again." },
 };
 const ROSTER: Record<string, { tone: "ok" | "danger"; text: string }> = {
@@ -47,6 +47,8 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
   ]);
   const ready = !roster.error;
   const modes = chatModes(row?.value);
+  // 0074 adds the four call keys to the switch row; before it, the call switches can't be saved.
+  const callsReady = !!row?.value && typeof row.value === "object" && "voice_calls" in (row.value as Record<string, unknown>);
   const members = (roster.data ?? []) as Member[];
   const active = members.filter((m) => !m.removed_at);
   // The pilot runs from the first person added; before anyone is added, the last 14 days.
@@ -75,24 +77,21 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
         {sp.saved && SAVED[sp.saved] && <div role="status"><Notice tone={SAVED[sp.saved].tone}>{SAVED[sp.saved].text}</Notice></div>}
         <form action={saveChatSwitches} className="space-y-3">
           {CHAT_SWITCH_NAMES.map((k) => (
-            <fieldset key={k} className="rounded-xl border border-line p-3">
-              <legend className="px-1 text-xs font-bold uppercase text-muted">{CHAT_SWITCHES[k].phase}</legend>
-              <p className="font-semibold">{CHAT_SWITCHES[k].label}</p>
-              <p className="mt-1 text-sm text-muted"><strong>When off:</strong> {CHAT_SWITCHES[k].off}</p>
-              <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label={CHAT_SWITCHES[k].label}>
-                {(["off", "pilot", "everyone"] as const).map((m) => (
-                  <label key={m} className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl border border-line px-1 text-center text-sm font-semibold leading-tight has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-flame">
-                    <input type="radio" name={`sw_${k}`} value={m} defaultChecked={modes[k] === m} className="sr-only" disabled={!ready} />
-                    {MODE_LABEL[m]}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <SwitchRow key={k} name={k} phase={CHAT_SWITCHES[k].phase} label={CHAT_SWITCHES[k].label} off={CHAT_SWITCHES[k].off} mode={modes[k]} disabled={!ready} />
           ))}
+          <div id="calls" className="scroll-mt-24 space-y-3 border-t border-line pt-3">
+            <h3 className="font-bold">Calls (Phase 7)</h3>
+            <p className="text-sm text-muted">All start <strong>Off</strong>. Calls are only between two people who already chat. Video and group calls are locked until you approve the higher-tier rules and the cost.</p>
+            {!callsReady && <Notice tone="warn">These need database update 0074 (not on yet). Until then every call switch stays off.</Notice>}
+            {CALL_SWITCH_NAMES.map((k) => (
+              <SwitchRow key={k} name={k} phase={CALL_SWITCHES[k].phase} label={CALL_SWITCHES[k].label} off={CALL_SWITCHES[k].off} note={CALL_SWITCHES[k].note}
+                mode={modes[k]} disabled={!ready || !callsReady} locked={CALL_SWITCHES[k].locked} />
+            ))}
+          </div>
           <button className="btn btn-primary min-h-12 w-full sm:w-auto" disabled={!ready}>Save switches</button>
         </form>
         <form action={resetChatSwitches} className="border-t border-line pt-3">
-          <p className="mb-2 text-sm text-muted">Something wrong after a change? This puts every chat phase back on for everyone and stops measuring.</p>
+          <p className="mb-2 text-sm text-muted">Something wrong after a change? This puts every chat phase back on for everyone, stops measuring and turns every call switch off.</p>
           <button className="btn btn-outline min-h-12 w-full sm:w-auto" disabled={!ready}>Turn everything back to today</button>
         </form>
       </section>
@@ -173,6 +172,27 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
         </ol>
       </section>
     </div>
+  );
+}
+
+function SwitchRow({ name, phase, label, off, note, mode, disabled, locked = false }: {
+  name: string; phase: string; label: string; off: string; note?: string; mode: ChatMode; disabled: boolean; locked?: boolean;
+}) {
+  return (
+    <fieldset className={`rounded-xl border p-3 ${locked ? "border-dashed border-line bg-bg-soft" : "border-line"}`}>
+      <legend className="px-1 text-xs font-bold uppercase text-muted">{phase}</legend>
+      <p className="font-semibold">{label}{locked && <span className="ml-2 inline-block rounded-full bg-bg px-2 py-0.5 text-xs font-bold text-muted ring-1 ring-line">Locked</span>}</p>
+      <p className="mt-1 text-sm text-muted"><strong>When off:</strong> {off}</p>
+      {note && <p className="mt-1 text-sm">{note}</p>}
+      <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
+        {(["off", "pilot", "everyone"] as const).map((m) => (
+          <label key={m} className={`flex min-h-12 items-center justify-center rounded-xl border border-line px-1 text-center text-sm font-semibold leading-tight has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-flame ${locked && m !== "off" ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
+            <input type="radio" name={`sw_${name}`} value={m} defaultChecked={(locked ? "off" : mode) === m} className="sr-only" disabled={disabled || (locked && m !== "off")} />
+            {MODE_LABEL[m]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

@@ -33,7 +33,8 @@ create or replace function pg_temp.set_switch(n text, v text) returns void langu
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 -- 0. The starting point is today's chat: every phase on for everyone, measuring off. RLS is on for both new tables.
-select pg_temp.ok((select value from public.settings where key = 'chat_switches')
+-- (0074 adds four call switch keys to the same row; they are checked in 0074's own tests.)
+select pg_temp.ok((select value - 'voice_calls' - 'call_relay' - 'video_calls' - 'group_calls' from public.settings where key = 'chat_switches')
   = '{"version":1,"live":"everyone","hub":"everyone","comforts":"everyone","groups":"everyone","team":"everyone","languages":"everyone","metrics":"off"}'::jsonb,
   'switches start as today (all phases for everyone, measuring off)');
 select pg_temp.ok((select relrowsecurity from pg_class where oid = 'public.chat_pilot_members'::regclass)
