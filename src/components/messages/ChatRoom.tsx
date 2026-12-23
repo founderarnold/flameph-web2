@@ -9,6 +9,7 @@ import { playChatSound } from "@/lib/chat-sound";
 import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
 import { LIVE_COLS, LIVE_COLS_V3, MESSAGE_MAX, MSG_ERRORS, msgErrorCode } from "@/lib/messages";
 import { SCAM_TEXT, scamHint } from "@/lib/scam-check";
+import { fillReply, matchShortcut, type SavedReply } from "@/lib/team-inbox";
 
 // The live conversation screen (FLAME PH Chat, Phase 1, 0066):
 // - new messages and "Seen" arrive the moment they are saved (Supabase Realtime; row level security means only the two
@@ -78,6 +79,19 @@ export function ChatRoom(props: {
   initial: LiveMessage[]; hasOlder: boolean; theirReadAt: string | null; myReadAtBefore: string | null;
   canSend: boolean; startText?: string; orderNote?: string; serverError?: string | null; backPath: string;
   comforts?: boolean; initialReactions?: Reaction[];
+  /**
+   * Team inbox (0071): the business's team, by member id -> first name. Their messages sit on "our" side with the
+   * name on top, so the team can tell who said what. The customer never gets this.
+   */
+  team?: Record<string, string>;
+  /** Team inbox: whose "read" column means "Seen" (the customer's side, "a" or "b"). */
+  seenSide?: "a" | "b";
+  /** Hide the per-message Report link (team members who aren't one of the two members can't file it). */
+  noReport?: boolean;
+  /** What the empty chat says about who can read it (a business chat: the business's team too). */
+  emptyText?: string;
+  /** Team inbox quick replies: typing "/price" offers the saved text ({name} = the customer's first name). */
+  quickReplies?: SavedReply[];
 }) {
   const { conversationId: conv, me, otherName } = props;
   const comforts = props.comforts === true;
@@ -158,8 +172,8 @@ export function ChatRoom(props: {
       if ((data as unknown as LiveMessage[]).some((m) => m.sender_id !== me)) readNow();
       if (wasNear) requestAnimationFrame(() => toBottom());
     }
-    if (c) setSeenAt(c.member_a === me ? c.b_read_at : c.a_read_at);
-  }, [supabase, conv, me, readNow, COLS]);
+    if (c) setSeenAt(props.seenSide ? (props.seenSide === "a" ? c.a_read_at : c.b_read_at) : c.member_a === me ? c.b_read_at : c.a_read_at);
+  }, [supabase, conv, me, readNow, COLS, props.seenSide]);
 
   // Reactions are read again when the other member says they reacted (they are not sent over Realtime; see 0068).
   const loadReactions = useCallback(async () => {
@@ -198,7 +212,7 @@ export function ChatRoom(props: {
         })
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conv}` }, (p) => {
           const c = p.new as { member_a: string; a_read_at: string | null; b_read_at: string | null };
-          setSeenAt(c.member_a === me ? c.b_read_at : c.a_read_at);
+          setSeenAt(props.seenSide ? (props.seenSide === "a" ? c.a_read_at : c.b_read_at) : c.member_a === me ? c.b_read_at : c.a_read_at);
         })
         .on("broadcast", { event: "reacted" }, () => { void loadReactions(); })
         .on("broadcast", { event: "typing" }, (p) => {
@@ -228,7 +242,7 @@ export function ChatRoom(props: {
       if (channelRef.current) void supabase.removeChannel(channelRef.current);
       channelRef.current = null;
     };
-  }, [supabase, conv, me, catchUp, readNow, loadReactions]);
+  }, [supabase, conv, me, catchUp, readNow, loadReactions, props.seenSide]);
 
   const sendTyping = () => {
     const ch = channelRef.current;
@@ -378,8 +392,10 @@ export function ChatRoom(props: {
     }
   };
 
-  const lastMineSent = [...items].reverse().find((m) => m.sender_id === me && m.status === "sent");
-  const firstUnreadId = items.find((m) => m.status === "sent" && m.sender_id !== me && (!props.myReadAtBefore || m.created_at > props.myReadAtBefore))?.id ?? null;
+  const team = props.team;
+  const ours = (id: string) => id === me || Boolean(team?.[id]);
+  const lastMineSent = [...items].reverse().find((m) => ours(m.sender_id) && m.status === "sent");
+  const firstUnreadId = items.find((m) => m.status === "sent" && !ours(m.sender_id) && (!props.myReadAtBefore || m.created_at > props.myReadAtBefore))?.id ?? null;
   const byId = new Map(items.map((m) => [m.id, m]));
   const reactionsOf = (id: string) => reactions.filter((r) => r.message_id === id);
   const editOpen = (m: Item) => Date.now() - new Date(m.created_at).getTime() < EDIT_MINUTES * 60 * 1000;
@@ -394,16 +410,19 @@ export function ChatRoom(props: {
             {loadingOlder ? "Loading…" : "Load earlier messages"}
           </button>
         )}
-        {items.length === 0 && <p className="p-2 text-sm text-muted">Say hello. Only you and {otherName} can read this conversation.</p>}
+        {items.length === 0 && <p className="p-2 text-sm text-muted">{props.emptyText ?? `Say hello. Only you and ${otherName} can read this conversation.`}</p>}
         <ol ref={listRef} id="chat-messages" className="space-y-2" aria-live="polite" aria-relevant="additions">
           {items.map((m, i) => {
             const mine = m.sender_id === me;
+            // Our side: my messages, and in the Team inbox my teammates' too (with their name on top).
+            const side = ours(m.sender_id);
+            const mate = team && !mine && side ? team[m.sender_id] : null;
             const day = dayKey(m.created_at);
             const showDay = day !== prevDay;
             prevDay = day;
             const gone = Boolean(m.hidden_at || m.removed_at);
-            const hint = !mine && !gone ? scamHint(m.body) : null;
-            const seen = mine && m === lastMineSent && seenAt && seenAt >= m.created_at;
+            const hint = !side && !gone ? scamHint(m.body) : null;
+            const seen = side && m === lastMineSent && seenAt && seenAt >= m.created_at;
             const isLast = i === items.length - 1;
             const hasFile = !gone && m.attachment_kind && (m.attachment_path || m.localUrl);
             // A caption is shown only when it is more than the automatic "📷 Photo" text.
@@ -415,10 +434,11 @@ export function ChatRoom(props: {
               <li key={m.client_id ?? m.id} id={isLast ? "latest" : m.id === firstUnreadId ? "first-unread" : undefined} className="scroll-mt-24 scroll-mb-40">
                 {showDay && <p className="my-2 text-center text-xs font-semibold text-muted"><span className="rounded-full bg-bg-soft px-3 py-1">{dayLabel(m.created_at)}</span></p>}
                 {m.id === firstUnreadId && i > 0 && <p className="my-2 flex items-center gap-2 text-xs font-bold text-flame"><span className="h-px flex-1 bg-flame/40" />New messages<span className="h-px flex-1 bg-flame/40" /></p>}
-                <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                  <div id={`m-${m.id}`} className={`relative max-w-[85%] rounded-2xl transition-shadow ${mine ? "text-right" : ""}`}>
+                <div className={`flex ${side ? "justify-end" : "justify-start"}`}>
+                  <div id={`m-${m.id}`} className={`relative max-w-[85%] rounded-2xl transition-shadow ${side ? "text-right" : ""}`}>
+                    {mate && <p className="mb-0.5 text-xs font-bold text-primary">{mate}</p>}
                     {m.reply_to && !gone && (
-                      <div className="mb-1"><ReplyQuote who={quoted ? (quoted.sender_id === me ? "You" : otherName) : "Reply"} text={quoteText(quoted)} onJump={quoted ? () => jumpTo(quoted.id) : undefined} /></div>
+                      <div className="mb-1"><ReplyQuote who={quoted ? (quoted.sender_id === me ? "You" : team?.[quoted.sender_id] ?? otherName) : "Reply"} text={quoteText(quoted)} onJump={quoted ? () => jumpTo(quoted.id) : undefined} /></div>
                     )}
                     {hasFile && (
                       <div className={`mb-1 inline-block ${m.status === "failed" ? "opacity-70" : ""}`}>
@@ -427,18 +447,18 @@ export function ChatRoom(props: {
                       </div>
                     )}
                     {caption !== null && (
-                      <p className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left ${gone ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : "bg-bg-soft"}`}>
-                        <span className="sr-only">{mine ? "You" : otherName}: </span>
+                      <p className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left ${gone ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : mate ? "bg-primary-soft" : "bg-bg-soft"}`}>
+                        <span className="sr-only">{mine ? "You" : mate ?? otherName}: </span>
                         {m.hidden_at ? "A moderator hid this message." : m.removed_at ? "Message removed" : m.body}
                       </p>
                     )}
                     {!gone && <ReactionChips list={reactionsOf(m.id)} me={me} onTap={(e) => (comforts && e === myReaction ? void react(m, null) : comforts ? void react(m, e) : undefined)} />}
                     {hint && <p role="note" className="mt-1 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-left text-xs font-semibold">⚠️ {SCAM_TEXT[hint]}</p>}
-                    <p className={`mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted ${mine ? "justify-end" : ""}`}>
+                    <p className={`mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted ${side ? "justify-end" : ""}`}>
                       {m.status === "sent" && <time dateTime={m.created_at}>{timeOf(m.created_at)}</time>}
                       {m.edited_at && !gone && <span>Edited</span>}
                       {mine && m.status === "sending" && <span>{m.upload && !m.attachment_path ? "Uploading…" : "Sending…"}</span>}
-                      {mine && m.status === "sent" && (seen ? <span aria-label="Seen">✓✓ Seen</span> : <span aria-label="Sent">✓ Sent</span>)}
+                      {side && m.status === "sent" && (seen ? <span aria-label="Seen">✓✓ Seen</span> : <span aria-label="Sent">✓ Sent</span>)}
                       {mine && m.status === "failed" && (
                         <span className="inline-flex flex-wrap items-center gap-2 text-danger">
                           <span role="alert">{m.error ?? MSG_ERRORS.failed}</span>
@@ -450,7 +470,7 @@ export function ChatRoom(props: {
                           aria-label={`Options for this message${mine ? "" : ` from ${otherName}`}: react, reply${mine ? ", edit, remove" : ""}`}
                           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-base font-bold hover:bg-bg-soft">⋯</button>
                       )}
-                      {!mine && !gone && m.status === "sent" && (
+                      {!side && !props.noReport && !gone && m.status === "sent" && (
                         <Link href={`/report?${new URLSearchParams({ type: "message", id: m.id, back: props.backPath })}`} className="inline-flex min-h-11 items-center underline" aria-label={`Report this message from ${otherName}`}>Report</Link>
                       )}
                     </p>
@@ -484,6 +504,19 @@ export function ChatRoom(props: {
           {notice && <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-bg-soft px-3 text-sm font-semibold">{notice}<button type="button" onClick={() => setNotice(null)} aria-label="Close" className="grid min-h-11 min-w-11 place-items-center">✕</button></p>}
           {replyTo && <ReplyQuote who={`Replying to ${replyTo.sender_id === me ? "yourself" : otherName}`} text={quoteText(replyTo)} onClose={() => setReplyTo(null)} />}
           {editing && <ReplyQuote who="Editing your message" text={editing.body} onClose={stopEdit} />}
+          {!editing && props.quickReplies && matchShortcut(text, props.quickReplies).length > 0 && (
+            <ul aria-label="Quick replies" className="space-y-1">
+              {matchShortcut(text, props.quickReplies).map((r) => (
+                <li key={r.id}>
+                  <button type="button" onClick={() => { setText(fillReply(r.body, otherName)); boxRef.current?.focus(); }}
+                    className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-line bg-bg px-3 text-left text-sm hover:border-primary">
+                    <span className="shrink-0 font-mono font-bold text-primary">{r.shortcut}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted">{r.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {pending && (
             <div className="flex items-center gap-3 rounded-xl bg-bg-soft p-2">
               {pending.kind === "image"
@@ -499,18 +532,18 @@ export function ChatRoom(props: {
               <>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />
                 <button type="button" onClick={() => fileRef.current?.click()} aria-label="Attach a photo or PDF"
-                  className="grid size-11 shrink-0 place-items-center rounded-full text-2xl font-bold text-primary hover:bg-bg-soft">＋</button>
+                  className="grid size-12 shrink-0 place-items-center rounded-full text-2xl font-bold text-primary hover:bg-bg-soft">＋</button>
               </>
             )}
             <textarea ref={boxRef} hidden={recording} id="body" name="body" rows={props.startText ? 6 : 1} required={!pending} maxLength={MESSAGE_MAX}
               value={text} onChange={(e) => { setText(e.target.value); sendTyping(); }} onKeyDown={onKey}
-              placeholder={editing ? "Edit your message…" : pending ? "Add a message (optional)…" : `Write to ${otherName}…`} enterKeyHint="enter"
-              className="input max-h-40 min-h-11 w-full flex-1 resize-none text-[16px] [field-sizing:content]" />
+              placeholder={editing ? "Edit your message…" : pending ? "Add a message (optional)…" : props.quickReplies?.some((r) => r.shortcut) ? "Type / for quick replies…" : `Write to ${otherName}…`} enterKeyHint="enter"
+              className="input max-h-40 min-h-12 w-full flex-1 resize-none text-[16px] [field-sizing:content]" />
             {comforts && !editing && !pending && !text.trim()
               ? <VoiceRecorder onDone={onVoice} onRecording={setRecording} onError={(c) => setNotice(MSG_ERRORS[c] ?? MSG_ERRORS.failed)} />
               : null}
             {!recording && <button type="submit" disabled={!text.trim() && !pending} aria-label={editing ? "Save edit" : "Send"}
-              className="btn btn-primary grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">{editing ? "Save" : "Send"}</button>}
+              className="btn btn-primary grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">{editing ? "Save" : "Send"}</button>}
           </div>
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs text-muted">Be careful with anyone who asks you to pay first or to share a password or one-time code. FLAME PH never asks for these.</p>

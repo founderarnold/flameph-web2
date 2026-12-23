@@ -8,6 +8,7 @@ import { ConversationsLive } from "@/components/messages/ConversationsLive";
 import { ChatSoundToggle } from "@/components/messages/ChatSounds";
 import { hideLinkedThread, setConversationSetting } from "@/app/account/message-actions";
 import { groupUnread, kindIcon, kindLabel, sortGroups, type GroupChat } from "@/lib/group-chats";
+import type { TeamInbox } from "@/lib/team-inbox";
 
 export const metadata = { title: "Messages", robots: { index: false } };
 
@@ -46,18 +47,27 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
     q.length >= 2 ? supabase.rpc("search_my_messages", { p_q: q, p_limit: 30 }) : Promise.resolve({ data: null, error: null }),
   ]);
   // Phase 4 (0070): group chats, the chapter's group and the announcement channels. Before that update: none.
-  const groupsRes = await supabase.rpc("my_group_chats");
+  // Phase 5 (0071): business chats. The team's side lives in the Team inbox; a customer sees the business's name.
+  const [groupsRes, teamRes] = await Promise.all([supabase.rpc("my_group_chats"), supabase.rpc("my_team_inboxes")]);
+  const teamInboxes = (teamRes.error ? [] : teamRes.data ?? []) as TeamInbox[];
+  const teamNew = teamInboxes.reduce((n, x) => n + (x.my_status === "invited" ? 1 : x.unread), 0);
   const hasGroups = !groupsRes.error;
   const groups = sortGroups(hasGroups ? (groupsRes.data ?? []) as GroupChat[] : []);
   const groupNew = groups.reduce((n, g) => n + groupUnread(g), 0);
   const comforts = !settingsRes.error;
   const settings = new Map(((settingsRes.data ?? []) as ChatSetting[]).map((x) => [x.conversation_id, x]));
   const friends = new Set(((friendsRes.data ?? []) as { requester_id: string; addressee_id: string }[]).map((f) => (f.requester_id === user.id ? f.addressee_id : f.requester_id)));
-  const convs = (own.data ?? []) as Conversation[];
+  const convs = ((own.data ?? []) as (Conversation & { customer_id?: string | null; business_id?: string | null })[])
+    .filter((c) => !c.customer_id || c.customer_id === user.id);
+  const bizIds = [...new Set(convs.map((c) => c.business_id).filter((x): x is string => Boolean(x)))];
+  const { data: bizRows } = bizIds.length ? await supabase.from("businesses").select("id, name").in("id", bizIds) : { data: [] };
+  const bizName = new Map(((bizRows ?? []) as { id: string; name: string }[]).map((b) => [b.id, b.name]));
+  const chatName = (c: Conversation & { business_id?: string | null }) =>
+    (c.business_id && bizName.get(c.business_id)) || cards.get(otherMember(c, user.id))?.name || "FLAME PH member";
   const linked = other.error ? [] : ((other.data ?? []) as Linked[]).filter((t) => isChatSource(t.source));
   const hits = ((found.data ?? []) as Hit[]);
   const cards = await memberCards(supabase, convs.map((c) => otherMember(c, user.id)));
-  const convName = (id: string) => { const c = convs.find((x) => x.id === id); return c ? cards.get(otherMember(c, user.id))?.name ?? "FLAME PH member" : "FLAME PH member"; };
+  const convName = (id: string) => { const c = convs.find((x) => x.id === id); return c ? chatName(c) : "FLAME PH member"; };
   const err = sp.msg_error ? MSG_ERRORS[sp.msg_error] ?? MSG_ERRORS.failed : null;
 
   const placeOf = (r: Row): View => {
@@ -93,6 +103,11 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         <h1 className="text-2xl font-bold">Messages</h1>
         <div className="flex items-center gap-1">
           <ChatSoundToggle />
+          {teamInboxes.length > 0 && (
+            <Link href="/messages/team" className="inline-flex min-h-12 items-center gap-1 rounded-full border border-primary px-3 text-sm font-semibold text-primary">
+              Team inbox{teamNew > 0 && <span className="rounded-full bg-flame px-1.5 text-xs text-white">{teamNew > 99 ? "99+" : teamNew}</span>}
+            </Link>
+          )}
           <Link href="/workspace/inbox" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Business inbox</Link>
         </div>
       </div>
@@ -177,7 +192,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         <EmptyState title={filter === "unread" ? "You're all caught up." : "No chats here yet."} text="Pick another filter to see your other chats." cta={{ href: "/messages", label: "Show all" }} />
       ) : (
         <ul className="card divide-y divide-line">
-          {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} s={r.s} me={user.id} unread={r.unread} name={cards.get(otherMember(r.c, user.id))?.name ?? "FLAME PH member"} request={view === "requests"} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} />)}
+          {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} s={r.s} me={user.id} unread={r.unread} name={chatName(r.c)} request={view === "requests"} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} />)}
         </ul>
       )}
       </>}
