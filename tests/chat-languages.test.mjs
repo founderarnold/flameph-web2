@@ -63,7 +63,7 @@ test("Translate is for business chats only, read as the member (row level securi
   assert.doesNotMatch(route, /group_messages/);
   const page = read("src/app/(member)/messages/[id]/page.tsx");
   assert.match(page, /const translate = Boolean\(business\) && translateConfigured\(\)/);
-  assert.match(read("src/app/(member)/messages/team/[id]/page.tsx"), /translate=\{translateConfigured\(\)\}/);
+  assert.match(read("src/app/(member)/messages/team/[id]/page.tsx"), /translate=\{translateConfigured\(\)( && sw\.on\.languages)?\}/); // 0073: Phase 6 switch
   assert.doesNotMatch(read("src/components/messages/GroupRoom.tsx"), /TranslateButton/);
   const room = read("src/components/messages/ChatRoom.tsx");
   assert.match(room, /props\.translate && !side && !gone && caption/);

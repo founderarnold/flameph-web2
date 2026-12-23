@@ -25,6 +25,7 @@ export const MSG_ERRORS: Record<string, string> = {
   file_type: "Please send a photo (JPG, PNG, WEBP, HEIC), a PDF or a voice note.",
   file_too_big: "That file is over 10 MB. Please send a smaller one.",
   mic_blocked: "Please allow the microphone for FLAME PH in your browser settings to record a voice note.",
+  feature_paused: "This part of chat is paused for a short while. Text messages still send.",
 };
 export const msgErrorCode = (message?: string | null) => {
   const m = message ?? "";

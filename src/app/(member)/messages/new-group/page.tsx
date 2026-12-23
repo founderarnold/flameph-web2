@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { ChatPaused } from "@/components/messages/ChatPilot";
 import { requireUser } from "@/lib/auth";
 import { Notice } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -10,7 +12,9 @@ export const metadata = { title: "New group chat", robots: { index: false } };
 /** Make a group chat (0070): a name, open or private, and an optional line about it. */
 export default async function NewGroupPage({ searchParams }: { searchParams: Promise<{ error?: string; name?: string }> }) {
   const sp = await searchParams;
-  await requireUser("/messages/new-group");
+  const { supabase, user } = await requireUser("/messages/new-group");
+  // Chat launch switch (0073): this part of chat can be paused without a redeploy.
+  if (!(await myChatSwitches(supabase, user.id)).on.groups) return <ChatPaused what="groups" />;
   const err = sp.error ? GROUP_ERRORS[sp.error] ?? GROUP_ERRORS.failed : null;
   return (
     <div className="mx-auto max-w-xl space-y-3">

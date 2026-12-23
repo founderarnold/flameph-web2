@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { ChatPaused } from "@/components/messages/ChatPilot";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { Notice } from "@/components/ui";
@@ -27,6 +29,8 @@ export default async function GroupInfoPage({ params, searchParams }: { params: 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const here = `/messages/g/${id}/info`;
   const { supabase, user } = await requireUser(here);
+  // Chat launch switch (0073): this part of chat can be paused without a redeploy.
+  if (!(await myChatSwitches(supabase, user.id)).on.groups) return <ChatPaused what="groups" />;
   const [{ data: g }, { data: role }, { data: me }] = await Promise.all([
     supabase.from("community_groups").select("id, kind, name, privacy, about, invite_on").eq("id", id).maybeSingle(),
     supabase.rpc("my_group_role", { p_group: id }),

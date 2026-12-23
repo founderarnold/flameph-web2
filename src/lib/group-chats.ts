@@ -43,6 +43,7 @@ export const isAdminRole = (r: GroupRole | null | undefined) => r === "owner" ||
 export const canPost = (kind: GroupKind, role: GroupRole | null | undefined) => Boolean(role) && (kind !== "channel" || isAdminRole(role));
 
 export const GROUP_ERRORS: Record<string, string> = {
+  feature_paused: "Group chats are paused for a short while. Your earlier group messages are safe. One-to-one chats still work.",
   not_active_member: "Your account can't use group chats right now.",
   moderator_mute: "A moderator paused your posting and messaging for a while. See Notices in your account.",
   name_length: "Please give the group a name of 2 to 80 letters.",

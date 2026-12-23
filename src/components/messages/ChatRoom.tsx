@@ -11,6 +11,7 @@ import { LIVE_COLS, LIVE_COLS_V3, MESSAGE_MAX, MSG_ERRORS, msgErrorCode } from "
 import { SCAM_TEXT, scamHint } from "@/lib/scam-check";
 import { fillReply, matchShortcut, type SavedReply } from "@/lib/team-inbox";
 import { TranslateButton, useChatT } from "@/components/messages/ChatLanguage";
+import { makeChatMeter, type ChatMeter } from "@/lib/chat-metrics";
 
 // The live conversation screen (FLAME PH Chat, Phase 1, 0066):
 // - new messages and "Seen" arrive the moment they are saved (Supabase Realtime; row level security means only the two
@@ -24,6 +25,8 @@ import { TranslateButton, useChatT } from "@/components/messages/ChatLanguage";
 // Phase 3 (0068, when `comforts` is on): photos, PDFs and voice notes; reply to one message; reactions; edit within
 // 15 minutes; remove for both. Edits and removals arrive live; reactions are announced over the private channel.
 // Without the script (or before it loads), the form still posts to the server like before.
+// Launch (0073): `live={false}` (the Phase 1 switch is off) skips the live connection and "is typing"; the chat then
+// checks for new messages every 20 seconds. `measure` (pilot measuring on) times each send until it comes back live.
 
 type Status = "sending" | "sent" | "failed";
 /** A file waiting to go: picked or recorded on this phone, uploaded when Send is tapped (and only once, even on Retry). */
@@ -104,6 +107,12 @@ export function ChatRoom(props: {
   quickReplies?: SavedReply[];
   /** Phase 6: "Translate" under the other side's messages. Business chats only, when the site has a Google key. */
   translate?: boolean;
+  /** Launch switches (0073): false = no live connection (checks every 20 seconds). Default true. */
+  live?: boolean;
+  /** Launch switches (0073): pilot measuring is on for this member. */
+  measure?: boolean;
+  /** Which screen this is, for the pilot numbers. */
+  measurePlace?: "chat" | "team";
 }) {
   const { conversationId: conv, me, otherName } = props;
   const { t } = useChatT();
@@ -122,6 +131,14 @@ export function ChatRoom(props: {
   const [live, setLive] = useState(false);
   const liveRef = useRef(false);
   liveRef.current = live;
+  const useLive = props.live !== false;
+  const meter = useRef<ChatMeter | null>(null);
+  useEffect(() => {
+    if (!props.measure) return;
+    const m = makeChatMeter(supabase, props.measurePlace ?? "chat", () => liveRef.current);
+    meter.current = m;
+    return () => { m.stop(); meter.current = null; };
+  }, [props.measure, props.measurePlace, supabase]);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const typingTimer = useRef<number | undefined>(undefined);
@@ -206,6 +223,14 @@ export function ChatRoom(props: {
   // Live updates.
   useEffect(() => {
     if (!supabase) return;
+    if (!useLive) {
+      // Phase 1 switched off: no live connection; check every 20 seconds while the screen is on, and on wake-up.
+      const wake = () => { if (document.visibilityState === "visible") { void catchUp(); readNow(); } };
+      const poll = window.setInterval(() => { if (document.visibilityState === "visible") void catchUp(); }, 20000);
+      document.addEventListener("visibilitychange", wake);
+      window.addEventListener("online", wake);
+      return () => { window.clearInterval(poll); document.removeEventListener("visibilitychange", wake); window.removeEventListener("online", wake); };
+    }
     let stop = false;
     const subscribe = async () => {
       const { data } = await supabase.auth.getSession();
@@ -215,6 +240,7 @@ export function ChatRoom(props: {
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages", filter: `conversation_id=eq.${conv}` }, (p) => {
           const m = p.new as LiveMessage;
           const wasNear = nearBottom();
+          if (m.sender_id === me && m.client_id) meter.current?.echo(m.client_id);
           setItems((l) => merge(l, [{ ...m, status: "sent" }]));
           if (m.sender_id !== me) { setTyping(false); readNow(); if (!itemsRef.current.some((x) => x.id === m.id)) playChatSound("message"); }
           if (wasNear || m.sender_id === me) requestAnimationFrame(() => toBottom());
@@ -257,7 +283,7 @@ export function ChatRoom(props: {
       if (channelRef.current) void supabase.removeChannel(channelRef.current);
       channelRef.current = null;
     };
-  }, [supabase, conv, me, catchUp, readNow, loadReactions, props.seenSide]);
+  }, [supabase, conv, me, catchUp, readNow, loadReactions, props.seenSide, useLive]);
 
   const sendTyping = () => {
     const ch = channelRef.current;
@@ -267,6 +293,8 @@ export function ChatRoom(props: {
   };
 
   const deliver = async (item: Item) => {
+    // Pilot timing starts when Send (or Retry) is tapped; a file upload counts too, as the member waits for it.
+    meter.current?.start(item.client_id!);
     let attachment: Attachment | null = item.attachment_path && item.attachment_kind
       ? { path: item.attachment_path, kind: item.attachment_kind, name: item.attachment_name ?? null, size: item.attachment_size ?? null, seconds: item.attachment_seconds ?? null } : null;
     // Upload the file first (once): a Retry after a failed send reuses the stored file.
@@ -275,6 +303,7 @@ export function ChatRoom(props: {
         .catch(() => ({ ok: false as const, code: "failed" }));
       if (!up.ok) {
         setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: say(up.code) } : x)));
+        meter.current?.fail(item.client_id!, up.code);
         return;
       }
       attachment = up.attachment;
@@ -283,7 +312,7 @@ export function ChatRoom(props: {
     const extra = comforts ? { replyTo: item.reply_to ?? null, attachment } : null;
     const res = await sendMessageLive(conv, item.body, item.client_id!, extra, comforts).catch(() => ({ ok: false as const, code: "failed" }));
     if (res.ok) { setItems((l) => merge(l, [{ ...res.message, status: "sent", localUrl: item.localUrl }])); playChatSound("sent"); }
-    else setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: say(res.code) } : x)));
+    else { setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: say(res.code) } : x))); meter.current?.fail(item.client_id!, res.code); }
   };
 
   const sendItem = (body: string, file: Pending | null) => {

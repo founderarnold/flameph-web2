@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { ChatPaused } from "@/components/messages/ChatPilot";
 import { requireUser } from "@/lib/auth";
 import { Notice } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -11,7 +13,9 @@ export const metadata = { title: "Join a group", robots: { index: false } };
 export default async function JoinGroupPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ error?: string; note?: string }> }) {
   const { code } = await params;
   const sp = await searchParams;
-  const { supabase } = await requireUser(`/messages/join/${encodeURIComponent(code)}`);
+  const { supabase, user } = await requireUser(`/messages/join/${encodeURIComponent(code)}`);
+  // Chat launch switch (0073): this part of chat can be paused without a redeploy.
+  if (!(await myChatSwitches(supabase, user.id)).on.groups) return <ChatPaused what="groups" />;
   const { data } = isInviteCode(code) ? await supabase.rpc("group_by_invite", { p_code: code }).maybeSingle() : { data: null };
   const g = data as { id: string; name: string; about: string | null; privacy: string; members: number; my_status: string | null } | null;
   const err = sp.error ? GROUP_ERRORS[sp.error] ?? GROUP_ERRORS.failed : null;
