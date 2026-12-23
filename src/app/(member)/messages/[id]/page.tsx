@@ -19,6 +19,8 @@ import { reportHref } from "@/components/feed/PostCard";
 import { ChatLangPicker, ChatWordsProvider } from "@/components/messages/ChatLanguage";
 import { getChatWords, translateConfigured } from "@/lib/chat-words-server";
 import { myChatSwitches } from "@/lib/chat-switches-server";
+import { VoiceCall } from "@/components/messages/VoiceCall";
+import { showCallButton } from "@/lib/calls";
 
 export const metadata = { title: "Conversation", robots: { index: false } };
 
@@ -101,11 +103,18 @@ export default async function ConversationPage({ params, searchParams }: { param
 
   const translate = Boolean(business) && translateConfigured() && sw.on.languages;
 
+  // Phase 7 Step 5 (0075/0076): a voice call button for this one-to-one chat, only while the Voice calls switch is on
+  // for this member. The database checks the rules again at every step of a call.
+  const { data: callAnswer } = sw.on.voice_calls && !blocked
+    ? await supabase.rpc("call_permission", { p_conversation: id, p_kind: "voice" })
+    : { data: null };
+  const showCall = showCallButton(callAnswer);
+
   return (
     <ChatWordsProvider lang={lang} words={words}>
     <div className="mx-auto max-w-2xl space-y-3">
       <Link href="/messages" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary"><span aria-hidden>←</span> {t("chat.messages")}</Link>
-      <header className="card flex items-center gap-3 p-3">
+      <header className="card flex flex-wrap items-center gap-3 p-3">
         <Avatar name={name} size={44} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-bold">{name}</h1>
@@ -116,6 +125,7 @@ export default async function ConversationPage({ params, searchParams }: { param
             : <p className="text-sm text-muted">{[card?.sector, card?.city].filter(Boolean).join(" · ") || "FLAME PH member"}</p>}
           {investor && <InvestorBadge label={investor} />}
         </div>
+        {showCall && <VoiceCall conversationId={id} me={user.id} otherName={name} permission={String(callAnswer)} />}
       </header>
       {investor && <InvestorWarning compact />}
 
