@@ -22,6 +22,7 @@ export const TARGETS = {
   listing: "business listing",
   message: "message",
   record: "transaction record",
+  group_message: "group message",
 } as const;
 export type ReportTarget = keyof typeof TARGETS;
 export const isReportTarget = (v: unknown): v is ReportTarget => typeof v === "string" && v in TARGETS;

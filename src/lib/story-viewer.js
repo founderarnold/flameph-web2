@@ -12,6 +12,10 @@
  *     mode: "flame" | "partner",   // flame: react and reply right here; partner: hand over to flameph.org
  *     react(item, kind) -> Promise<boolean>, reply(item, text) -> Promise<boolean>,   (flame mode)
  *     handoff(item, text) -> url   (partner mode: where Reply and the reactions take the visitor, on flameph.org)
+ *     (partner mode WITH react and reply (owner, 23 Dec 2026): the other site sends them to flameph.org server-to-server,
+ *      so the member reacts and replies right there, the same as on flameph.org, and never leaves the site.)
+ *     react/reply may answer true (done), false (not saved) or a short sentence to show instead (e.g. "Sign in to reply").
+ *     sentLabel(name) -> text shown after a reply is sent (default "Sent to <name> in Messages").
  *     addUrl, onSeen(item), onClose(), signedIn,
  *   })
  *   (also: say: a reply to put in the box, ready to send)
@@ -137,6 +141,15 @@
     var m = Math.max(0, Math.round((Date.now() - t) / 60000));
     if (m < 1) return "now"; if (m < 60) return m + "m"; var h = Math.round(m / 60); if (h < 24) return h + "h"; return Math.round(h / 24) + "d";
   }
+  // A link to another website (flameph.org from a partner site) opens in a new tab, so the member keeps their place.
+  function outward(a, url) {
+    a.href = url;
+    var other = /^https:\/\//.test(url) && url.indexOf(root.location.origin + "/") !== 0;
+    if (other) { a.target = "_blank"; a.rel = "noopener"; } else { a.removeAttribute("target"); a.removeAttribute("rel"); }
+    return a;
+  }
+  // Partner sites without react/reply still hand over to flameph.org (older copies of the page).
+  function handsOver(o) { return o.mode === "partner" && typeof o.reply !== "function"; }
   function firstName(n) { return String(n || "").trim().split(/\s+/)[0] || "them"; }
 
   var S = null; // the open viewer's state
@@ -265,7 +278,7 @@
     if (av) { var im = el("img"); im.src = av; im.alt = ""; face.appendChild(im); } else face.appendChild(el("span", "", "")).textContent = (g.name || "F").charAt(0).toUpperCase();
     q(".fsv-name").textContent = g.own ? "Your story" : (g.name || "FLAME PH member");
     var who = q(".fsv-who"), pu = safeUrl(g.profileUrl);
-    if (pu) who.href = pu; else who.removeAttribute("href");
+    if (pu) outward(who, pu); else who.removeAttribute("href");
     var pg = q("[data-prev-group]"), ng = q("[data-next-group]");
     pg.hidden = S.g === 0; ng.hidden = S.g >= S.groups.length - 1;
     drawFoot();
@@ -279,7 +292,7 @@
     var kind = g.own ? "own" : "other";
     var box0 = foot.querySelector(".fsv-say input");
     if (kind === "other" && S.footKind === "other" && !S.sending && box0 && !box0.value) {
-      { box0.placeholder = label; box0.setAttribute("aria-label", label + (o.mode === "partner" ? " (opens FLAME PH)" : "")); }
+      { box0.placeholder = label; box0.setAttribute("aria-label", label + (handsOver(o) ? " (opens FLAME PH)" : "")); }
       resetChips();
       return;
     }
@@ -288,22 +301,23 @@
     if (g.own) {
       var own = el("div", "fsv-own");
       var add = safeUrl(o.addUrl);
-      if (add) { var a1 = el("a", "go", "+ Add to your story"); a1.href = add; own.appendChild(a1); }
+      if (add) { var a1 = el("a", "go", "+ Add to your story"); outward(a1, add); own.appendChild(a1); }
       var a2 = el("a", "", "See post"); a2.setAttribute("data-post", ""); own.appendChild(a2);
       foot.appendChild(own);
       return;
     }
     var chips = el("div", "fsv-chips");
     chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Quick replies");
+    var over = handsOver(o);
     QUICK.forEach(function (t) {
-      var c = el(o.mode === "partner" ? "a" : "button", "fsv-chip"); c.textContent = t;
-      if (o.mode === "partner") c.setAttribute("data-handoff", t); else { c.type = "button"; c.setAttribute("data-quick", t); }
+      var c = el(over ? "a" : "button", "fsv-chip"); c.textContent = t;
+      if (over) c.setAttribute("data-handoff", t); else { c.type = "button"; c.setAttribute("data-quick", t); }
       chips.appendChild(c);
     });
     foot.appendChild(chips);
     var row = el("div", "fsv-row");
     var say = el("form", "fsv-say");
-    if (o.mode === "partner") {
+    if (over) {
       var inp0 = el("input"); inp0.type = "text"; inp0.maxLength = 500; inp0.placeholder = label; inp0.setAttribute("aria-label", label + " (opens FLAME PH)"); inp0.autocomplete = "off"; inp0.enterKeyHint = "send";
       say.appendChild(inp0);
     } else {
@@ -314,10 +328,10 @@
     say.appendChild(send);
     row.appendChild(say);
     REACTIONS.forEach(function (r) {
-      var b = el(o.mode === "partner" ? "a" : "button", "fsv-react", r.emoji);
+      var b = el(over ? "a" : "button", "fsv-react", r.emoji);
       b.setAttribute("data-react", r.kind);
-      b.setAttribute("aria-label", r.label + (o.mode === "partner" ? " on FLAME PH" : ""));
-      if (o.mode !== "partner") { b.type = "button"; b.setAttribute("aria-pressed", "false"); }
+      b.setAttribute("aria-label", r.label + (over ? " on FLAME PH" : ""));
+      if (!over) { b.type = "button"; b.setAttribute("aria-pressed", "false"); }
       row.appendChild(b);
     });
     foot.appendChild(row);
@@ -358,8 +372,8 @@
     var text = q(".fsv-text");
     var old = text.querySelector(".fsv-link"); if (old) old.remove();
     var url = safeUrl(it.url);
-    if (url && !g.own) { var l = el("a", "fsv-link", "See post \u203A"); l.href = url; text.appendChild(l); }
-    var seePost = q("[data-post]"); if (seePost && url) seePost.href = url;
+    if (url && !g.own) { var l = el("a", "fsv-link", "See post \u203A"); outward(l, url); text.appendChild(l); }
+    var seePost = q("[data-post]"); if (seePost && url) outward(seePost, url);
     var sub = q(".fsv-sub");
     sub.innerHTML = "";
     sub.appendChild(el("span", "", "")).textContent = ago(it.postedAt);
@@ -372,7 +386,7 @@
     playSound();
     markSeen(it.id);
     if (typeof S.opts.onSeen === "function") { try { S.opts.onSeen(it, g); } catch { /* the row only */ } }
-    if (S.opts.mode === "partner") {
+    if (handsOver(S.opts)) {
       var links = S.d.querySelectorAll("[data-react]");
       for (var j = 0; j < links.length; j++) links[j].href = handoff(it, "");
       var chips = S.d.querySelectorAll("[data-handoff]");
@@ -419,9 +433,9 @@
     var fn = S.opts.react;
     if (typeof fn !== "function") return;
     Promise.resolve(fn(it, it.mine)).then(function (ok) {
-      if (ok) return;
+      if (ok === true) return;
       it.mine = before; if (S && item() === it) drawReactions();
-      if (S) toast("Not saved. Please check your connection.");
+      if (S) toast(typeof ok === "string" && ok ? ok : "Not saved. Please check your connection.");
     }, function () { it.mine = before; if (S) { drawReactions(); toast("Not saved. Please check your connection."); } });
   }
 
@@ -437,7 +451,7 @@
     text = String(text || "").trim().slice(0, 500);
     if (!text) return;
     var it = item(), g = group();
-    if (S.opts.mode === "partner") { root.location.href = handoff(it, text); return; }
+    if (handsOver(S.opts)) { root.location.href = handoff(it, text); return; }
     var fn = S.opts.reply;
     if (typeof fn !== "function") return;
     if (S.sending) return; // one reply at a time; a second tap while sending does nothing twice
@@ -465,9 +479,12 @@
     toast("Sending to " + firstName(g.name) + "\u2026", true);
     Promise.resolve(fn(it, text)).then(function (ok) {
       if (!S) return;
-      done(ok);
-      if (ok) { toast("Sent to " + firstName(g.name) + " in Messages"); setPaused("typing", false); }
-      else { toast("Not sent. Please try again."); if (input) input.value = text; }
+      done(ok === true);
+      if (ok === true) {
+        var sent = typeof S.opts.sentLabel === "function" ? S.opts.sentLabel(firstName(g.name)) : null;
+        toast(typeof sent === "string" && sent ? sent : "Sent to " + firstName(g.name) + " in Messages"); setPaused("typing", false);
+      }
+      else { toast(typeof ok === "string" && ok ? ok : "Not sent. Please try again."); if (input) input.value = text; }
     }, function () { if (S) { done(false); toast("Not sent. Please try again."); if (input) input.value = text; } });
   }
 

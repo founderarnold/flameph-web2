@@ -8,7 +8,8 @@ const COLS = "id, slug, kind, name, sector, chapter_id, priority";
  *  available is false before the 0018 database update. All lists are bounded. */
 export async function groupDirectory(supabase: SupabaseClient, me: string) {
   const [g, c, m] = await Promise.all([
-    supabase.from("community_groups").select(COLS).order("priority", { ascending: false }).order("name").limit(200),
+    // Group chats and channels (0070) live in Messages, not in this directory.
+    supabase.from("community_groups").select(COLS).in("kind", ["industry", "chapter"]).order("priority", { ascending: false }).order("name").limit(200),
     supabase.from("group_catalog").select("slug, name, sector, priority, sort").order("sort").limit(100),
     supabase.from("group_members").select("group_id").eq("user_id", me).limit(200),
   ]);
@@ -31,7 +32,7 @@ export async function groupCounts(supabase: SupabaseClient, ids: string[]): Prom
 
 /** One group by its address, and whether the viewer is in it. */
 export async function getGroup(supabase: SupabaseClient, slug: string, me: string) {
-  const { data, error } = await supabase.from("community_groups").select(COLS).eq("slug", slug).maybeSingle();
+  const { data, error } = await supabase.from("community_groups").select(COLS).eq("slug", slug).in("kind", ["industry", "chapter"]).maybeSingle();
   if (error || !data) return { group: null, member: false, available: !error };
   const group = data as Group;
   const [{ data: m }, counts] = await Promise.all([
