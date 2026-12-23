@@ -5,6 +5,7 @@ import { TeamPanel, type ShownNote } from "@/components/messages/TeamPanel";
 import type { LiveMessage } from "@/app/account/message-actions";
 import type { Reaction } from "@/components/messages/ChatExtras";
 import { RecordCards } from "@/components/messages/RecordCards";
+import { ChatLangPicker } from "@/components/messages/ChatLanguage";
 import { assignChat, routeChat, setChatLabel, setFollowUp } from "@/app/account/team-inbox-actions";
 import type { MemberCard } from "@/lib/people";
 import { MSG_ERRORS } from "@/lib/messages";
@@ -23,6 +24,8 @@ export function TeamChatView(p: {
   msgs: LiveMessage[]; hasOlder: boolean; reactions: Reaction[]; blocked: boolean; canSend: boolean; takeOver: boolean;
   manager: boolean; note: string | null; err: string | null; serverError?: string; seenSide: "a" | "b"; isOwner: boolean;
   branches: Branch[]; cards: RecordCard[];
+  /** Phase 6: "Translate" under the customer's messages (a business chat), when the site has a Google key. */
+  translate?: boolean;
 }) {
   const { id, c, role, bizName, custName, custCard, names, others, reply, replies, me } = p;
   const here = `/messages/team/${id}`;
@@ -154,7 +157,8 @@ export function TeamChatView(p: {
         theirReadAt={customerReadAt(c)} myReadAtBefore={businessReadAt(c)} canSend={p.canSend} startText={p.startText}
         serverError={p.serverError ? MSG_ERRORS[p.serverError] ?? MSG_ERRORS.failed : null} backPath={here} comforts
         initialReactions={p.reactions} team={p.teamNames} seenSide={p.seenSide} quickReplies={replies}
-        noReport={!p.isOwner} emptyText={`Only ${custName} and the ${bizName} staff who handle this chat can read it. Staff notes never reach the customer.`} />
+        noReport={!p.isOwner} emptyText={`Only ${custName} and the ${bizName} staff who handle this chat can read it. Staff notes never reach the customer.`} translate={p.translate} />
+      <ChatLangPicker translate={p.translate} />
 
       {p.blocked && <Notice tone="info">{custName} blocked {bizName}, so nobody on the team can reply here.</Notice>}
     </div>

@@ -10,6 +10,7 @@ import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
 import { LIVE_COLS, LIVE_COLS_V3, MESSAGE_MAX, MSG_ERRORS, msgErrorCode } from "@/lib/messages";
 import { SCAM_TEXT, scamHint } from "@/lib/scam-check";
 import { fillReply, matchShortcut, type SavedReply } from "@/lib/team-inbox";
+import { TranslateButton, useChatT } from "@/components/messages/ChatLanguage";
 
 // The live conversation screen (FLAME PH Chat, Phase 1, 0066):
 // - new messages and "Seen" arrive the moment they are saved (Supabase Realtime; row level security means only the two
@@ -28,17 +29,21 @@ type Status = "sending" | "sent" | "failed";
 /** A file waiting to go: picked or recorded on this phone, uploaded when Send is tapped (and only once, even on Retry). */
 type Pending = { blob: Blob; kind: Attachment["kind"]; name: string | null; seconds: number | null; localUrl: string };
 type Item = LiveMessage & { status: Status; error?: string; upload?: Pending; localUrl?: string };
-const errText = (m?: string | null) => MSG_ERRORS[msgErrorCode(m)] ?? MSG_ERRORS.failed;
+/** Error codes that have a word in the chat word file (Phase 6); the others stay in English from MSG_ERRORS. */
+const ERR_WORD: Record<string, string> = {
+  attachment_missing: "chat.err_attachment", file_type: "chat.err_file_type", file_too_big: "chat.err_too_big",
+  mic_blocked: "chat.err_mic", edit_too_late: "chat.err_edit_late", under_review: "chat.err_under_review", message_rate_limit: "chat.too_fast",
+};
 
 const PAGE = 50;
 const TZ = "Asia/Manila";
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-PH", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
-function dayLabel(iso: string) {
+function dayLabel(iso: string, t: (k: string) => string) {
   const k = dayKey(iso);
   const now = Date.now();
-  if (k === dayKey(new Date(now).toISOString())) return "Today";
-  if (k === dayKey(new Date(now - 864e5).toISOString())) return "Yesterday";
+  if (k === dayKey(new Date(now).toISOString())) return t("chat.today");
+  if (k === dayKey(new Date(now - 864e5).toISOString())) return t("chat.yesterday");
   return new Date(iso).toLocaleDateString("en-PH", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }
 const draftKey = (id: string) => `flameph_draft_${id}`;
@@ -92,8 +97,13 @@ export function ChatRoom(props: {
   emptyText?: string;
   /** Team inbox quick replies: typing "/price" offers the saved text ({name} = the customer's first name). */
   quickReplies?: SavedReply[];
+  /** Phase 6: "Translate" under the other side's messages. Business chats only, when the site has a Google key. */
+  translate?: boolean;
 }) {
   const { conversationId: conv, me, otherName } = props;
+  const { t } = useChatT();
+  const say = (code?: string | null) => (code && ERR_WORD[code] ? t(ERR_WORD[code]) : MSG_ERRORS[code ?? ""] ?? MSG_ERRORS.failed);
+  const errText = (m?: string | null) => say(msgErrorCode(m));
   const comforts = props.comforts === true;
   const COLS = comforts ? LIVE_COLS_V3 : LIVE_COLS;
   const supabase = useMemo(() => createClient(), []);
@@ -259,7 +269,7 @@ export function ChatRoom(props: {
       const up = await uploadChatFile(supabase, conv, me, item.upload.blob, { name: item.upload.name ?? undefined, seconds: item.upload.seconds ?? undefined })
         .catch(() => ({ ok: false as const, code: "failed" }));
       if (!up.ok) {
-        setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: MSG_ERRORS[up.code] ?? MSG_ERRORS.failed } : x)));
+        setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: say(up.code) } : x)));
         return;
       }
       attachment = up.attachment;
@@ -268,7 +278,7 @@ export function ChatRoom(props: {
     const extra = comforts ? { replyTo: item.reply_to ?? null, attachment } : null;
     const res = await sendMessageLive(conv, item.body, item.client_id!, extra, comforts).catch(() => ({ ok: false as const, code: "failed" }));
     if (res.ok) { setItems((l) => merge(l, [{ ...res.message, status: "sent", localUrl: item.localUrl }])); playChatSound("sent"); }
-    else setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: MSG_ERRORS[res.code] ?? MSG_ERRORS.failed } : x)));
+    else setItems((l) => l.map((x) => (x.client_id === item.client_id ? { ...x, status: "failed", error: say(res.code) } : x)));
   };
 
   const sendItem = (body: string, file: Pending | null) => {
@@ -305,9 +315,9 @@ export function ChatRoom(props: {
     e.target.value = "";
     if (!f) return;
     const kind = kindFor(f.type);
-    if (!kind || kind === "voice") { setNotice(MSG_ERRORS.file_type); return; }
+    if (!kind || kind === "voice") { setNotice(say("file_type")); return; }
     const blob = kind === "image" ? await shrinkPhoto(f) : f;
-    if (blob.size > FILE_MAX) { setNotice(MSG_ERRORS.file_too_big); return; }
+    if (blob.size > FILE_MAX) { setNotice(say("file_too_big")); return; }
     setNotice(null);
     if (pending) URL.revokeObjectURL(pending.localUrl);
     setPending({ blob, kind, name: kind === "pdf" ? f.name : null, seconds: null, localUrl: URL.createObjectURL(blob) });
@@ -355,11 +365,11 @@ export function ChatRoom(props: {
     if (!supabase) return;
     const { error } = await supabase.rpc("remove_message", { p_message: m.id });
     if (error) { setNotice(errText(error.message)); return; }
-    setItems((l) => l.map((x) => (x.id === m.id ? { ...x, body: "Message removed", removed_at: new Date().toISOString(), attachment_path: null, attachment_kind: null } : x)));
+    setItems((l) => l.map((x) => (x.id === m.id ? { ...x, body: t("chat.removed"), removed_at: new Date().toISOString(), attachment_path: null, attachment_kind: null } : x)));
     setReactions((r) => r.filter((x) => x.message_id !== m.id));
     if (editing?.id === m.id) stopEdit();
   };
-  const copy = (m: Item) => { setMenuFor(null); void navigator.clipboard?.writeText(m.body).then(() => setNotice("Copied."), () => undefined); };
+  const copy = (m: Item) => { setMenuFor(null); void navigator.clipboard?.writeText(m.body).then(() => setNotice(t("chat.copied")), () => undefined); };
   const startReply = (m: Item) => { setMenuFor(null); if (editing) stopEdit(); setReplyTo(m); requestAnimationFrame(() => boxRef.current?.focus()); };
   const jumpTo = (id: string) => {
     const el = document.getElementById(`m-${id}`);
@@ -399,18 +409,18 @@ export function ChatRoom(props: {
   const byId = new Map(items.map((m) => [m.id, m]));
   const reactionsOf = (id: string) => reactions.filter((r) => r.message_id === id);
   const editOpen = (m: Item) => Date.now() - new Date(m.created_at).getTime() < EDIT_MINUTES * 60 * 1000;
-  const quoteText = (q: Item | undefined) => (!q ? "Earlier message" : q.removed_at ? "Message removed" : q.hidden_at ? "Hidden by a moderator" : q.body);
+  const quoteText = (q: Item | undefined) => (!q ? t("chat.earlier_message") : q.removed_at ? t("chat.removed") : q.hidden_at ? t("chat.hidden_short") : q.body);
   let prevDay = "";
 
   return (
     <>
-      <section aria-label={`Conversation with ${otherName}`} className="card space-y-3 p-3">
+      <section aria-label={t("chat.conversation_with", { name: otherName })} className="card space-y-3 p-3">
         {hasOlder && (
           <button type="button" onClick={loadOlder} disabled={loadingOlder} className="btn btn-outline min-h-11 w-full text-sm">
-            {loadingOlder ? "Loading…" : "Load earlier messages"}
+            {loadingOlder ? t("chat.loading") : t("chat.load_older")}
           </button>
         )}
-        {items.length === 0 && <p className="p-2 text-sm text-muted">{props.emptyText ?? `Say hello. Only you and ${otherName} can read this conversation.`}</p>}
+        {items.length === 0 && <p className="p-2 text-sm text-muted">{props.emptyText ?? t("chat.say_hello_private", { name: otherName })}</p>}
         <ol ref={listRef} id="chat-messages" className="space-y-2" aria-live="polite" aria-relevant="additions">
           {items.map((m, i) => {
             const mine = m.sender_id === me;
@@ -432,13 +442,13 @@ export function ChatRoom(props: {
             const canMenu = comforts && m.status === "sent" && !gone;
             return (
               <li key={m.client_id ?? m.id} id={isLast ? "latest" : m.id === firstUnreadId ? "first-unread" : undefined} className="scroll-mt-24 scroll-mb-40">
-                {showDay && <p className="my-2 text-center text-xs font-semibold text-muted"><span className="rounded-full bg-bg-soft px-3 py-1">{dayLabel(m.created_at)}</span></p>}
-                {m.id === firstUnreadId && i > 0 && <p className="my-2 flex items-center gap-2 text-xs font-bold text-flame"><span className="h-px flex-1 bg-flame/40" />New messages<span className="h-px flex-1 bg-flame/40" /></p>}
+                {showDay && <p className="my-2 text-center text-xs font-semibold text-muted"><span className="rounded-full bg-bg-soft px-3 py-1">{dayLabel(m.created_at, t)}</span></p>}
+                {m.id === firstUnreadId && i > 0 && <p className="my-2 flex items-center gap-2 text-xs font-bold text-flame"><span className="h-px flex-1 bg-flame/40" />{t("chat.new_messages")}<span className="h-px flex-1 bg-flame/40" /></p>}
                 <div className={`flex ${side ? "justify-end" : "justify-start"}`}>
                   <div id={`m-${m.id}`} className={`relative max-w-[85%] rounded-2xl transition-shadow ${side ? "text-right" : ""}`}>
                     {mate && <p className="mb-0.5 text-xs font-bold text-primary">{mate}</p>}
                     {m.reply_to && !gone && (
-                      <div className="mb-1"><ReplyQuote who={quoted ? (quoted.sender_id === me ? "You" : team?.[quoted.sender_id] ?? otherName) : "Reply"} text={quoteText(quoted)} onJump={quoted ? () => jumpTo(quoted.id) : undefined} /></div>
+                      <div className="mb-1"><ReplyQuote who={quoted ? (quoted.sender_id === me ? t("chat.you") : team?.[quoted.sender_id] ?? otherName) : t("chat.reply_label")} text={quoteText(quoted)} onJump={quoted ? () => jumpTo(quoted.id) : undefined} /></div>
                     )}
                     {hasFile && (
                       <div className={`mb-1 inline-block ${m.status === "failed" ? "opacity-70" : ""}`}>
@@ -448,30 +458,31 @@ export function ChatRoom(props: {
                     )}
                     {caption !== null && (
                       <p className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left ${gone ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : mate ? "bg-primary-soft" : "bg-bg-soft"}`}>
-                        <span className="sr-only">{mine ? "You" : mate ?? otherName}: </span>
-                        {m.hidden_at ? "A moderator hid this message." : m.removed_at ? "Message removed" : m.body}
+                        <span className="sr-only">{mine ? t("chat.you") : mate ?? otherName}: </span>
+                        {m.hidden_at ? t("chat.hidden_by_mod") : m.removed_at ? t("chat.removed") : m.body}
                       </p>
                     )}
                     {!gone && <ReactionChips list={reactionsOf(m.id)} me={me} onTap={(e) => (comforts && e === myReaction ? void react(m, null) : comforts ? void react(m, e) : undefined)} />}
-                    {hint && <p role="note" className="mt-1 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-left text-xs font-semibold">⚠️ {SCAM_TEXT[hint]}</p>}
+                    {props.translate && !side && !gone && caption && m.status === "sent" && <TranslateButton messageId={m.id} />}
+                    {hint && <p role="note" className="mt-1 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-left text-xs font-semibold">⚠️ {hint === "payment" ? t("chat.scam_pay_site", { site: "FLAME PH" }) : hint === "secret" ? t("chat.scam_secret_site", { site: "FLAME PH" }) : SCAM_TEXT[hint]}</p>}
                     <p className={`mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted ${side ? "justify-end" : ""}`}>
                       {m.status === "sent" && <time dateTime={m.created_at}>{timeOf(m.created_at)}</time>}
-                      {m.edited_at && !gone && <span>Edited</span>}
-                      {mine && m.status === "sending" && <span>{m.upload && !m.attachment_path ? "Uploading…" : "Sending…"}</span>}
-                      {side && m.status === "sent" && (seen ? <span aria-label="Seen">✓✓ Seen</span> : <span aria-label="Sent">✓ Sent</span>)}
+                      {m.edited_at && !gone && <span>{t("chat.edited")}</span>}
+                      {mine && m.status === "sending" && <span>{m.upload && !m.attachment_path ? t("chat.uploading") : t("chat.sending")}</span>}
+                      {side && m.status === "sent" && (seen ? <span aria-label={t("chat.seen")}>✓✓ {t("chat.seen")}</span> : <span aria-label={t("chat.sent")}>✓ {t("chat.sent")}</span>)}
                       {mine && m.status === "failed" && (
                         <span className="inline-flex flex-wrap items-center gap-2 text-danger">
                           <span role="alert">{m.error ?? MSG_ERRORS.failed}</span>
-                          <button type="button" onClick={() => retry(m)} className="inline-flex min-h-11 items-center font-bold underline">Retry</button>
+                          <button type="button" onClick={() => retry(m)} className="inline-flex min-h-11 items-center font-bold underline">{t("chat.retry")}</button>
                         </span>
                       )}
                       {canMenu && props.canSend && (
                         <button type="button" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)} aria-haspopup="menu" aria-expanded={menuFor === m.id}
-                          aria-label={`Options for this message${mine ? "" : ` from ${otherName}`}: react, reply${mine ? ", edit, remove" : ""}`}
+                          aria-label={mine ? t("chat.options_mine") : t("chat.options_theirs", { name: otherName })}
                           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-base font-bold hover:bg-bg-soft">⋯</button>
                       )}
                       {!side && !props.noReport && !gone && m.status === "sent" && (
-                        <Link href={`/report?${new URLSearchParams({ type: "message", id: m.id, back: props.backPath })}`} className="inline-flex min-h-11 items-center underline" aria-label={`Report this message from ${otherName}`}>Report</Link>
+                        <Link href={`/report?${new URLSearchParams({ type: "message", id: m.id, back: props.backPath })}`} className="inline-flex min-h-11 items-center underline" aria-label={t("chat.report_msg", { name: otherName })}>{t("chat.report")}</Link>
                       )}
                     </p>
                     {menuFor === m.id && (
@@ -485,11 +496,11 @@ export function ChatRoom(props: {
             );
           })}
         </ol>
-        <p className="min-h-5 text-sm italic text-muted" aria-live="polite">{typing ? `${otherName} is typing…` : ""}</p>
+        <p className="min-h-5 text-sm italic text-muted" aria-live="polite">{typing ? t("chat.typing", { name: otherName }) : ""}</p>
       </section>
 
       {awayFromBottom && (
-        <button type="button" onClick={() => toBottom()} aria-label="Jump to the newest message"
+        <button type="button" onClick={() => toBottom()} aria-label={t("chat.jump_newest")}
           className="fixed bottom-[calc(var(--bottom-bar)+7rem)] right-4 z-30 grid size-12 place-items-center rounded-full bg-primary text-xl text-primary-fg shadow-lg">↓</button>
       )}
 
@@ -498,14 +509,14 @@ export function ChatRoom(props: {
           className="card sticky bottom-[var(--bottom-bar)] z-20 scroll-mt-24 space-y-2 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
           aria-describedby={props.serverError ? "send-error" : undefined}>
           <input type="hidden" name="conversation_id" value={conv} />
-          <label htmlFor="body" className="sr-only">{editing ? "Edit your message" : "Your message"}</label>
+          <label htmlFor="body" className="sr-only">{editing ? t("chat.editing") : t("chat.your_message")}</label>
           {props.orderNote && <p className="rounded-xl bg-bg-soft p-3 text-xs text-muted">{props.orderNote}</p>}
           {props.serverError && <p id="send-error" role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{props.serverError}</p>}
-          {notice && <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-bg-soft px-3 text-sm font-semibold">{notice}<button type="button" onClick={() => setNotice(null)} aria-label="Close" className="grid min-h-11 min-w-11 place-items-center">✕</button></p>}
-          {replyTo && <ReplyQuote who={`Replying to ${replyTo.sender_id === me ? "yourself" : otherName}`} text={quoteText(replyTo)} onClose={() => setReplyTo(null)} />}
-          {editing && <ReplyQuote who="Editing your message" text={editing.body} onClose={stopEdit} />}
+          {notice && <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-bg-soft px-3 text-sm font-semibold">{notice}<button type="button" onClick={() => setNotice(null)} aria-label={t("chat.close")} className="grid min-h-11 min-w-11 place-items-center">✕</button></p>}
+          {replyTo && <ReplyQuote who={replyTo.sender_id === me ? t("chat.replying_self") : t("chat.replying_to", { name: otherName })} text={quoteText(replyTo)} onClose={() => setReplyTo(null)} />}
+          {editing && <ReplyQuote who={t("chat.editing")} text={editing.body} onClose={stopEdit} />}
           {!editing && props.quickReplies && matchShortcut(text, props.quickReplies).length > 0 && (
-            <ul aria-label="Quick replies" className="space-y-1">
+            <ul aria-label={t("chat.quick_replies")} className="space-y-1">
               {matchShortcut(text, props.quickReplies).map((r) => (
                 <li key={r.id}>
                   <button type="button" onClick={() => { setText(fillReply(r.body, otherName)); boxRef.current?.focus(); }}
@@ -521,32 +532,32 @@ export function ChatRoom(props: {
             <div className="flex items-center gap-3 rounded-xl bg-bg-soft p-2">
               {pending.kind === "image"
                 // eslint-disable-next-line @next/next/no-img-element -- a local preview of the picked photo
-                ? <img src={pending.localUrl} alt="Photo to send" className="size-16 rounded-lg object-cover" />
+                ? <img src={pending.localUrl} alt={t("chat.photo")} className="size-16 rounded-lg object-cover" />
                 : <span aria-hidden className="grid size-16 place-items-center rounded-lg bg-bg text-3xl">📄</span>}
-              <span className="min-w-0 flex-1 text-sm"><span className="block truncate font-semibold">{pending.kind === "image" ? "Photo" : pending.name}</span><span className="text-muted">Add a message, or tap Send.</span></span>
-              <button type="button" onClick={dropPending} aria-label="Don't send this file" className="grid min-h-11 min-w-11 place-items-center text-lg">✕</button>
+              <span className="min-w-0 flex-1 text-sm"><span className="block truncate font-semibold">{pending.kind === "image" ? t("chat.photo") : pending.name}</span><span className="text-muted">{t("chat.add_or_send")}</span></span>
+              <button type="button" onClick={dropPending} aria-label={t("chat.file_drop")} className="grid min-h-11 min-w-11 place-items-center text-lg">✕</button>
             </div>
           )}
           <div className="flex items-end gap-2">
             {comforts && !editing && !recording && (
               <>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />
-                <button type="button" onClick={() => fileRef.current?.click()} aria-label="Attach a photo or PDF"
+                <button type="button" onClick={() => fileRef.current?.click()} aria-label={t("chat.attach")}
                   className="grid size-12 shrink-0 place-items-center rounded-full text-2xl font-bold text-primary hover:bg-bg-soft">＋</button>
               </>
             )}
             <textarea ref={boxRef} hidden={recording} id="body" name="body" rows={props.startText ? 6 : 1} required={!pending} maxLength={MESSAGE_MAX}
               value={text} onChange={(e) => { setText(e.target.value); sendTyping(); }} onKeyDown={onKey}
-              placeholder={editing ? "Edit your message…" : pending ? "Add a message (optional)…" : props.quickReplies?.some((r) => r.shortcut) ? "Type / for quick replies…" : `Write to ${otherName}…`} enterKeyHint="enter"
+              placeholder={editing ? t("chat.edit_placeholder") : pending ? t("chat.add_optional") : props.quickReplies?.some((r) => r.shortcut) ? t("chat.quick_hint") : t("chat.write_to", { name: otherName })} enterKeyHint="enter"
               className="input max-h-40 min-h-12 w-full flex-1 resize-none text-[16px] [field-sizing:content]" />
             {comforts && !editing && !pending && !text.trim()
-              ? <VoiceRecorder onDone={onVoice} onRecording={setRecording} onError={(c) => setNotice(MSG_ERRORS[c] ?? MSG_ERRORS.failed)} />
+              ? <VoiceRecorder onDone={onVoice} onRecording={setRecording} onError={(c) => setNotice(say(c))} />
               : null}
-            {!recording && <button type="submit" disabled={!text.trim() && !pending} aria-label={editing ? "Save edit" : "Send"}
-              className="btn btn-primary grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">{editing ? "Save" : "Send"}</button>}
+            {!recording && <button type="submit" disabled={!text.trim() && !pending} aria-label={editing ? t("chat.save_edit") : t("chat.send")}
+              className="btn btn-primary grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">{editing ? t("chat.save") : t("chat.send")}</button>}
           </div>
           <div className="flex items-start justify-between gap-2">
-            <p className="text-xs text-muted">Be careful with anyone who asks you to pay first or to share a password or one-time code. FLAME PH never asks for these.</p>
+            <p className="text-xs text-muted">{t("chat.safety_line", { site: "FLAME PH" })}</p>
             <ChatSoundToggle className="-my-2 shrink-0" />
           </div>
         </form>
