@@ -30,3 +30,85 @@ export function callDeniedText(answer: unknown): string | null {
   if (answer === "ok") return null;
   return isCallAnswer(answer) ? CALL_DENIED_TEXT[answer as Exclude<CallAnswer, "ok">] : CALL_DENIED_TEXT.calls_off;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Step 5 (0076): the call itself. Voice only, phone to phone ("direct"). No call helper (relay) yet: that is Step 7.
+
+/**
+ * Where a phone asks "what is my address on the internet?" before connecting straight to the other phone (STUN).
+ * It only answers that question: the voice never goes through it. Cloudflare's public STUN address needs no account
+ * and no key. Relay (TURN) servers are added in Step 7, behind the "Call helper" switch and the monthly cap.
+ */
+export const DIRECT_ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.cloudflare.com:3478" }];
+
+/** Microphone only. The camera is never asked for (and the site's Permissions-Policy keeps it blocked anyway). */
+export const CALL_MEDIA: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
+
+/** How long the phone rings before the caller's screen gives up ("No answer"). The database closes it after 90 s. */
+export const RING_SECONDS = 45;
+/** How long the two phones may take to find each other after Answer before we say they could not connect. */
+export const CONNECT_SECONDS = 20;
+/** A connected call that loses the other phone for this long ends as "lost connection". */
+export const LOST_SECONDS = 10;
+
+/** The words for each moment of a call, as shown on the call screen. */
+export type CallPhase = "checking" | "mic" | "calling" | "ringing" | "incoming" | "connecting" | "connected" | "ended";
+export const CALL_PHASE_TEXT: Record<CallPhase, string> = {
+  checking: "Getting ready…",
+  mic: "Allow the microphone to call",
+  calling: "Calling…",
+  ringing: "Ringing…",
+  incoming: "Incoming voice call",
+  connecting: "Connecting…",
+  connected: "On call",
+  ended: "Call ended",
+};
+
+/** Why a call ended, as the person sees it at the end of the call. */
+export const CALL_END_TEXT = {
+  hung_up: "Call ended.",
+  no_answer: "No answer. You can send a message instead.",
+  declined: "They can't talk right now.",
+  cancelled: "Call cancelled.",
+  busy: "They are on another call. Try again later.",
+  failed: "The call couldn't connect. Your chat still works.",
+  lost: "The call was cut off. Your chat still works.",
+  mic_denied: "The microphone is off for this site. Allow it in your browser settings to call.",
+  no_mic: "No microphone was found on this device.",
+  no_support: "Calls don't work in this browser. Open FLAME PH in Chrome or Safari.",
+  too_late: "The call has already ended.",
+} as const;
+export type CallEnd = keyof typeof CALL_END_TEXT;
+
+/** The words for an error from start_call / send_call_signal (0076). Unknown errors read as "couldn't connect". */
+export function callErrorText(message: string | null | undefined): string {
+  const m = message ?? "";
+  if (m.includes("feature_paused")) return CALL_DENIED_TEXT.calls_off;
+  if (m.includes("call_you_are_on_a_call")) return "You are already on a call.";
+  if (m.includes("call_too_many")) return "Too many calls in a short time. Please wait a few minutes.";
+  if (m.includes("call_ended")) return CALL_END_TEXT.too_late;
+  const reason = /call_([a-z_]+)/.exec(m)?.[1];
+  if (reason && isCallAnswer(reason) && reason !== "ok") return CALL_DENIED_TEXT[reason as Exclude<CallAnswer, "ok">];
+  return CALL_END_TEXT.failed;
+}
+
+/** The microphone error as words. */
+export function micErrorEnd(err: unknown): CallEnd {
+  const name = (err as { name?: string } | null)?.name ?? "";
+  if (name === "NotAllowedError" || name === "SecurityError") return "mic_denied";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "no_mic";
+  return "failed";
+}
+
+/** 0:07, 4:05, 1:02:09 */
+export function callClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
+}
+
+/** Should the phone icon show? Hidden while calls are off for this person, or when calling could never work here. */
+export function showCallButton(answer: unknown): boolean {
+  return isCallAnswer(answer) && !["calls_off", "not_in_pilot", "not_in_chat", "not_signed_in", "blocked"].includes(answer);
+}
