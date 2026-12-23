@@ -104,3 +104,22 @@ sites' inboxes to flameph.org/messages, a public announcement). Nothing is promo
 ## 5. Calls and Private chat
 
 Priced, not built: see [CHAT_CALLS_AND_PRIVATE_CHAT_PRICING.md](CHAT_CALLS_AND_PRIVATE_CHAT_PRICING.md).
+
+## 6. Call switches (Phase 7, database update 0074)
+
+Four more switches on Admin > Chat launch, under **Calls (Phase 7)**. All start **Off**.
+
+| Switch | What it covers | Notes |
+|---|---|---|
+| `voice_calls` | One-to-one voice calls between two people who already chat | Not built yet (Call button comes in Step 5). Keep Off. |
+| `call_relay` | The rented call helper (Cloudflare TURN) for phones that can't connect directly | Needs the Cloudflare setting first (Step 7). Keep Off. |
+| `video_calls` | Video calls | **Locked off** (screen and database) until the owner approves the higher-tier rules and cost (Step 15). |
+| `group_calls` | Group calls | **Locked off**, same. |
+
+"Turn everything back to today" also turns every call switch off.
+
+Call history is the new `calls` table: who called whom, in which chat, voice or video, when it rang, was answered and
+ended, the length, how it ended, and direct or relay. Never sound, recordings, phone numbers or internet addresses.
+Row level security is on; a member reads only their own calls; nobody writes rows from the website yet; the server key
+has no rights on it. Undo: `supabase/rollback/0074_call_switches_undo.sql` (copies the call history to
+`backup_0074_undo` first).
