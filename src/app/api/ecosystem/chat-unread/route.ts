@@ -3,6 +3,8 @@ import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
 import { readSiteCall, switchOn, userForSub, validSub } from "@/lib/ecosystem-sso";
 import { isChatSource } from "@/lib/linked-threads";
+import { unreadChatsFor } from "@/lib/member-shell-data";
+import { myChatSwitches } from "@/lib/chat-switches-server";
 
 /**
  * One member's unread chat total across the ecosystem (FLAME PH messages plus chats on the other sites), so every site
@@ -23,6 +25,12 @@ export async function POST(req: Request) {
   if (!validSub(call.claims.sub) || !(await switchOn(admin, "chats"))) return NextResponse.json({ unread: 0 }, { headers });
   const userId = await userForSub(admin, call.client, call.claims.sub);
   if (!userId) return NextResponse.json({ unread: 0 }, { headers });
-  const { data, error } = await admin.rpc("unread_chats_for", { p_user: userId });
-  return NextResponse.json({ unread: error ? 0 : Math.min(Number(data) || 0, 999) }, { headers });
+  // The same number as the member's own top bar on flameph.org (src/lib/unread-count.ts): chats with something new, so a
+  // chat already answered doesn't count (23 Dec 2026). Before, this counted single messages with unread_chats_for().
+  try {
+    const unread = await unreadChatsFor(admin, userId, () => myChatSwitches(admin, userId));
+    return NextResponse.json({ unread }, { headers });
+  } catch {
+    return NextResponse.json({ unread: 0 }, { headers });
+  }
 }

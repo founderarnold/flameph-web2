@@ -2,10 +2,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/browser";
+import { RECOUNT_EVENT, shareCounts } from "@/lib/live-counts";
 
 type Counts = { unread: number; inbox: number };
 const KEY = "flame-alert-strip-dismissed";
-const EVERY = 60_000; // check once a minute while the page is on screen
+const EVERY = 60_000; // safety net: once a minute while the page is on screen (Realtime and page moves do the rest)
 
 /**
  * Top alert strip for signed-in members, on phones and computers (owner, 14 Dec 2026): right under the header, it says
@@ -27,12 +29,24 @@ export function AlertStrip({ initial }: { initial: Counts }) {
 
   // A new page from the server brings fresh counts.
   const { unread: u0, inbox: i0 } = initial;
-  useEffect(() => { setC({ unread: u0, inbox: i0 }); last.current = { unread: u0, inbox: i0 }; }, [u0, i0]);
+  useEffect(() => { setC({ unread: u0, inbox: i0 }); last.current = { unread: u0, inbox: i0 }; shareCounts({ unread: u0, inbox: i0 }); }, [u0, i0]);
 
+  // Live counts (23 Dec 2026). Before, the numbers were checked once a minute and the header kept the number it was
+  // drawn with until a full reload, so a chat already read and answered could still show as unread. Now they are
+  // read again: the moment one of the member's chats changes (a new message, or a read, through Realtime), when a chat
+  // screen asks (askRecount after reading or sending), on every move to another page, when the phone wakes up, and
+  // once a minute as a safety net. Every badge on the page follows (src/lib/live-counts.ts).
+  const check = useRef<() => void>(() => {});
   useEffect(() => {
     let stop = false;
-    const check = async () => {
+    let busy = false;
+    let again = false;
+    let soon: number | undefined;
+    const read = async () => {
       if (document.visibilityState !== "visible") return;
+      if (busy) { again = true; return; }
+      busy = true;
+      const asked = Date.now();
       try {
         const r = await fetch("/api/me/alerts", { cache: "no-store" });
         if (!r.ok) return;
@@ -44,13 +58,52 @@ export function AlertStrip({ initial }: { initial: Counts }) {
         }
         last.current = n;
         setC(n);
-      } catch { /* offline: try again next time */ }
+        shareCounts(n, asked);
+      } catch { /* offline: try again next time */ } finally {
+        busy = false;
+        if (again && !stop) { again = false; void read(); }
+      }
     };
-    const id = window.setInterval(check, EVERY);
-    const onShow = () => { if (document.visibilityState === "visible") void check(); };
+    const later = () => { window.clearTimeout(soon); soon = window.setTimeout(() => { void read(); }, 300); };
+    check.current = later;
+    const id = window.setInterval(read, EVERY);
+    const onShow = () => { if (document.visibilityState === "visible") later(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { stop = true; window.clearInterval(id); document.removeEventListener("visibilitychange", onShow); };
+    window.addEventListener(RECOUNT_EVENT, later);
+    window.addEventListener("pageshow", later);
+
+    // Realtime: the member's own chats only (row level security, 0066/0067).
+    const supabase = createClient();
+    let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+    if (supabase) {
+      void supabase.auth.getSession().then(({ data }) => {
+        const me = data.session?.user.id;
+        if (stop || !me) return;
+        supabase.realtime.setAuth(data.session!.access_token);
+        channel = supabase.channel(`shell-counts:${me}`)
+          .on("postgres_changes", { event: "*", schema: "public", table: "conversations", filter: `member_a=eq.${me}` }, later)
+          .on("postgres_changes", { event: "*", schema: "public", table: "conversations", filter: `member_b=eq.${me}` }, later)
+          .on("postgres_changes", { event: "*", schema: "public", table: "linked_threads", filter: `user_id=eq.${me}` }, later)
+          .subscribe();
+      }).catch(() => {});
+    }
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+      window.clearTimeout(soon);
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener(RECOUNT_EVENT, later);
+      window.removeEventListener("pageshow", later);
+      if (supabase && channel) void supabase.removeChannel(channel);
+    };
   }, []);
+
+  // Moving to another page: the header isn't drawn again, so read the counts again.
+  const firstPath = useRef(true);
+  useEffect(() => {
+    if (firstPath.current) { firstPath.current = false; return; }
+    check.current();
+  }, [path]);
 
   // Browser tab title: "(3) Home | FLAME PH" while something is waiting.
   const total = c.unread + c.inbox;

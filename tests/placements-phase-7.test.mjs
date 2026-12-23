@@ -129,7 +129,9 @@ test("the shell is untouched: header, menus, drawer, footer, layout and bottom b
     // Owner ask 21 Dec 2026: a "+N points" pop-up and unlock card on member pages (only <PointsPop /> added to these two).
     "src/app/account/layout.tsx", "src/app/(member)/layout.tsx",
     // Owner ask 22 Dec 2026: easy add/replace profile photo, shrunk to JPEG for speed and the printable digital ID.
-    "src/components/shell/AvatarPicker.tsx"];
+    "src/components/shell/AvatarPicker.tsx",
+    // Owner ask 23 Dec 2026: unread counts stay current (header, phone menu and bottom bar follow live counts).
+    "src/components/shell/LiveCount.tsx"];
   const all = `${changed}\n${untracked}`.split("\n").filter((f) => !LATER_OWNER_ASKS.includes(f.trim())).join("\n");
   for (const f of ["src/app/layout.tsx", "src/components/Header.tsx", "src/components/Footer.tsx", "src/components/EcosystemFooter.tsx", "src/components/MobileMenu.tsx",
     "src/components/MobileMenuBody.tsx", "src/components/DesktopNav.tsx", "src/components/MemberNav.tsx", "src/components/MemberTabs.tsx", "src/components/AccountMenu.tsx", "src/components/shell/",

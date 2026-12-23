@@ -8,6 +8,9 @@ import { mySignups } from "@/lib/role-signups-server";
 import { signupKeys } from "@/lib/role-signups";
 import { shellFacts, type ShellFacts } from "@/lib/member-shell-cache";
 import { myChatSwitches } from "@/lib/chat-switches-server";
+import { unreadChatTotal, type ConvLite } from "@/lib/unread-count";
+import { isChatSource } from "@/lib/linked-threads";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** The signed-in member for the shell, once per request (the layout and the page share it). */
 export const shellSession = cache(getSession);
@@ -16,17 +19,33 @@ export const shellSession = cache(getSession);
 // asked for latestFeedAt a second time).
 
 /**
- * Unread member-to-member messages (top-bar Messages icon). Before the 0021 database update there are no messages yet,
- * so this is 0 and leads keep their own count on the Inbox icon.
+ * The top-bar Messages number: chats with something new, by the same rule as the Messages list (src/lib/unread-count.ts),
+ * so a chat you have read or answered never keeps the number up. Counts chats, not single messages, like the list's
+ * Unread chip. Plus chats on MarketplacePH, Manager's Pizza and NegosyoDepot with unread messages (0067), unless the "one
+ * inbox" switch is off (0073). Business chats answered from the Team inbox are counted there, not here.
  */
 export const unreadMessages = cache(async (): Promise<number> => {
   const { supabase, user } = await shellSession();
   if (!supabase || !user) return 0;
-  // Plus unread chats on MarketplacePH, Manager's Pizza and NegosyoDepot (0067; 0 before it), so one number covers all.
-  // With the "one inbox" switch off (0073), the other sites' chats are left out here too, so the number matches the list.
-  const [own, linked, sw] = await Promise.all([supabase.rpc("unread_direct_messages"), supabase.rpc("unread_linked_threads"), myChatSwitches(supabase, user.id)]);
-  return (own.error ? 0 : Number(own.data) || 0) + (linked.error || !sw.on.hub ? 0 : Number(linked.data) || 0);
+  return unreadChatsFor(supabase, user.id, () => myChatSwitches(supabase, user.id));
 });
+
+/** The same number for any member (also used with the server key for the other sites' "All chats" link). */
+export async function unreadChatsFor(
+  db: SupabaseClient, userId: string, switches: () => Promise<{ on: { team: boolean; hub: boolean } }>,
+): Promise<number> {
+  const [own, linked, sw] = await Promise.all([
+    // Only chats whose newest message is from the other side can be unread. Newest first; 300 is far more than anyone keeps unread.
+    db.from("conversations").select("*")
+      .or(`member_a.eq.${userId},member_b.eq.${userId}`).not("last_message_at", "is", null).neq("last_sender_id", userId)
+      .order("last_message_at", { ascending: false }).limit(300),
+    db.from("linked_threads").select("source, unread").eq("user_id", userId).is("hidden_at", null).gt("unread", 0).limit(300),
+    switches(),
+  ]);
+  const convs = (own.error ? [] : own.data ?? []) as ConvLite[];
+  const others = (linked.error ? [] : linked.data ?? []) as { source: string; unread: number }[];
+  return unreadChatTotal(convs, others.filter((t) => isChatSource(t.source)).map((t) => t.unread), userId, sw.on);
+}
 
 /**
  * Business inbox count (top-bar Inbox icon): new leads and quote requests, Friend requests waiting for an answer, and

@@ -111,7 +111,8 @@ test("chat pages read the switches, and the old ways keep working", () => {
   assert.match(list, /const sw = await myChatSwitches\(supabase, user\.id\)/);
   assert.match(list, /const hasGroups = !groupsRes\.error && sw\.on\.groups;/);
   assert.match(list, /teamRes\.error \|\| !sw\.on\.team/);
-  assert.match(list, /!sw\.on\.team && \(c\.member_a === user\.id \|\| c\.member_b === user\.id\)/); // owner answers in Messages
+  assert.match(list, /shownInMessages\(c, user\.id, sw\.on\.team\)/); // owner answers in Messages (rule in unread-count.ts, 23 Dec 2026)
+  assert.match(read("src/lib/unread-count.ts"), /!teamOn && \(c\.member_a === me \|\| c\.member_b === me\)/);
   assert.match(list, /kind: "unread_check", n1: badge, n2: shownUnread/);
   const chat = read("src/app/(member)/messages/[id]/page.tsx");
   assert.match(chat, /live=\{sw\.on\.live\} measure=\{sw\.on\.metrics\}/);
@@ -119,7 +120,8 @@ test("chat pages read the switches, and the old ways keep working", () => {
   assert.match(chat, /\(sw\.on\.team \|\| !isPair\)/);
   for (const p of ["team/page.tsx", "team/[id]/page.tsx", "team/manage/page.tsx"]) assert.match(read(`src/app/(member)/messages/${p}`), /on\.team\) return <ChatPaused what="team" \/>/, p);
   for (const p of ["g/[id]/page.tsx", "g/[id]/info/page.tsx", "new-group/page.tsx", "join/[code]/page.tsx"]) assert.match(read(`src/app/(member)/messages/${p}`), /on\.groups\) return <ChatPaused what="groups" \/>/, p);
-  assert.match(read("src/lib/member-shell-data.ts"), /linked\.error \|\| !sw\.on\.hub \? 0/);
+  assert.match(read("src/lib/unread-count.ts"), /const linked = on\.hub \?/); // other sites' chats left out of the number when "one inbox" is off
+  assert.match(read("src/lib/member-shell-data.ts"), /myChatSwitches\(supabase, user\.id\)/);
   assert.match(read("src/app/api/messages/translate/route.ts"), /on\.languages\) return no\("off", 503\)/);
   const room = read("src/components/messages/ChatRoom.tsx");
   assert.match(room, /if \(!useLive\) \{/);

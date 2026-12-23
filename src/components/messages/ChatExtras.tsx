@@ -2,7 +2,7 @@
 // Pieces of the chat screen added in Phase 3 (0068): files in a message, voice recording, reply quotes and reactions.
 import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { chatFileUrl, clock, REACTIONS, sizeLabel, voiceType, VOICE_MAX_SECONDS, type AttachmentKind } from "@/lib/chat-media";
+import { chatFileUrl, clock, REACTIONS, sizeLabel, type AttachmentKind } from "@/lib/chat-media";
 import { useChatT } from "@/components/messages/ChatLanguage";
 
 export type Reaction = { message_id: string; user_id: string; emoji: string };
@@ -98,65 +98,8 @@ function VoicePlayer({ getUrl, seconds, mine }: { getUrl: () => Promise<string |
   );
 }
 
-/** Record a voice note: tap to start, tap Send to finish (or Cancel). Stops by itself at 5 minutes. */
-export function VoiceRecorder({ onDone, onError, onRecording, disabled }: {
-  onDone: (blob: Blob, seconds: number) => void; onError: (code: string) => void; onRecording?: (on: boolean) => void; disabled?: boolean;
-}) {
-  const { t } = useChatT();
-  const [rec, setRec] = useState<MediaRecorder | null>(null);
-  const [secs, setSecs] = useState(0);
-  const chunks = useRef<Blob[]>([]);
-  const started = useRef(0);
-  const keep = useRef(true);
-  const tick = useRef<number | undefined>(undefined);
-  const supported = typeof window !== "undefined" && !!voiceType() && !!navigator.mediaDevices?.getUserMedia;
-
-  const stop = (send: boolean) => {
-    keep.current = send;
-    window.clearInterval(tick.current);
-    if (rec && rec.state !== "inactive") rec.stop();
-  };
-  useEffect(() => () => { window.clearInterval(tick.current); }, []);
-  useEffect(() => { if (secs >= VOICE_MAX_SECONDS) stop(true); });
-
-  const start = async () => {
-    const type = voiceType();
-    if (!type) return onError("file_type");
-    let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return onError("mic_blocked"); }
-    const r = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 32000 });
-    chunks.current = [];
-    keep.current = true;
-    r.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data); };
-    r.onstop = () => {
-      stream.getTracks().forEach((t) => t.stop());
-      const seconds = Math.round((Date.now() - started.current) / 1000);
-      setRec(null); setSecs(0); onRecording?.(false);
-      if (keep.current && seconds >= 1 && chunks.current.length) onDone(new Blob(chunks.current, { type: type.split(";")[0] }), seconds);
-    };
-    r.start(1000);
-    started.current = Date.now();
-    setRec(r);
-    onRecording?.(true);
-    tick.current = window.setInterval(() => setSecs(Math.round((Date.now() - started.current) / 1000)), 500);
-  };
-
-  if (!supported) return null;
-  if (!rec) {
-    return (
-      <button type="button" onClick={start} disabled={disabled} aria-label={t("chat.voice_record")}
-        className="grid size-12 shrink-0 place-items-center rounded-full text-xl hover:bg-bg-soft disabled:opacity-50">🎤</button>
-    );
-  }
-  return (
-    <div role="status" className="flex flex-1 items-center gap-2 rounded-full bg-danger-soft px-3">
-      <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-danger" />
-      <span className="flex-1 text-sm font-semibold tabular-nums">{t("chat.recording")} {clock(secs)}</span>
-      <button type="button" onClick={() => stop(false)} className="min-h-11 px-2 text-sm font-semibold underline">{t("chat.cancel")}</button>
-      <button type="button" onClick={() => stop(true)} className="btn btn-primary min-h-11 rounded-full px-4 text-sm font-bold">{t("chat.send")}</button>
-    </div>
-  );
-}
+/** Voice notes: tap to record, or press and hold; help when the microphone is off. See VoiceRecorder.tsx. */
+export { VoiceRecorder } from "@/components/messages/VoiceRecorder";
 
 /** The quoted message above a reply (in the bubble, and above the write box while replying). */
 export function ReplyQuote({ who, text, onJump, onClose }: { who: string; text: string; onJump?: () => void; onClose?: () => void }) {

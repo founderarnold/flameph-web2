@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLiveCount } from "@/components/shell/LiveCount";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Avatar } from "./ui";
 import * as I from "./icons";
@@ -87,6 +88,8 @@ function onArrowKeys(e: React.KeyboardEvent<HTMLElement>) {
 
 export default function MenuBody({ lang, signedIn, member, labels, linkClick, go, sessionEnded = false }: { lang: Lang; signedIn: boolean; member: MenuMember | null; labels: MenuLabels; linkClick: Click; go: (href: string) => void; sessionEnded?: boolean }) {
   const pathname = usePathname();
+  /** Unread messages on the Messages shortcut, kept current without reloading (src/lib/live-counts.ts). */
+  const unreadNow = useLiveCount("unread", member?.unread ?? 0);
   /** Log In brings you back to this page afterwards (the login page's own ?next= rule, safeNext). */
   const loginHref = !pathname || NO_RETURN.includes(pathname) ? "/login" : `/login?next=${encodeURIComponent(pathname)}`;
   /** The section that holds the page you are on: it starts open, and its title is marked (Phase 2, 29 Nov 2026). */
@@ -206,7 +209,7 @@ export default function MenuBody({ lang, signedIn, member, labels, linkClick, go
             {MEMBER_SHORTCUTS.map((s) => {
               const href = s.external ? viaGo(s.href, s.label) : s.href;
               const Icon = ICONS[s.icon ?? "chart"];
-              const count = s.href === "/messages" ? member.unread ?? 0 : 0;
+              const count = s.href === "/messages" ? unreadNow : 0;
               return (
                 <li key={s.label}>
                   <Link prefetch={false} href={href} onClick={linkClick(href)} data-member-shortcut aria-label={count ? `${s.label}, ${count} unread` : undefined}

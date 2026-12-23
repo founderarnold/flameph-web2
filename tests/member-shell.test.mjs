@@ -111,7 +111,7 @@ test("top bar: Home, search and Messages with an unread count; Home dot for unse
   assert.match(topBar, /<SiteSearch audience=\{\{ signedIn: !!member/);
   assert.match(topBar, /href="\/messages"/);
   assert.match(topBar, /href="\/workspace\/inbox"/);
-  assert.match(topBar, /CountBadge count=\{member\.unread\}/);
+  assert.match(topBar, /HeaderCountLink kind="unread" initial=\{member\.unread\}/);
   assert.match(topBar, /sticky top-0/);
   assert.match(homeButton, /UnseenDot/);
 });

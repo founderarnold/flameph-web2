@@ -47,7 +47,8 @@ test("bottom bar: the owner's new tabs, members and visitors", () => {
   assert.match(bar, /aria-controls="site-menu" aria-haspopup="dialog"/);
   assert.match(bar, /aria-controls="create-sheet" aria-haspopup="dialog"/);
   assert.match(bar, /CountBadge count=\{inbox\}/, "Workspace tab shows the inbox count");
-  assert.match(bar, /const inbox = t\.key === "workspace" \? member\.inbox : 0;/);
+  assert.match(bar, /const inbox = t\.key === "workspace" \? inboxNow : 0;/);
+  assert.match(bar, /useLiveCount\("inbox", member\.inbox\)/);
 });
 
 test("Group Order, Fulfillment and Flame POS stay one tap from the menu, and Group Order is in Create", () => {

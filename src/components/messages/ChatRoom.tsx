@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createClient } from "@/lib/supabase/browser";
 import { sendMessage, sendMessageLive, type LiveMessage } from "@/app/account/message-actions";
 import { attachmentLabel, EDIT_MINUTES, FILE_MAX, forgetChatFile, kindFor, shrinkPhoto, uploadChatFile, type Attachment } from "@/lib/chat-media";
+import { askRecount } from "@/lib/live-counts";
 import { AttachmentView, MessageMenu, ReactionChips, ReplyQuote, VoiceRecorder, type Reaction } from "@/components/messages/ChatExtras";
 import { playChatSound } from "@/lib/chat-sound";
 import { ChatSoundToggle, OPEN_CHAT } from "@/components/messages/ChatSounds";
@@ -187,7 +188,8 @@ export function ChatRoom(props: {
   const readNow = useCallback(() => {
     if (!supabase || document.visibilityState !== "visible" || Date.now() - markRead.current < 1500) return;
     markRead.current = Date.now();
-    void supabase.rpc("mark_conversation_read", { p_conversation: conv });
+    // The header and menu counts update as soon as the read is saved (live counts, 23 Dec 2026).
+    void supabase.rpc("mark_conversation_read", { p_conversation: conv }).then(() => askRecount(), () => {});
   }, [supabase, conv]);
 
   // Anything saved since the newest message on screen (after a reconnect, or when the phone wakes up).
@@ -572,7 +574,7 @@ export function ChatRoom(props: {
               <button type="button" onClick={dropPending} aria-label={t("chat.file_drop")} className="grid min-h-11 min-w-11 place-items-center text-lg">✕</button>
             </div>
           )}
-          <div className="flex items-end gap-2">
+          <div className="relative flex items-end gap-2">
             {comforts && !editing && !recording && (
               <>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />

@@ -13,6 +13,7 @@ import { after } from "next/server";
 import { myChatSwitches } from "@/lib/chat-switches-server";
 import { unreadMessages } from "@/lib/member-shell-data";
 import { ChatProblemForm, PilotNotice } from "@/components/messages/ChatPilot";
+import { shownInMessages } from "@/lib/unread-count";
 
 export const metadata = { title: "Messages", robots: { index: false } };
 
@@ -66,7 +67,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   const convs = ((own.data ?? []) as (Conversation & { customer_id?: string | null; business_id?: string | null })[])
     // Business chats are answered from the Team inbox; with the Team inbox switched off, the owner (one of the two
     // members) answers them here, as before Phase 5.
-    .filter((c) => !c.customer_id || c.customer_id === user.id || (!sw.on.team && (c.member_a === user.id || c.member_b === user.id)));
+    .filter((c) => shownInMessages(c, user.id, sw.on.team)); // the same rule as the top-bar number (src/lib/unread-count.ts)
   const bizIds = [...new Set(convs.map((c) => c.business_id).filter((x): x is string => Boolean(x)))];
   const { data: bizRows } = bizIds.length ? await supabase.from("businesses").select("id, name").in("id", bizIds) : { data: [] };
   const bizName = new Map(((bizRows ?? []) as { id: string; name: string }[]).map((b) => [b.id, b.name]));
@@ -114,7 +115,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <ConversationsLive me={user.id} />
+      <ConversationsLive me={user.id} renderId={globalThis.crypto.randomUUID()} />
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-2xl font-bold">Messages</h1>
         <div className="flex items-center gap-1">
