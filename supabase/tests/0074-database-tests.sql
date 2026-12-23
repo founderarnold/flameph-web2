@@ -35,6 +35,8 @@ set local role authenticated;
 select pg_temp.as_user('d1');
 select set_config('t.c12', public.start_conversation(pg_temp.uid('d2'))::text, true);
 insert into public.direct_messages (conversation_id, body) values (current_setting('t.c12')::uuid, 'Pwede ba tayong mag-usap mamaya?');
+select pg_temp.as_user('d2');   -- d2 answers, so the chat is accepted by both (0075 needs that before a call)
+insert into public.direct_messages (conversation_id, body) values (current_setting('t.c12')::uuid, 'Sige, mamayang hapon.');
 reset role;
 select set_config('t.msgs_before', (select count(*)::text from public.direct_messages), true);
 select set_config('t.convs_before', (select count(*)::text from public.conversations), true);
@@ -98,9 +100,11 @@ select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, c
 select pg_temp.ok(pg_temp.works($$insert into public.calls (id, conversation_id, caller_id, callee_id, status, answered_at, ended_at, end_reason, route, started_at) values
   ('00000000-0000-0000-0000-0000000074e1', current_setting('t.c12')::uuid, '00000000-0000-0000-0000-0000000074d1', '00000000-0000-0000-0000-0000000074d2',
    'ended', '2026-12-24 10:00:05+08', '2026-12-24 10:04:35+08', 'completed', 'direct', '2026-12-24 10:00:00+08')$$), 'a voice call between the two chat members is saved while voice calls are on');
+select pg_temp.as_user('d2');   -- 0075: a call is written for its caller
 select pg_temp.ok(pg_temp.works($$insert into public.calls (id, conversation_id, caller_id, callee_id, status, ended_at, end_reason, started_at) values
   ('00000000-0000-0000-0000-0000000074e2', current_setting('t.c12')::uuid, '00000000-0000-0000-0000-0000000074d2', '00000000-0000-0000-0000-0000000074d1',
    'ended', '2026-12-24 11:00:30+08', 'missed', '2026-12-24 11:00:00+08')$$), 'a missed call the other way is saved');
+select pg_temp.as_user('d1');
 select pg_temp.ok((select duration_seconds from public.calls where id = '00000000-0000-0000-0000-0000000074e1') = 270, 'call length is worked out by the database (4 min 30 s)');
 select pg_temp.ok((select duration_seconds from public.calls where id = '00000000-0000-0000-0000-0000000074e2') is null, 'a missed call has no length');
 select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id, status, ended_at) values
