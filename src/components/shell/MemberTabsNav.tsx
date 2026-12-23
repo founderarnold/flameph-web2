@@ -9,6 +9,7 @@ import { CreateSheet } from "./CreateSheet";
 import { scrollBehavior } from "./motion";
 import { MobileMenu, type MenuLabels, type MenuMember } from "@/components/MobileMenu";
 import { CountBadge } from "@/components/ui";
+import { useLiveCount } from "./LiveCount";
 import type { Lang } from "@/lib/i18n";
 
 /** Set (per browser tab) once a member page has opened, so the Home step below is added only on the first page of a visit. */
@@ -150,6 +151,7 @@ const APP_LOGO = { negosyodepot: "/ecosystem/icons/negosyodepot.webp", marketpla
 
 function MemberBar({ member }: { member: { inbox: number; menu: MenuMember } }) {
   const pathname = usePathname();
+  const inboxNow = useLiveCount("inbox", member.inbox); // stays current without reloading (src/lib/live-counts.ts)
   const onTab = useTabClick();
   useBackToFeed();
   const current = activeTab(pathname);
@@ -183,7 +185,7 @@ function MemberBar({ member }: { member: { inbox: number; menu: MenuMember } }) 
             );
           }
           // The inbox count now shows on Workspace (the Inbox tab made way for NegosyoDepot, owner 16 Dec 2026).
-          const inbox = t.key === "workspace" ? member.inbox : 0;
+          const inbox = t.key === "workspace" ? inboxNow : 0;
           return (
             <li key={t.key} className="min-w-0">
               <Link href={href} prefetch={false} onClick={onTab(href)} aria-current={active ? "page" : undefined} data-tab={t.key}

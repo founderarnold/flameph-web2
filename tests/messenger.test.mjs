@@ -39,14 +39,14 @@ test("unread count: only the other member's newer messages count, and the Messag
   assert.equal(M.hasUnread({ ...c, last_sender_id: "a" }, me), false);
   const top = await read("src/components/Header.tsx");
   assert.match(top, /href="\/messages"/);
-  assert.match(top, /CountBadge count=\{member\.unread\}/);
+  assert.match(top, /HeaderCountLink kind="unread" initial=\{member\.unread\}/);
   const layout = await read("src/app/layout.tsx");
   assert.match(layout, /unreadMessages\(\), inboxCount\(\)/);
   const data = await read("src/lib/member-shell-data.ts");
-  assert.match(data, /rpc\("unread_direct_messages"\)/);
+  assert.match(data, /unreadChatTotal\(/); // chats with something new, the same rule as the list (23 Dec 2026)
   // RideSafe hides the top bar, so it shows its own Messages button with the count.
   const rs = await read("src/app/ridesafe/RideSafeHome.tsx");
-  assert.match(rs, /rpc\("unread_direct_messages"\)/);
+  assert.match(rs, /fetch\("\/api\/me\/alerts"/);
   assert.match(rs, /href="\/messages"/);
   // Messages is reached from the top bar, not a bottom tab.
   const tabs = await read("src/components/shell/MemberTabsNav.tsx");

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
 import { log, readSiteCall, switchOn, userForSub } from "@/lib/ecosystem-sso";
-import { cleanThread, isChatSource, type ThreadResult } from "@/lib/linked-threads";
+import { cleanThread, isChatSource, lowersUnread, type ThreadResult } from "@/lib/linked-threads";
 
 /**
  * Chats on the other FLAME PH sites, listed in flameph.org/messages next to FLAME PH's own messages (Phase 2, one inbox).
@@ -63,6 +63,16 @@ export async function POST(req: Request) {
     } else {
       const savedAt = Date.parse(saved.last_at as string);
       const incoming = Date.parse(t.last_at);
+      // A site's exact count that is a little older than what is saved still lowers the unread number (23 Dec 2026):
+      // NegosyoDepot reports each new message with the time its alert went out (up to minutes after the message), then
+      // the exact count with the message's own time, so the read was ignored and the chat stayed unread for good.
+      if (!t.add && incoming < savedAt && lowersUnread(saved.unread as number, unread, savedAt, incoming)) {
+        const { error: lowerError } = await admin.from("linked_threads").update({ unread, updated_at: new Date().toISOString() }).eq("id", saved.id);
+        if (lowerError) { results.push({ ref, result: "failed" }); continue; }
+        await log(admin, source, userId, "chat_thread", ["unread"], "ok", t.ref);
+        results.push({ ref, result: "saved" });
+        continue;
+      }
       if (incoming < savedAt || (t.add && incoming === savedAt)) { results.push({ ref, result: "unchanged" }); continue; }
       const same = incoming === savedAt && saved.unread === unread && saved.title === t.title && saved.other_name === keep.other_name;
       if (same) { results.push({ ref, result: "unchanged" }); continue; }

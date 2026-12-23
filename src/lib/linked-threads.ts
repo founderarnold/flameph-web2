@@ -108,3 +108,15 @@ export const FILTERS = [
 ] as const;
 export type FilterKey = (typeof FILTERS)[number]["key"];
 export const cleanFilter = (v: string | undefined | null): FilterKey => (FILTERS.some((f) => f.key === v) ? (v as FilterKey) : "all");
+
+/** How much older a site's exact count may be than the saved time and still lower the unread number (see lowersUnread). */
+export const LATE_READ_MS = 15 * 60 * 1000;
+
+/**
+ * An exact count from a site (not an "add") that is older than the saved time: take it only when it lowers the unread
+ * number and is at most 15 minutes older. A read can never raise the number this way, and an old count from long
+ * before the newest message can't clear it.
+ */
+export function lowersUnread(savedUnread: number, incomingUnread: number, savedAt: number, incomingAt: number): boolean {
+  return incomingUnread < (Number(savedUnread) || 0) && savedAt - incomingAt <= LATE_READ_MS && savedAt >= incomingAt;
+}

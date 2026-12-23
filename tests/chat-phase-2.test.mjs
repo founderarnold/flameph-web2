@@ -86,7 +86,7 @@ test("chat-threads and chat-unread: signed site calls only, logged, rate limited
   assert.match(route, /t\.add && incoming === savedAt/); // the same "one more" twice counts once
   const unread = await read("src/app/api/ecosystem/chat-unread/route.ts");
   assert.match(unread, /readSiteCall\(admin, req, "chat-unread"\)/);
-  assert.match(unread, /rpc\("unread_chats_for"/);
+  assert.match(unread, /unreadChatsFor\(admin, userId/); // the same number as the member's own top bar (23 Dec 2026)
   assert.doesNotMatch(unread, /from\("linked_threads"\)/); // only the total, never the rows
 });
 
@@ -99,7 +99,7 @@ test("/messages: one list with site labels and filters; other sites' chats open 
   assert.match(page, /hideLinkedThread/);
   assert.match(page, /other\.error( \|\| !sw\.on\.hub)? \? \[\]/); // works before 0067 (FLAME PH messages only)
   const shell = await read("src/lib/member-shell-data.ts");
-  assert.match(shell, /rpc\("unread_linked_threads"\)/);
+  assert.match(shell, /from\("linked_threads"\)\.select\("source, unread"\)/);
   const live = await read("src/components/messages/ConversationsLive.tsx");
   assert.match(live, /table: "linked_threads", filter: `user_id=eq\.\$\{me\}`/);
   const actions = await read("src/app/account/message-actions.ts");

@@ -49,7 +49,7 @@ test("live chat screen: no full-page refresh, retry, drafts, older pages, typing
   for (const s of ["postgres_changes", "private: true", "sendMessageLive", "Retry", "flameph_draft_", "Load earlier messages", "is typing", "scamHint", "action={sendMessage}", "catchUp", "data-chat-composer", "text-[16px]"])
     assert.ok(room.includes(s), s);
   const list = await read("src/app/(member)/messages/page.tsx");
-  assert.match(list, /<ConversationsLive me=\{user\.id\} \/>/);
+  assert.match(list, /<ConversationsLive me=\{user\.id\} renderId=/);
 });
 
 test("alerts: message text only when the receiver turned it on; same client id returns the saved message", async () => {

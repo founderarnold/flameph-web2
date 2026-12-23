@@ -5,7 +5,7 @@ import { DesktopNav } from "./DesktopNav";
 import { SiteSearch } from "./SiteSearch";
 import { AccountMenu } from "./AccountMenu";
 import { EcosystemSwitcher } from "./EcosystemSwitcher";
-import { CountBadge } from "./ui";
+import { HeaderCountLink } from "./shell/LiveCount";
 import { HomeButton } from "./shell/HomeButton";
 import { AlertStrip } from "./shell/AlertStrip";
 import { HeaderCreateButton, HeaderMenuButton } from "./shell/HeaderPhoneButtons";
@@ -53,17 +53,16 @@ export async function Header({ member }: { member?: HeaderMember }) {
           <EcosystemSwitcher signedIn={!!member} />
           {member ? (
             <>
-              <Link prefetch={false} href="/messages" data-shell="messages" aria-label={member.unread ? `Messages, ${member.unread} unread` : "Messages"}
+              {/* Live counts (23 Dec 2026): the header is drawn once, so its numbers follow the alert strip's checks. */}
+              <HeaderCountLink kind="unread" initial={member.unread} href="/messages" data-shell="messages" name="Messages" badgeLabel="unread messages"
                 className="btn btn-ghost relative h-11 w-11 p-0">
                 <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11H8l-4 4z" /></svg>
-                {member.unread > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5"><CountBadge count={member.unread} label="unread messages" /></span>}
-              </Link>
+              </HeaderCountLink>
               {/* Computers only: on phones the Inbox tab on the bottom bar shows the same count (Phase 2, owner GO 29 Nov 2026). */}
-              <Link prefetch={false} href="/workspace/inbox" data-shell="inbox" aria-label={member.inbox ? `Business inbox, ${member.inbox} new` : "Business inbox"}
+              <HeaderCountLink kind="inbox" initial={member.inbox} href="/workspace/inbox" data-shell="inbox" name="Business inbox" badgeLabel="new in your inbox"
                 className="btn btn-ghost relative hidden h-11 w-11 p-0 md:inline-flex">
                 <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 13l2.5-8h11L20 13v6H4z" /><path d="M4 13h5l1 2h4l1-2h5" /></svg>
-                {member.inbox > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5"><CountBadge count={member.inbox} label="new in your inbox" /></span>}
-              </Link>
+              </HeaderCountLink>
               <AccountMenu label={t.account} workspaces={member.workspaces} />
             </>
           ) : (

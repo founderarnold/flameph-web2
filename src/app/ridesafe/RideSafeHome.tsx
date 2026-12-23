@@ -117,8 +117,9 @@ export default function RideSafeHome() {
       if (!active) return;
       setMember(Boolean(data.session));
       if (!data.session) return;
-      const { data: n, error } = await supabase.rpc("unread_direct_messages");
-      if (active && !error) setUnread(Number(n) || 0);
+      // The same number as the top bar everywhere else: chats with something new (src/lib/unread-count.ts, 23 Dec 2026).
+      const n = await fetch("/api/me/alerts", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { unread?: number } | null;
+      if (active && typeof n?.unread === "number") setUnread(n.unread);
     });
     // "*" so the owner's privacy choice (field_visibility) comes too: a members-only phone is hidden from visitors.
     void Promise.all([
