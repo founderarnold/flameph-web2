@@ -202,6 +202,8 @@ export async function replyToStory(postId: string, text: string): Promise<{ ok: 
   const { error: sent } = await supabase.from("direct_messages").insert({ conversation_id: conv, body });
   if (sent) return { ok: false, code: msgErrorCode(sent.message) };
   tellOther(supabase, user.id, conv as string, body);
-  revalidatePath("/messages", "layout");
+  // No revalidatePath here (owner, 22 Dec 2026: the quick replies felt "not clickable"): in a Server Action it makes
+  // Next.js rebuild the whole page the member is on (Home: about 20 database reads) before the reply can say "Sent".
+  // Messages pages are read fresh on every visit (signed-in, dynamic), so nothing there is stale.
   return { ok: true };
 }

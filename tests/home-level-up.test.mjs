@@ -72,10 +72,11 @@ test("Discover links are existing pages and Plus thresholds match POINT_UNLOCKS"
   assert.match(await read("src/app/account/rewards/page.tsx"), /id="invite"/);
 });
 
-test("Home: hero, Level up and Discover right after Stories, first page only; no repeated Inbox button", async () => {
+test("Home: hero and Level up right after Stories, Discover just before Ecosystem Updates; no repeated Inbox button", async () => {
   const home = await read("src/app/(member)/home/page.tsx");
   const at = (s) => { const i = home.indexOf(s); assert.ok(i > 0, s); return i; };
-  assert.ok(at("<HomeStories") < at("<HomeHello") && at("<HomeHello") < at("<LevelUp") && at("<LevelUp") < at("<DiscoverFlame") && at("<DiscoverFlame") < at("<HomeNews"));
+  // Owner, 22 Dec 2026: new posts right under the hero, Discover FLAME PH moved to sit before the Ecosystem Updates.
+  assert.ok(at("<HomeStories") < at("<HomeHello") && at("<HomeHello") < at("<LevelUp") && at("<LevelUp") < at("<HomeNews") && at("<HomeNews") < at("<DiscoverFlame") && at("<DiscoverFlame") < at("<EcosystemUpdates"));
   assert.match(home, /supabase\.rpc\("member_points"\)/);
   assert.match(home, /firstPage \? supabase\.from\("ecosystem_point_events"\)/);
   const hello = await read("src/components/home/HomeHello.tsx");

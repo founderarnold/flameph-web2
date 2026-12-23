@@ -36,6 +36,9 @@ import { FeedFilters } from "@/components/feed/FeedFilters";
 
 export const metadata = { title: "Home" };
 
+/** How many of the newest posts show right under the hero. */
+const NEW_POSTS = 3;
+
 type SP = { done?: string; focus?: string; before?: string; industry?: string; chapter?: string; who?: string };
 
 /** The Home feed: the member's landing screen and where every finished action returns. */
@@ -104,7 +107,11 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
     postExtras(supabase, page.posts.map((x) => x.id)),
   ]);
   const [groups, labels] = await Promise.all([groupTags(supabase, page.posts), investorLabels(supabase, [...page.posts, ...[...extras.comments.values()].flat()])]);
-  const entries = mergeFeed(page.posts, cards);
+  // New posts right under the hero (owner, 22 Dec 2026): the newest member posts, the member's own included, so nobody
+  // has to scroll past the extras to see what is new. Only on the plain first page; the feed below skips them.
+  const topPosts = firstPage && !filters.industry && !filters.chapter && !filters.following ? page.posts.slice(0, NEW_POSTS) : [];
+  const onTop = new Set(topPosts.map((x) => x.id));
+  const entries = mergeFeed(page.posts.filter((x) => !onTop.has(x.id)), cards);
 
   const keep = new URLSearchParams();
   if (filters.industry) keep.set("industry", filters.industry);
@@ -147,8 +154,25 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
       {firstPage && <HomeStories me={me} groups={stories} />}
 
       {firstPage && <HomeHello first={first} name={me.name} avatar={me.avatar} earned={earned} balance={balance} week={week} unread={unread} requests={requestsWaiting} friendRequests={friends.received.length} />}
+
+      {topPosts.length > 0 && (
+        <section aria-labelledby="feed-new-h" data-home="new-posts" className="scroll-mt-24">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="feed-new-h" className="text-lg font-bold">New posts</h2>
+            <Link href="#feed-stream" className="inline-flex min-h-12 items-center text-sm font-semibold text-primary underline">See more posts</Link>
+          </div>
+          <p className="text-sm text-muted">The newest from members and from you</p>
+          <ul className="mt-3 space-y-3" aria-label="New posts">
+            {topPosts.map((post) => (
+              <li key={post.id}>
+                <PostCard post={post} stats={statsOf(extras.stats, post.id)} comments={extras.comments.get(post.id) ?? []} viewerId={user.id} back={here} group={post.group_id ? groups.get(post.group_id) : null} labels={labels} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {firstPage && <LevelUp next={pointLevel(earned).next} {...plan} meter={meter} />}
-      {firstPage && <DiscoverFlame earned={earned} />}
 
       {firstPage && firstRun && (
         <section aria-labelledby="feed-welcome" className="card border-primary/30 bg-primary-soft p-4 sm:p-5">
@@ -191,6 +215,8 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
 
       {/* Owner, 16 Dec 2026: ecosystem updates, tips and flagship programs, FLAME PH videos, and the MSME of the Day
           (changes every 8 hours), all before Members to connect with. */}
+      {/* Discover FLAME PH sits right before the Ecosystem Updates (owner, 22 Dec 2026). */}
+      {firstPage && <DiscoverFlame earned={earned} />}
       {showExtras && <EcosystemUpdates />}
       {showExtras && (
         <Suspense fallback={<HomeVideosSkeleton />}>
@@ -219,7 +245,7 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
 
       <section aria-labelledby="feed-stream-h" id="feed-stream" className="scroll-mt-24">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 id="feed-stream-h" className="text-lg font-bold">{cursor ? "Older posts" : "Latest for you"}</h2>
+          <h2 id="feed-stream-h" className="text-lg font-bold">{cursor ? "Older posts" : topPosts.length ? "More for you" : "Latest for you"}</h2>
           {cursor && <Link href={keep.size ? `/home?${keep}` : "/home"} className="text-sm font-semibold text-primary underline">Back to newest</Link>}
         </div>
         <div className="mt-3"><FeedFilters industry={filters.industry} chapter={filters.chapter} following={filters.following} chapters={chapters} myChapter={p?.chapter_id} /></div>
@@ -227,7 +253,9 @@ export default async function HomeFeed({ searchParams }: { searchParams: Promise
         {!page.available && (
           <p className="mt-3 rounded-2xl border border-dashed border-line p-4 text-sm text-muted">Member posts open after FLAME PH finishes a database update. Your feed shows group orders, opportunities, events and Negosyo News meanwhile.</p>
         )}
-        {entries.length === 0 ? (
+        {entries.length === 0 && topPosts.length > 0 ? (
+          <p className="mt-3 rounded-2xl border border-dashed border-line p-4 text-sm text-muted">You&apos;re all caught up. The newest posts are at the top of Home.</p>
+        ) : entries.length === 0 ? (
           <div className="card mt-3 p-5">
             <p className="font-semibold">{filterName ? "Nothing here yet for this filter." : "Nothing new yet."}</p>
             <p className="mt-1 text-sm text-muted">Be the first to post{filters.industry ? ` in ${filters.industry}` : ""}.</p>
