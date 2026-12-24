@@ -167,3 +167,15 @@ has no rights on it. Undo: `supabase/rollback/0074_call_switches_undo.sql` (copi
   (steps to allow it, Try again), no internet (Try again). All have "Continue messaging". English and Filipino.
 - **Link:** only `/messages/<chat id>` on this site. Signed out, it goes to sign-in and back to the same chat. It never
   starts a call by itself. Open FLAME PH CHAT uses a Chrome link on Android and Safari's link on iPhone, only on tap.
+
+## 10. Quick inbox and partner-site links (Phase 7 Step 10, database update 0079)
+
+- **Switch:** "Quick inbox" in Admin > Chat launch (`quick_inbox`), starts **Off**. Off = Messages as before, and the
+  partner sites show no FLAME PH links (they read `/api/ecosystem/chat-links`, which says only off/pilot/everyone).
+- **Messages list:** Reply (quick reply without opening the chat) and 📞 on chats where a call is allowed. Partner-site
+  chats get 💬 and 📞 "on FLAME PH". "Open FLAME PH CHAT" appears once `NEXT_PUBLIC_CHAT_APP_URL` is set (Step 11).
+- **Partner links:** `/messages/link/<site>/<ref>` (ref = the site's own chat id it already sends to the one inbox).
+  `start_linked_chat` (0079) opens the FLAME PH chat only for the two people in that chat; anyone else gets
+  "not in chat"; a team chat gets "continues on the other site". A Call link opens the chat with "Tap Call"; it never
+  starts a call. New chats are normal message requests (no one is marked accepted).
+- **Undo:** `supabase/rollback/0079_partner_chat_links_undo.sql`.
