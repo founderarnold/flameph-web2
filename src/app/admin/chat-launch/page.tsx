@@ -6,6 +6,9 @@ import {
   judgeSpeed, msText, pct, type ChatMode, type PilotReport, type PilotSite, type Verdict,
 } from "@/lib/chat-switches";
 import { addPilotMember, removePilotMember, resetChatSwitches, saveChatSwitches } from "./actions";
+import { ROLE_LABELS } from "@/lib/moderation";
+import { ScrollIntoView } from "@/components/admin/ScrollIntoView";
+import { PICKER_LIMIT, cleanSearch, pickerRows, type PickerProfile } from "@/lib/pilot-picker";
 
 export const metadata = { title: "Chat launch", robots: { index: false } };
 
@@ -36,7 +39,7 @@ type Complaint = { id: number; user_id: string; code: string; note: string | nul
 
 const dateText = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export default async function ChatLaunchPage({ searchParams }: { searchParams: Promise<{ saved?: string; roster?: string; all?: string }> }) {
+export default async function ChatLaunchPage({ searchParams }: { searchParams: Promise<{ saved?: string; roster?: string; all?: string; pq?: string; from?: string }> }) {
   const sp = await searchParams;
   const { db } = await adminContext(["super_admin", "admin"]);
   const pilotOnly = sp.all !== "1";
@@ -63,6 +66,27 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
   const siteOf = new Map(members.map((m) => [m.user_id, m]));
   const complaints = (complaintsRes.data ?? []) as Complaint[];
   const days = Math.max(0, Math.floor((Date.now() - new Date(from).getTime()) / 864e5));
+
+  // Pick from the member list (one tap): admins first, each labelled Founder, Admin or Member. Server key, admin only,
+  // like Admin > Members; only names, member codes, cities, emails and roles are read, never any chat.
+  const pq = cleanSearch(sp.pq);
+  let pickQuery = db.from("profiles").select("id, full_name, member_code, city, status").order("full_name").limit(PICKER_LIMIT);
+  if (pq) pickQuery = pickQuery.or(`full_name.ilike.%${pq}%,member_code.ilike.%${pq}%,city.ilike.%${pq}%`);
+  const [{ data: pickProfiles }, { data: pickRoles }, pickUsers] = await Promise.all([
+    pickQuery, db.from("roles").select("user_id, role").limit(1000), db.auth.admin.listUsers({ perPage: 1000 }),
+  ]);
+  const emailOf = new Map((pickUsers.data?.users ?? []).map((u) => [u.id, u.email ?? null]));
+  // Admins are always listed (even when the search doesn't match them), so the team is one tap away.
+  let profilesForPicker = (pickProfiles ?? []) as PickerProfile[];
+  const adminIds = [...new Set((pickRoles ?? []).filter((x) => x.role === "super_admin" || x.role === "admin").map((x) => x.user_id as string))];
+  const emailHit = pq && pq.includes("@") ? (pickUsers.data?.users ?? []).filter((u) => (u.email ?? "").toLowerCase().includes(pq.toLowerCase())).map((u) => u.id) : [];
+  const extra = [...adminIds.filter(() => !pq), ...emailHit].filter((id) => !profilesForPicker.some((x) => x.id === id));
+  if (extra.length) {
+    const { data } = await db.from("profiles").select("id, full_name, member_code, city, status").in("id", extra.slice(0, 50));
+    profilesForPicker = [...profilesForPicker, ...((data ?? []) as PickerProfile[])];
+  }
+  const picks = pickerRows(profilesForPicker, (pickRoles ?? []) as { user_id: string; role: string }[], emailOf, new Set(active.map((m) => m.user_id)), ROLE_LABELS);
+  const rosterNote = sp.roster && ROSTER[sp.roster] ? ROSTER[sp.roster] : null;
 
   return (
     <div className="max-w-3xl space-y-5">
@@ -99,7 +123,7 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
       <section id="roster" className="card scroll-mt-24 space-y-3 p-4 sm:p-5" aria-labelledby="roster-h">
         <h2 id="roster-h" className="text-lg font-bold">Pilot members ({active.length})</h2>
         <p className="text-sm text-muted">One FLAME chapter, one MarketplacePH store, one Manager&apos;s Pizza branch and one NegosyoDepot supplier. Add the people from each who will chat during the two weeks. They see a note on Messages saying they are in the pilot.</p>
-        {sp.roster && ROSTER[sp.roster] && <div role="status"><Notice tone={ROSTER[sp.roster].tone}>{ROSTER[sp.roster].text}</Notice></div>}
+        {rosterNote && sp.from !== "list" && <div role="status"><Notice tone={rosterNote.tone}>{rosterNote.text}</Notice></div>}
         {members.length > 0 && (
           <ul className="divide-y divide-line rounded-xl border border-line">
             {members.map((m) => (
@@ -126,6 +150,53 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
           <div><label className="label" htmlFor="place">Which one</label>
             <input id="place" name="place" required minLength={2} maxLength={80} className="input min-h-12 text-[16px]" placeholder="FLAME Batangas chapter" /></div>
           <button className="btn btn-primary min-h-12 sm:col-span-2" disabled={!ready}>Add to the pilot</button>
+        </form>
+        <p className="text-sm"><a href="#picker" className="font-semibold text-primary underline">Or pick people from the member list</a></p>
+      </section>
+
+      <section id="picker" className="card scroll-mt-24 space-y-3 p-4 sm:p-5" aria-labelledby="picker-h">
+        <h2 id="picker-h" className="text-lg font-bold">Pick from the member list</h2>
+        <p className="text-sm text-muted">Admins are at the top. Choose the pilot group once, then tap <strong>Add</strong> next to each person.</p>
+        {rosterNote && sp.from === "list" && <><ScrollIntoView id="picker" /><div role="status"><Notice tone={rosterNote.tone}>{rosterNote.text}</Notice></div></>}
+        <form className="flex flex-col gap-2 sm:flex-row" action="/admin/chat-launch#picker">
+          <input name="pq" defaultValue={pq} placeholder="Search name, email, member code or city" aria-label="Search members" className="input min-h-12 min-w-0 flex-1 text-[16px]" />
+          <button className="btn btn-outline min-h-12 w-full sm:w-auto">Search</button>
+          {pq && <Link href="/admin/chat-launch#picker" className="btn btn-outline min-h-12 w-full sm:w-auto">Show all</Link>}
+        </form>
+        <form action={addPilotMember} className="space-y-3">
+          {/* Pressing Enter in a box below must not add the first person: the form's first button is a disabled one. */}
+          <button type="submit" disabled hidden aria-hidden="true" tabIndex={-1} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><label className="label" htmlFor="pick-site">Pilot group</label>
+              <select id="pick-site" name="site" required className="input min-h-12 text-[16px]">
+                {(Object.keys(PILOT_SITES) as PilotSite[]).map((s) => <option key={s} value={s}>{PILOT_SITES[s]}</option>)}
+              </select></div>
+            <div><label className="label" htmlFor="pick-place">Which one</label>
+              <input id="pick-place" name="place" required minLength={2} maxLength={80} defaultValue="Call test" className="input min-h-12 text-[16px]" /></div>
+          </div>
+          {picks.length === 0 ? <p className="text-sm text-muted">No member matches that search.</p> : (
+            <ul className="divide-y divide-line rounded-xl border border-line" aria-label="Members">
+              {picks.map((m) => (
+                <li key={m.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-1">
+                      <span className="font-semibold">{m.name}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${m.level === "Member" ? "bg-bg-soft text-muted" : "bg-primary text-white"}`}>{m.level}</span>
+                      {m.roles.map((r) => <span key={r} className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary">{r}</span>)}
+                      {m.inPilot && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-bold text-ok">In the pilot</span>}
+                      {!m.canAdd && <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-bold capitalize text-danger">{m.status}</span>}
+                    </span>
+                    <span className="block truncate text-sm text-muted">{[m.email, m.code, m.city].filter(Boolean).join(" · ") || "No email or code"}</span>
+                  </span>
+                  {m.inPilot
+                    ? <span className="shrink-0 text-sm font-semibold text-ok">Added ✓</span>
+                    : <button name="pick" value={m.id} disabled={!ready || !m.canAdd} aria-label={`Add ${m.name} to the pilot`}
+                        className="btn btn-primary min-h-12 shrink-0 px-4 text-sm disabled:opacity-50">Add</button>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {picks.length >= PICKER_LIMIT && <p className="text-sm text-muted">Showing the first {PICKER_LIMIT}. Search to find someone else.</p>}
         </form>
       </section>
 
