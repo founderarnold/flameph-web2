@@ -68,7 +68,7 @@ test("a pass only for a signed-in party of a fresh, allowed call, under the cap,
   assert.doesNotMatch(r, /createAdminClient/, "the pass route reads the call with the member's own sign-in");
   const t = read("src/app/api/admin/call-relay-test/route.ts");
   assert.match(t, /isAdminRole/);
-  assert.match(t, /fetchRelayPass\(300\)/);
+  assert.match(t, /fetchRelayPassWhy\(300\)/);
 });
 
 test("phones try direct first and record the way as a word", () => {
@@ -95,4 +95,15 @@ test("0077 only adds things and keeps row level security on", () => {
   assert.match(m, /alter table public\.call_relay_months enable row level security/);
   assert.match(m, /'cap_php', 500/);
   assert.ok(read("supabase/rollback/0077_call_relay_undo.sql").includes("backup_0077_undo"));
+});
+
+test("the admin test says why Cloudflare said no, without secrets; the older answer shape also works", () => {
+  const s = read("src/lib/call-relay-server.ts");
+  assert.match(s, /res\.status === 401 \|\| res\.status === 403 \? "wrong_key_or_secret"/);
+  assert.match(s, /replace\(\/\^Bearer\\s\+\/i, ""\)/);
+  const r = read("src/components/admin/RelayTest.tsx");
+  for (const k of ["wrong_key_or_secret", "wrong_key_id", "no_answer"]) assert.match(r, new RegExp(`${k}:`));
+  const one = cleanIceServers({ iceServers: { urls: ["stun:stun.cloudflare.com:3478", "turn:turn.cloudflare.com:3478?transport=udp"], username: "u", credential: "c" } });
+  assert.equal(one.length, 1);
+  assert.equal(passUsername(one), "u");
 });

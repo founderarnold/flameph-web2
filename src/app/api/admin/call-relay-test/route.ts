@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession, isAdminRole } from "@/lib/auth";
 import { passUsername } from "@/lib/call-relay";
-import { fetchRelayPass, relayConfigured, relayNumbers, revokeRelayPass } from "@/lib/call-relay-server";
+import { fetchRelayPassWhy, relayConfigured, relayNumbers, revokeRelayPass } from "@/lib/call-relay-server";
 
 // Admin > Chat launch > "Test the call helper". Admins only. Gives a 5-minute helper pass for a test inside the admin's
 // own page (two test connections in one browser, forced through the helper, no microphone, a few small test notes).
@@ -20,7 +20,8 @@ export async function POST(req: Request) {
   if (!relayConfigured()) return NextResponse.json({ ok: false, code: "not_set" }, { status: 503, headers: H });
   const n = await relayNumbers();
   if (n?.state === "reached") return NextResponse.json({ ok: false, code: "cap_reached" }, { status: 503, headers: H });
-  const iceServers = await fetchRelayPass(300);
-  if (!iceServers) return NextResponse.json({ ok: false, code: "helper_unavailable" }, { status: 502, headers: H });
+  const { servers: iceServers, why, status } = await fetchRelayPassWhy(300);
+  // The reason and Cloudflare's answer number help the owner fix the settings. Nothing secret is sent back.
+  if (!iceServers) return NextResponse.json({ ok: false, code: why === "ok" ? "helper_unavailable" : why, status: status ?? null }, { status: 502, headers: H });
   return NextResponse.json({ ok: true, iceServers, username: passUsername(iceServers) }, { headers: H });
 }

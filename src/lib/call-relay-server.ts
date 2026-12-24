@@ -14,19 +14,29 @@ const CLOUDFLARE = "https://rtc.live.cloudflare.com/v1/turn/keys";
 /** Local test only (never on the live site): point at a stand-in helper. */
 const apiBase = () => (process.env.NODE_ENV !== "production" && process.env.CALL_RELAY_TEST_API) || CLOUDFLARE;
 
+/** Tidy a pasted value: spaces, quotes around it, or a pasted "Bearer " in front are removed. */
+const tidy = (v: string | undefined) => (v ?? "").trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, "").trim();
 const keys = () => {
-  const id = process.env[RELAY_ENV.keyId]?.trim();
-  const token = process.env[RELAY_ENV.token]?.trim();
+  const id = tidy(process.env[RELAY_ENV.keyId]);
+  const token = tidy(process.env[RELAY_ENV.token]);
   return id && token && /^[A-Za-z0-9_-]{8,128}$/.test(id) ? { id, token } : null;
 };
+
+/** Why a pass could not be had, in words safe to show an admin (never the key or the pass). */
+export type RelayWhy = "ok" | "not_set" | "wrong_key_or_secret" | "wrong_key_id" | "refused" | "no_answer" | "odd_answer";
 
 /** Are both settings filled in? (Says nothing about whether they are right: only a real pass proves that.) */
 export const relayConfigured = () => keys() !== null;
 
 /** Ask the helper for a short-lived pass. Returns null on any problem (the call then tries phone to phone only). */
 export async function fetchRelayPass(ttl = RELAY_PASS_SECONDS): Promise<RTCIceServer[] | null> {
+  return (await fetchRelayPassWhy(ttl)).servers;
+}
+
+/** The same, with the reason when it fails (HTTP status number only; nothing secret). */
+export async function fetchRelayPassWhy(ttl = RELAY_PASS_SECONDS): Promise<{ servers: RTCIceServer[] | null; why: RelayWhy; status?: number }> {
   const k = keys();
-  if (!k) return null;
+  if (!k) return { servers: null, why: "not_set" };
   try {
     const res = await fetch(`${apiBase()}/${encodeURIComponent(k.id)}/credentials/generate-ice-servers`, {
       method: "POST",
@@ -35,12 +45,16 @@ export async function fetchRelayPass(ttl = RELAY_PASS_SECONDS): Promise<RTCIceSe
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
     });
-    if (!res.ok) { console.warn(`[call-relay] pass refused by the helper: HTTP ${res.status}`); return null; }
-    const servers = cleanIceServers(await res.json());
-    return servers.some((s) => typeof s.username === "string") ? servers : null;
+    if (!res.ok) {
+      console.warn(`[call-relay] pass refused by the helper: HTTP ${res.status}`);
+      const why: RelayWhy = res.status === 401 || res.status === 403 ? "wrong_key_or_secret" : res.status === 404 ? "wrong_key_id" : "refused";
+      return { servers: null, why, status: res.status };
+    }
+    const servers = cleanIceServers(await res.json().catch(() => null));
+    return servers.some((s) => typeof s.username === "string") ? { servers, why: "ok" } : { servers: null, why: "odd_answer", status: res.status };
   } catch (e) {
     console.warn(`[call-relay] helper not reachable: ${(e as Error)?.name ?? "error"}`);
-    return null;
+    return { servers: null, why: "no_answer" };
   }
 }
 

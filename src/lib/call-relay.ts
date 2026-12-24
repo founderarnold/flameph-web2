@@ -27,7 +27,9 @@ const ICE_URL = /^(stun|turns?):[a-z0-9.\-]+(:\d{2,5})?(\?transport=(udp|tcp))?$
 
 /** Keep only well-formed STUN/TURN entries from the provider's answer (anything odd is dropped). */
 export function cleanIceServers(v: unknown): RTCIceServer[] {
-  const list = (v && typeof v === "object" && Array.isArray((v as { iceServers?: unknown }).iceServers)) ? (v as { iceServers: unknown[] }).iceServers : [];
+  // Cloudflare's current answer is a list; its older one was a single entry. Both are accepted.
+  const raw0 = v && typeof v === "object" ? (v as { iceServers?: unknown }).iceServers : undefined;
+  const list: unknown[] = Array.isArray(raw0) ? raw0 : raw0 && typeof raw0 === "object" ? [raw0] : [];
   const out: RTCIceServer[] = [];
   for (const s of list) {
     if (!s || typeof s !== "object") continue;
