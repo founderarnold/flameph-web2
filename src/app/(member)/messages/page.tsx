@@ -377,14 +377,13 @@ function LinkedRow({ t, quick = false, calls = false }: { t: Linked; quick?: boo
       ) : (
         <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3">{body}</div>
       )}
-      {quick && isLinkSource(t.source) && isLinkRef(t.ref) && (
-        <span className="flex shrink-0 items-center">
-          <Link href={partnerLinkPath(t.source, t.ref)} data-partner-message aria-label={`Message ${name} on FLAME PH`} title="Message on FLAME PH"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-lg hover:bg-bg-soft">💬</Link>
-          {calls && <Link href={partnerLinkPath(t.source, t.ref, true)} data-partner-call aria-label={`Call ${name} on FLAME PH`} title="Call on FLAME PH"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-lg text-primary hover:bg-bg-soft">📞</Link>}
-        </span>
-      )}
+      {/* One button (Call when calls are on, else Message), so the name keeps its room on a phone. Manager's Pizza chats
+          are with a branch team, not one person, so they have no FLAME PH chat to open. */}
+      {quick && isLinkSource(t.source) && t.source !== "managerspizza" && isLinkRef(t.ref) && (calls
+        ? <Link href={partnerLinkPath(t.source, t.ref, true)} data-partner-call aria-label={`Call ${name} on FLAME PH`} title="Call on FLAME PH"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-lg text-primary hover:bg-bg-soft">📞</Link>
+        : <Link href={partnerLinkPath(t.source, t.ref)} data-partner-message aria-label={`Message ${name} on FLAME PH`} title="Message on FLAME PH"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-lg hover:bg-bg-soft">💬</Link>)}
       <form action={hideLinkedThread} className="shrink-0 pr-2">
         <input type="hidden" name="id" value={t.id} />
         <button type="submit" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold text-muted hover:bg-bg-soft"
