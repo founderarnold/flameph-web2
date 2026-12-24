@@ -19,7 +19,8 @@ import { cleanThread, isChatSource, lowersUnread, type ThreadResult } from "@/li
  *   add      optional: unread is "this many more" (1-20), for a site that reports each new message as it happens
  * An update older than the saved one is ignored (calls can arrive out of order). A newer one shows a chat the member had
  * hidden again. Respects the "chats" off switch; at most 20 chats a call and 120 calls a minute per site.
- * Every call that changes a row, and every refusal, is written to ecosystem_access_log (purpose 'chat_thread').
+ * Every call that changes a row, and every refusal (switch off, unknown member, not active, read/save failed: reason
+ * "<why> <ref>"), is written to ecosystem_access_log (purpose 'chat_thread'). A bad signature goes to the server log only.
  * Needs database update 0067; before it, every chat answers "failed" and the site keeps it to try again.
  */
 const FIELDS = ["title", "other_name", "unread"];
@@ -28,7 +29,11 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const call = await readSiteCall(admin, req, "chat-thread");
-  if (!call || !isChatSource(call.client)) return NextResponse.json({ error: "bad_request" }, { status: 401 });
+  if (!call || !isChatSource(call.client)) {
+    // Not written to the access log (anyone can send junk here); the server log shows it, without the token.
+    console.error("chat-thread call refused: bad or reused signature");
+    return NextResponse.json({ error: "bad_request" }, { status: 401 });
+  }
   const source = call.client;
   const limit = await checkRateLimit(req, "ecosystem_api", { identifier: `site:${source}` });
   if (limit && !limit.allowed) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: retryAfterHeaders(limit.retryAfter) });
@@ -41,15 +46,15 @@ export async function POST(req: Request) {
     const t = cleanThread(source, raw);
     const ref = t.ok ? t.ref : String((raw as { ref?: unknown })?.ref ?? "").slice(0, 100);
     if (!t.ok) { results.push({ ref, result: "invalid" }); await log(admin, source, null, "chat_thread", [], "refused", `invalid ${t.reason}`); continue; }
-    if (!on) { results.push({ ref, result: "off" }); continue; }
+    if (!on) { results.push({ ref, result: "off" }); await log(admin, source, null, "chat_thread", [], "refused", `off ${ref}`); continue; }
     const userId = await userForSub(admin, source, t.sub);
-    if (!userId) { results.push({ ref, result: "unknown_member" }); continue; }
+    if (!userId) { results.push({ ref, result: "unknown_member" }); await log(admin, source, null, "chat_thread", [], "refused", `unknown_member ${ref}`); continue; }
     const { data: profile } = await admin.from("profiles").select("status").eq("id", userId).maybeSingle();
-    if (profile?.status !== "active") { results.push({ ref, result: "skipped" }); continue; }
+    if (profile?.status !== "active") { results.push({ ref, result: "skipped" }); await log(admin, source, userId, "chat_thread", [], "refused", `not_active ${ref}`); continue; }
 
     const { data: saved, error: readError } = await admin.from("linked_threads").select("id, last_at, unread, title, other_name, is_business, hidden_at")
       .eq("user_id", userId).eq("source", source).eq("ref", t.ref).maybeSingle();
-    if (readError) { results.push({ ref, result: "failed" }); continue; }
+    if (readError) { results.push({ ref, result: "failed" }); await log(admin, source, userId, "chat_thread", [], "refused", `read_failed ${ref}`); continue; }
     // "add": the site reports new messages one by one; keep the other side's name and Business mark already saved.
     const unread = t.add ? Math.min(999, (saved?.unread ?? 0) + t.unread) : t.unread;
     const keep = t.add && saved ? { other_name: saved.other_name, is_business: saved.is_business } : { other_name: t.other, is_business: t.business };
@@ -68,7 +73,7 @@ export async function POST(req: Request) {
       // the exact count with the message's own time, so the read was ignored and the chat stayed unread for good.
       if (!t.add && incoming < savedAt && lowersUnread(saved.unread as number, unread, savedAt, incoming)) {
         const { error: lowerError } = await admin.from("linked_threads").update({ unread, updated_at: new Date().toISOString() }).eq("id", saved.id);
-        if (lowerError) { results.push({ ref, result: "failed" }); continue; }
+        if (lowerError) { results.push({ ref, result: "failed" }); await log(admin, source, userId, "chat_thread", [], "refused", `save_failed ${ref}`); continue; }
         await log(admin, source, userId, "chat_thread", ["unread"], "ok", t.ref);
         results.push({ ref, result: "saved" });
         continue;
@@ -80,7 +85,7 @@ export async function POST(req: Request) {
       const unhide = incoming > savedAt && unread > 0 ? { hidden_at: null } : {};
       ({ error } = await admin.from("linked_threads").update({ ...row, ...unhide }).eq("id", saved.id));
     }
-    if (error) { results.push({ ref, result: "failed" }); continue; }
+    if (error) { results.push({ ref, result: "failed" }); await log(admin, source, userId, "chat_thread", [], "refused", `save_failed ${ref}`); continue; }
     await log(admin, source, userId, "chat_thread", FIELDS, "ok", t.ref);
     results.push({ ref, result: "saved" });
   }
