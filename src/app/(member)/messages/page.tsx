@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { Avatar, EmptyState, Notice } from "@/components/ui";
 import { memberCards } from "@/lib/people";
-import { hasUnread, isRequest, MSG_ERRORS, otherMember, shortTime, type ChatSetting, type Conversation } from "@/lib/messages";
+import { memberPhotos } from "@/lib/business-card";
+import { hasUnread, isRequest, MSG_ERRORS, otherMember, shortTime, theirReadAt, type ChatSetting, type Conversation } from "@/lib/messages";
 import { cleanFilter, FILTERS, KIND_LABELS, openHref, SOURCE_NAMES, isChatSource, type FilterKey } from "@/lib/linked-threads";
 import { ConversationsLive } from "@/components/messages/ConversationsLive";
 import { ChatSoundToggle } from "@/components/messages/ChatSounds";
@@ -75,7 +76,12 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
     (c.business_id && bizName.get(c.business_id)) || cards.get(otherMember(c, user.id))?.name || "FLAME PH member";
   const linked = other.error || !sw.on.hub ? [] : ((other.data ?? []) as Linked[]).filter((t) => isChatSource(t.source));
   const hits = ((found.data ?? []) as Hit[]);
-  const cards = await memberCards(supabase, convs.map((c) => otherMember(c, user.id)));
+  // Names and photos read together (photos: 0064 member_photos; initials when there is none). Business chats keep initials:
+  // their other member is the owner, not the business.
+  const [cards, photos] = await Promise.all([
+    memberCards(supabase, convs.map((c) => otherMember(c, user.id))),
+    memberPhotos(supabase, convs.filter((c) => !c.business_id).map((c) => otherMember(c, user.id))),
+  ]);
   const convName = (id: string) => { const c = convs.find((x) => x.id === id); return c ? chatName(c) : "FLAME PH member"; };
   const err = sp.msg_error ? MSG_ERRORS[sp.msg_error] ?? MSG_ERRORS.failed : null;
 
@@ -141,9 +147,13 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       {comforts && (
         <form role="search" action="/messages" className="flex gap-2">
           <label htmlFor="msg-q" className="sr-only">Search your FLAME PH messages</label>
-          <input id="msg-q" name="q" type="search" defaultValue={q} minLength={2} maxLength={80} placeholder="Search messages: a name, a word or a price"
-            className="input min-h-11 flex-1 text-[16px]" enterKeyHint="search" />
-          <button className="btn btn-primary min-h-11 px-4">Search</button>
+          {/* Look and feel (24 Dec 2026): a rounded search bar with a magnifier, like other chat apps. */}
+          <span className="relative min-w-0 flex-1">
+            <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input id="msg-q" name="q" type="search" defaultValue={q} minLength={2} maxLength={80} placeholder="Search messages"
+              className="input min-h-12 w-full rounded-full pl-11 text-[16px]" enterKeyHint="search" />
+          </span>
+          <button className="btn btn-primary min-h-12 rounded-full px-4">Search</button>
         </form>
       )}
       {comforts && q.length >= 2 && (
@@ -171,10 +181,10 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         </section>
       )}
       {comforts && (hasGroups || requestCount > 0 || archivedCount > 0 || view !== "chats") && (
-        <nav aria-label="Folders" className="flex flex-wrap gap-2">
+        <nav aria-label="Folders" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           {([["chats", "Chats", 0], ...(hasGroups ? [["groups", "Groups", groupNew] as const] : []), ["requests", "Requests", requestCount], ["archived", "Archived", archivedCount]] as const).map(([v, label, n]) => (
             <Link key={v} href={v === "chats" ? "/messages" : `/messages?v=${v}`} aria-current={view === v ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${view === v ? "border-flame bg-flame text-white" : "border-line bg-bg hover:bg-bg-soft"}`}>
+              className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${view === v ? "border-flame bg-flame text-white" : "border-line bg-bg hover:bg-bg-soft"}`}>
               {label}{n > 0 ? ` (${n})` : ""}
             </Link>
           ))}
@@ -216,7 +226,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         <EmptyState title={filter === "unread" ? "You're all caught up." : "No chats here yet."} text="Pick another filter to see your other chats." cta={{ href: "/messages", label: "Show all" }} />
       ) : (
         <ul className="card divide-y divide-line">
-          {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} s={r.s} me={user.id} unread={r.unread} name={chatName(r.c)} request={view === "requests"} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} />)}
+          {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} s={r.s} me={user.id} unread={r.unread} name={chatName(r.c)} photo={photos.get(otherMember(r.c, user.id)) ?? null} request={view === "requests"} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} />)}
         </ul>
       )}
       </>}
@@ -275,12 +285,15 @@ function Highlight({ text, q }: { text: string; q: string }) {
   return <>{start > 0 ? "…" : ""}{text.slice(start, i)}<mark className="rounded bg-flame/20 px-0.5 font-semibold text-fg">{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
 }
 
-function FlameRow({ c, s, me, unread, name, request }: { c: Conversation; s?: ChatSetting; me: string; unread: boolean; name: string; request?: boolean }) {
+function FlameRow({ c, s, me, unread, name, request, photo }: { c: Conversation; s?: ChatSetting; me: string; unread: boolean; name: string; request?: boolean; photo?: string | null }) {
+  // Look and feel (24 Dec 2026): a bigger photo, and on my own last message ✓ (sent) or ✓✓ (they have seen it), like other chat apps.
+  const mineLast = c.last_sender_id === me;
+  const seen = mineLast && Boolean(c.last_message_at && (theirReadAt(c, me) ?? "") >= c.last_message_at);
   return (
     <li className="flex items-center">
       <Link href={`/messages/${c.id}#latest`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-bg-soft"
         aria-label={`${name}${request ? ", message request" : ""}${s?.pinned_at ? ", pinned" : ""}${s?.muted ? ", muted" : ""}${unread ? ", new message" : ""}`}>
-        <Avatar name={name} size={40} />
+        <Avatar name={name} src={photo} size={48} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className={`truncate ${unread ? "font-extrabold" : "font-semibold"}`}>{name}</span>
@@ -291,10 +304,11 @@ function FlameRow({ c, s, me, unread, name, request }: { c: Conversation; s?: Ch
             </span>
           </span>
           <span className={`block truncate text-sm ${unread ? "font-semibold text-fg" : "text-muted"}`}>
-            {c.last_sender_id === me ? "You: " : ""}{c.last_preview}
+            {mineLast && <span role="img" aria-label={seen ? "Seen" : "Sent"} className={`mr-1 font-bold ${seen ? "tracking-[-0.2em] text-primary" : ""}`}>{seen ? "✓✓" : "✓"}</span>}
+            {mineLast ? "You: " : ""}{c.last_preview}
           </span>
         </span>
-        {unread && <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-flame" />}
+        {unread && <span aria-hidden className="size-3 shrink-0 rounded-full bg-flame ring-2 ring-flame/20" />}
       </Link>
       {request && (
         <form action={setConversationSetting} className="shrink-0 pr-2">

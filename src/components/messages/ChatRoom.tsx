@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import { sendMessage, sendMessageLive, type LiveMessage } from "@/app/account/message-actions";
@@ -41,6 +42,8 @@ const ERR_WORD: Record<string, string> = {
 };
 
 const PAGE = 50;
+/** Messages from the same person this close together are drawn as one group. */
+const GROUP_MS = 5 * 60 * 1000;
 const TZ = "Asia/Manila";
 const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-PH", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
@@ -122,6 +125,7 @@ export function ChatRoom(props: {
 }) {
   const { conversationId: conv, me, otherName } = props;
   const { t } = useChatT();
+  const router = useRouter();
   const say = (code?: string | null) => (code && ERR_WORD[code] ? t(ERR_WORD[code]) : MSG_ERRORS[code ?? ""] ?? MSG_ERRORS.failed);
   const errText = (m?: string | null) => say(msgErrorCode(m));
   const comforts = props.comforts === true;
@@ -176,6 +180,21 @@ export function ChatRoom(props: {
     document.addEventListener("visibilitychange", onVis);
     return () => { window.removeEventListener(CALLS_CHANGED_EVENT, again); document.removeEventListener("visibilitychange", onVis); };
   }, [showCalls, supabase, conv]);
+
+  // The chat's top bar sticks just under the site's own top bar, whose height changes with the screen (one or two rows).
+  // After the page is ready the empty-box Send gives way to the microphone, like other chat apps; before that (or with
+  // no script) Send stays, so the form still works.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(true);
+    const bar = document.querySelector<HTMLElement>("header[data-shell]");
+    if (!bar) return;
+    const set = () => document.documentElement.style.setProperty("--shell-top", `${bar.offsetHeight}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, []);
 
   // The half-written message stays on this phone (a topic's starting text wins over an old draft).
   useEffect(() => {
@@ -476,13 +495,14 @@ export function ChatRoom(props: {
   const reactionsOf = (id: string) => reactions.filter((r) => r.message_id === id);
   const editOpen = (m: Item) => Date.now() - new Date(m.created_at).getTime() < EDIT_MINUTES * 60 * 1000;
   const quoteText = (q: Item | undefined) => (!q ? t("chat.earlier_message") : q.removed_at ? t("chat.removed") : q.hidden_at ? t("chat.hidden_short") : q.body);
+  const micInstead = comforts && !editing && !pending && !text.trim();
   let prevDay = "";
   const sentItems = items.filter((m) => m.status === "sent");
   const oldestShown = hasOlder ? sentItems[0]?.created_at ?? null : null;
   const callLines = (list: CallLog[]) => list.filter((c) => !oldestShown || c.started_at > oldestShown).map((c) => {
     const line = callLineFor(c, me, otherName);
     return (
-      <li key={`call-${c.id}`} data-call-line={line.tone} className="flex justify-center">
+      <li key={`call-${c.id}`} data-call-line={line.tone} className="my-3 flex justify-center">
         <p className={`inline-flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-full px-3 text-sm font-semibold ${line.tone === "missed" ? "bg-danger-soft text-danger" : "bg-bg-soft text-muted"}`}>
           <span aria-hidden>{line.icon}</span><span>{line.text}</span>
           <span className="font-normal">{timeOf(c.started_at)}</span>
@@ -491,17 +511,24 @@ export function ChatRoom(props: {
       </li>
     );
   });
+  // Look and feel (24 Dec 2026, owner: "more like other messaging apps"): messages from the same person within a few
+  // minutes sit close together as one group with tucked corners; time and ✓ / ✓✓ marks sit inside the bubble; the ⋯
+  // button sits beside the bubble instead of on its own row, and a long press (or right click) opens the same menu.
+  const joined = (a?: Item, b?: Item) => Boolean(a && b && a.sender_id === b.sender_id && a.status !== "failed" && b.status !== "failed"
+    && dayKey(a.created_at) === dayKey(b.created_at) && Math.abs(new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) < GROUP_MS);
 
   return (
     <>
-      <section aria-label={t("chat.conversation_with", { name: otherName })} className="card space-y-3 p-3">
+      <section aria-label={t("chat.conversation_with", { name: otherName })} className="card p-3 sm:px-4">
         {hasOlder && (
-          <button type="button" onClick={loadOlder} disabled={loadingOlder} className="btn btn-outline min-h-11 w-full text-sm">
+          <button type="button" onClick={loadOlder} disabled={loadingOlder} className="btn btn-outline mb-3 min-h-11 w-full text-sm">
             {loadingOlder ? t("chat.loading") : t("chat.load_older")}
           </button>
         )}
-        {items.length === 0 && calls.length === 0 && <p className="p-2 text-sm text-muted">{props.emptyText ?? t("chat.say_hello_private", { name: otherName })}</p>}
-        <ol ref={listRef} id="chat-messages" className="space-y-2" aria-live="polite" aria-relevant="additions">
+        {/* The safety reminder sits at the top of the chat, like the privacy note in other chat apps, so the write box stays small. */}
+        <p className="mx-auto mb-3 max-w-md rounded-xl bg-warn-soft/60 px-3 py-2 text-center text-xs text-muted"><span aria-hidden>🛡️ </span>{t("chat.safety_line", { site: "FLAME PH" })}</p>
+        {items.length === 0 && calls.length === 0 && <p className="p-2 text-center text-sm text-muted">{props.emptyText ?? t("chat.say_hello_private", { name: otherName })}</p>}
+        <ol ref={listRef} id="chat-messages" className="flex flex-col" aria-live="polite" aria-relevant="additions">
           {items.map((m, i) => {
             const mine = m.sender_id === me;
             // Our side: my messages, and in the Team inbox my teammates' too (with their name on top).
@@ -510,9 +537,13 @@ export function ChatRoom(props: {
             const day = dayKey(m.created_at);
             const showDay = day !== prevDay;
             prevDay = day;
+            const unreadLine = m.id === firstUnreadId && i > 0;
+            const withPrev = !showDay && !unreadLine && joined(items[i - 1], m);
+            const withNext = joined(m, items[i + 1]) && items[i + 1]?.id !== firstUnreadId;
             const gone = Boolean(m.hidden_at || m.removed_at);
             const hint = !side && !gone ? scamHint(m.body) : null;
-            const seen = side && m === lastMineSent && seenAt && seenAt >= m.created_at;
+            const seenThis = side && m.status === "sent" && Boolean(seenAt && seenAt >= m.created_at);
+            const seen = side && m === lastMineSent && seenThis;
             const isLast = i === items.length - 1;
             const hasFile = !gone && m.attachment_kind && (m.attachment_path || m.localUrl);
             // A caption is shown only when it is more than the automatic "📷 Photo" text.
@@ -520,79 +551,104 @@ export function ChatRoom(props: {
             const quoted = m.reply_to ? byId.get(m.reply_to) : undefined;
             const myReaction = reactions.find((r) => r.message_id === m.id && r.user_id === me)?.emoji;
             const canMenu = comforts && m.status === "sent" && !gone;
+            const menuButton = canMenu && props.canSend;
+            const reportHref = `/report?${new URLSearchParams({ type: "message", id: m.id, back: props.backPath })}`;
+            const onDark = mine && !gone;
+            // Corners: a group of bubbles reads as one block, the way other chat apps draw it.
+            const corners = side ? `${withPrev ? "rounded-tr-md" : ""} ${withNext ? "rounded-br-md" : ""}` : `${withPrev ? "rounded-tl-md" : ""} ${withNext ? "rounded-bl-md" : ""}`;
+            const stamp = (
+              <>
+                {m.edited_at && !gone && <span>{t("chat.edited")}</span>}
+                {m.status === "sent" && <time dateTime={m.created_at}>{timeOf(m.created_at)}</time>}
+                {mine && m.status === "sending" && <span>{m.upload && !m.attachment_path ? t("chat.uploading") : t("chat.sending")}</span>}
+                {side && m.status === "sent" && (seenThis
+                  ? <span role="img" aria-label={t("chat.seen")} className={`font-bold tracking-[-0.2em] ${onDark ? "text-sky-300" : "text-primary"}`}>✓✓</span>
+                  : <span role="img" aria-label={t("chat.sent")} className="font-bold">✓</span>)}
+              </>
+            );
+            const stampClass = `inline-flex items-center gap-1 whitespace-nowrap text-[11px] leading-none ${onDark ? "text-primary-fg/75" : "text-muted"}`;
             const prevAt = i > 0 ? items[i - 1].created_at : null;
             const before = showCalls && m.status === "sent" ? callsBetween(calls, prevAt, m.created_at) : [];
             return (
               <Fragment key={m.client_id ?? m.id}>
               {callLines(before)}
-              <li id={isLast ? "latest" : m.id === firstUnreadId ? "first-unread" : undefined} className="scroll-mt-24 scroll-mb-40">
-                {showDay && <p className="my-2 text-center text-xs font-semibold text-muted"><span className="rounded-full bg-bg-soft px-3 py-1">{dayLabel(m.created_at, t)}</span></p>}
-                {m.id === firstUnreadId && i > 0 && <p className="my-2 flex items-center gap-2 text-xs font-bold text-flame"><span className="h-px flex-1 bg-flame/40" />{t("chat.new_messages")}<span className="h-px flex-1 bg-flame/40" /></p>}
-                <div className={`flex ${side ? "justify-end" : "justify-start"}`}>
-                  <div id={`m-${m.id}`} className={`relative max-w-[85%] rounded-2xl transition-shadow ${side ? "text-right" : ""}`}>
-                    {mate && <p className="mb-0.5 text-xs font-bold text-primary">{mate}</p>}
+              <li id={isLast ? "latest" : m.id === firstUnreadId ? "first-unread" : undefined}
+                className={`scroll-mt-24 scroll-mb-40 ${i === 0 || showDay || unreadLine ? "" : withPrev ? "mt-0.5" : "mt-3"}`}>
+                {showDay && <p className={`${i === 0 ? "mb-3" : "my-3"} text-center text-xs font-semibold text-muted`}><span className="rounded-full bg-bg-soft px-3 py-1">{dayLabel(m.created_at, t)}</span></p>}
+                {unreadLine && <p className="my-3 flex items-center gap-2 text-xs font-bold text-flame"><span className="h-px flex-1 bg-flame/40" />{t("chat.new_messages")}<span className="h-px flex-1 bg-flame/40" /></p>}
+                <div className={`group flex items-center gap-1 ${side ? "flex-row-reverse" : ""}`}>
+                  <div id={`m-${m.id}`} className={`relative min-w-0 max-w-[80%] rounded-2xl transition-shadow sm:max-w-[70%] ${side ? "text-right" : ""}`}
+                    onContextMenu={menuButton ? (e) => { e.preventDefault(); setMenuFor(m.id); } : undefined}>
+                    {mate && !withPrev && <p className={`mb-0.5 px-1 text-xs font-bold text-primary ${side ? "" : "text-left"}`}>{mate}</p>}
                     {m.reply_to && !gone && (
                       <div className="mb-1"><ReplyQuote who={quoted ? (quoted.sender_id === me ? t("chat.you") : team?.[quoted.sender_id] ?? props.senderNames?.[quoted.sender_id] ?? otherName) : t("chat.reply_label")} text={quoteText(quoted)} onJump={quoted ? () => jumpTo(quoted.id) : undefined} /></div>
                     )}
                     {hasFile && (
-                      <div className={`mb-1 inline-block ${m.status === "failed" ? "opacity-70" : ""}`}>
+                      <div className={`mb-0.5 inline-block ${m.status === "failed" ? "opacity-70" : ""}`}>
                         <AttachmentView supabase={supabase} path={m.attachment_path} localUrl={m.localUrl} kind={m.attachment_kind!}
                           name={m.attachment_name} size={m.attachment_size} seconds={m.attachment_seconds} mine={mine} />
+                        {caption === null && <span className={`mt-0.5 flex ${side ? "justify-end" : ""} ${stampClass.replace("text-primary-fg/75", "text-muted")} px-1`}>{stamp}</span>}
                       </div>
                     )}
                     {caption !== null && (
-                      <p className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left ${gone ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : mate ? "bg-primary-soft" : "bg-bg-soft"}`}>
+                      <p className={`relative whitespace-pre-wrap break-words rounded-2xl ${corners} px-3 py-2 text-left text-[15px] leading-snug ${gone ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : mate ? "bg-primary-soft" : "bg-bg-soft"}`}>
                         <span className="sr-only">{mine ? t("chat.you") : mate ?? otherName}: </span>
                         {m.hidden_at ? t("chat.hidden_by_mod") : m.removed_at ? t("chat.removed") : m.body}
+                        {/* The time and marks sit in the bubble's bottom corner; the hidden copy keeps room for them at the end of the text. */}
+                        <span aria-hidden className={`invisible ml-2 ${stampClass}`}>{stamp}</span>
+                        <span className={`absolute bottom-1.5 right-2.5 ${stampClass}`}>{stamp}</span>
                       </p>
                     )}
                     {!gone && <ReactionChips list={reactionsOf(m.id)} me={me} onTap={(e) => (comforts && e === myReaction ? void react(m, null) : comforts ? void react(m, e) : undefined)} />}
                     {props.translate && !side && !gone && caption && m.status === "sent" && <TranslateButton messageId={m.id} />}
                     {hint && <p role="note" className="mt-1 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-left text-xs font-semibold">⚠️ {hint === "payment" ? t("chat.scam_pay_site", { site: "FLAME PH" }) : hint === "secret" ? t("chat.scam_secret_site", { site: "FLAME PH" }) : SCAM_TEXT[hint]}</p>}
-                    <p className={`mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted ${side ? "justify-end" : ""}`}>
-                      {m.status === "sent" && <time dateTime={m.created_at}>{timeOf(m.created_at)}</time>}
-                      {m.edited_at && !gone && <span>{t("chat.edited")}</span>}
-                      {mine && m.status === "sending" && <span>{m.upload && !m.attachment_path ? t("chat.uploading") : t("chat.sending")}</span>}
-                      {side && m.status === "sent" && (seen ? <span aria-label={t("chat.seen")}>✓✓ {t("chat.seen")}</span> : <span aria-label={t("chat.sent")}>✓ {t("chat.sent")}</span>)}
-                      {mine && m.status === "failed" && (
-                        <span className="inline-flex flex-wrap items-center gap-2 text-danger">
-                          <span role="alert">{m.error ?? MSG_ERRORS.failed}</span>
-                          <button type="button" onClick={() => retry(m)} className="inline-flex min-h-11 items-center font-bold underline">{t("chat.retry")}</button>
-                        </span>
-                      )}
-                      {canMenu && props.canSend && (
-                        <button type="button" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)} aria-haspopup="menu" aria-expanded={menuFor === m.id}
-                          aria-label={mine ? t("chat.options_mine") : t("chat.options_theirs", { name: otherName })}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-base font-bold hover:bg-bg-soft">⋯</button>
-                      )}
-                      {!side && !props.noReport && !gone && m.status === "sent" && (
-                        <Link href={`/report?${new URLSearchParams({ type: "message", id: m.id, back: props.backPath })}`} className="inline-flex min-h-11 items-center underline" aria-label={t("chat.report_msg", { name: otherName })}>{t("chat.report")}</Link>
-                      )}
-                    </p>
+                    {seen && <p className="mt-0.5 px-1 text-xs font-semibold text-muted">{t("chat.seen")}</p>}
+                    {mine && m.status === "failed" && (
+                      <p className="mt-0.5 flex flex-wrap items-center justify-end gap-x-2 text-xs text-danger">
+                        <span role="alert">{m.error ?? MSG_ERRORS.failed}</span>
+                        <button type="button" onClick={() => retry(m)} className="inline-flex min-h-11 items-center font-bold underline">{t("chat.retry")}</button>
+                      </p>
+                    )}
+                    {/* Without the ⋯ menu (blocked chat, or before 0068), Report stays a plain link under the message. */}
+                    {!side && !props.noReport && !gone && m.status === "sent" && !menuButton && (
+                      <p className="text-xs text-muted"><Link href={reportHref} className="inline-flex min-h-11 items-center px-1 underline" aria-label={t("chat.report_msg", { name: otherName })}>{t("chat.report")}</Link></p>
+                    )}
                     {menuFor === m.id && (
                       <MessageMenu mine={mine} canEdit={mine && editOpen(m) && !hasFile} canRemove={mine} myReaction={myReaction}
                         onReact={(e) => void react(m, e)} onReply={() => startReply(m)} onCopy={() => copy(m)}
-                        onEdit={() => startEdit(m)} onRemove={() => void remove(m)} onClose={() => setMenuFor(null)} />
+                        onEdit={() => startEdit(m)} onRemove={() => void remove(m)} onClose={() => setMenuFor(null)}
+                        extra={!side && !props.noReport ? [{ label: t("chat.report"), icon: "🚩", onClick: () => { setMenuFor(null); router.push(reportHref); } }] : undefined} />
                     )}
                   </div>
+                  {menuButton && (
+                    <button type="button" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)} aria-haspopup="menu" aria-expanded={menuFor === m.id}
+                      aria-label={mine ? t("chat.options_mine") : t("chat.options_theirs", { name: otherName })}
+                      className="grid size-11 shrink-0 place-items-center rounded-full text-lg font-bold text-muted transition-opacity hover:bg-bg-soft focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">⋯</button>
+                  )}
                 </div>
               </li>
               </Fragment>
             );
           })}
           {showCalls && callLines(callsBetween(calls, items.length ? items[items.length - 1].created_at : null, null))}
+          {/* "is typing": three moving dots in a bubble on their side, like other chat apps. The words are read aloud. */}
+          {typing && (
+            <li className="mt-3 flex" aria-hidden>
+              <span className="chat-typing inline-flex items-center gap-1 rounded-2xl rounded-bl-md bg-bg-soft px-4 py-3"><span /><span /><span /></span>
+            </li>
+          )}
         </ol>
-        <p className="min-h-5 text-sm italic text-muted" aria-live="polite">{typing ? t("chat.typing", { name: otherName }) : ""}</p>
+        <p className="sr-only" aria-live="polite">{typing ? t("chat.typing", { name: otherName }) : ""}</p>
       </section>
 
       {awayFromBottom && (
         <button type="button" onClick={() => toBottom()} aria-label={t("chat.jump_newest")}
-          className="fixed bottom-[calc(var(--bottom-bar)+7rem)] right-4 z-30 grid size-12 place-items-center rounded-full bg-primary text-xl text-primary-fg shadow-lg">↓</button>
+          className="fixed bottom-[calc(var(--bottom-bar)+6.5rem)] right-4 z-30 grid size-12 place-items-center rounded-full border border-line bg-bg text-xl text-primary shadow-lg">↓</button>
       )}
 
       {props.canSend && (
         <form id="write" action={sendMessage} onSubmit={submit} data-chat-composer
-          className="card sticky bottom-[var(--bottom-bar)] z-20 scroll-mt-24 space-y-2 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+          className="card sticky bottom-[var(--bottom-bar)] z-20 scroll-mt-24 space-y-2 p-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] sm:p-3"
           aria-describedby={props.serverError ? "send-error" : undefined}>
           <input type="hidden" name="conversation_id" value={conv} />
           <label htmlFor="body" className="sr-only">{editing ? t("chat.editing") : t("chat.your_message")}</label>
@@ -624,28 +680,34 @@ export function ChatRoom(props: {
               <button type="button" onClick={dropPending} aria-label={t("chat.file_drop")} className="grid min-h-11 min-w-11 place-items-center text-lg">✕</button>
             </div>
           )}
+          {/* One row, like other chat apps: ＋ (photo or PDF), the message box, then the microphone or the paper-plane Send. */}
           <div className="relative flex items-end gap-2">
             {comforts && !editing && !recording && (
               <>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />
                 <button type="button" onClick={() => fileRef.current?.click()} aria-label={t("chat.attach")}
-                  className="grid size-12 shrink-0 place-items-center rounded-full text-2xl font-bold text-primary hover:bg-bg-soft">＋</button>
+                  className="grid size-12 shrink-0 place-items-center rounded-full text-primary hover:bg-bg-soft">
+                  <svg aria-hidden viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round"><circle cx="12" cy="12" r="9.5" /><path d="M12 7.5v9M7.5 12h9" /></svg>
+                </button>
               </>
             )}
             <textarea ref={boxRef} hidden={recording} id="body" name="body" rows={props.startText ? 6 : 1} required={!pending} maxLength={MESSAGE_MAX}
               value={text} onChange={(e) => { setText(e.target.value); sendTyping(); }} onKeyDown={onKey}
-              placeholder={editing ? t("chat.edit_placeholder") : pending ? t("chat.add_optional") : props.quickReplies?.some((r) => r.shortcut) ? t("chat.quick_hint") : t("chat.write_to", { name: otherName })} enterKeyHint="enter"
-              className="input max-h-40 min-h-12 w-full flex-1 resize-none text-[16px] [field-sizing:content]" />
-            {comforts && !editing && !pending && !text.trim()
-              ? <VoiceRecorder onDone={onVoice} onRecording={setRecording} onError={(c) => setNotice(say(c))} />
-              : null}
-            {!recording && <button type="submit" disabled={!text.trim() && !pending} aria-label={editing ? t("chat.save_edit") : t("chat.send")}
-              className="btn btn-primary grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">{editing ? t("chat.save") : t("chat.send")}</button>}
+              placeholder={editing ? t("chat.edit_placeholder") : pending ? t("chat.add_optional") : props.quickReplies?.some((r) => r.shortcut) ? t("chat.quick_hint") : t("chat.placeholder")} enterKeyHint="enter"
+              aria-label={editing ? t("chat.editing") : t("chat.write_to", { name: otherName })}
+              className="input max-h-40 min-h-12 w-full min-w-0 flex-1 resize-none rounded-3xl px-3.5 py-3 text-[16px] leading-snug [field-sizing:content]" />
+            {micInstead && <VoiceRecorder onDone={onVoice} onRecording={setRecording} onError={(c) => setNotice(say(c))} />}
+            {!recording && !(micInstead && ready) && (editing
+              ? <button type="submit" disabled={!text.trim()} aria-label={t("chat.save_edit")}
+                  className="btn btn-primary grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">{t("chat.save")}</button>
+              : <button type="submit" disabled={!text.trim() && !pending} aria-label={t("chat.send")} title={t("chat.send")}
+                  className="btn btn-primary grid size-12 shrink-0 place-items-center rounded-full p-0 disabled:opacity-40">
+                  <svg aria-hidden viewBox="0 0 24 24" className="ml-0.5 size-6" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z" /></svg>
+                </button>)}
           </div>
-          {props.callButton && <div className="flex justify-end">{props.callButton}</div>}
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-xs text-muted">{t("chat.safety_line", { site: "FLAME PH" })}</p>
-            <ChatSoundToggle className="-my-2 shrink-0" />
+          <div className="flex items-center justify-between gap-2">
+            <ChatSoundToggle className="shrink-0" />
+            {props.callButton && <span className="shrink-0">{props.callButton}</span>}
           </div>
         </form>
       )}
