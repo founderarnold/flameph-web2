@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { RELAY_ENV, RELAY_PASS_SECONDS, capLine, capWarning, cleanIceServers, passUsername, wentThroughHelper } from "../src/lib/call-relay.ts";
+import { RELAY_ENV, RELAY_PASS_SECONDS, RELAY_STATE_TEXT, capLine, capWarning, cleanIceServers, passUsername, stepsPassed, wentThroughHelper } from "../src/lib/call-relay.ts";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -39,8 +39,8 @@ test("the chosen route is read by its type only", () => {
 test("cap words in pesos", () => {
   assert.equal(capLine(12.4, 500), "₱12.40 of ₱500.00 (2%)");
   assert.equal(capLine(600, 500), "₱600.00 of ₱500.00 (100%)");
-  assert.match(capWarning("near", "x").title, /80%/);
-  assert.match(capWarning("reached", "x").body, /Text chat and phone-to-phone calls keep working/);
+  assert.match(capWarning(50, "x").title, /50% of this month's cap/);
+  assert.match(capWarning(100, "x").body, /Text chat and phone-to-phone calls keep working/);
 });
 
 test("the key stays on the server; phones get a short-lived pass", () => {
@@ -106,4 +106,37 @@ test("the admin test says why Cloudflare said no, without secrets; the older ans
   const one = cleanIceServers({ iceServers: { urls: ["stun:stun.cloudflare.com:3478", "turn:turn.cloudflare.com:3478?transport=udp"], username: "u", credential: "c" } });
   assert.equal(one.length, 1);
   assert.equal(passUsername(one), "u");
+});
+
+test("Step 8: warnings at 50, 75 and 90%, the cap, and play safe when numbers are missing", () => {
+  assert.deepEqual(stepsPassed(10, "ok"), []);
+  assert.deepEqual(stepsPassed(76, "near"), [50, 75]);
+  assert.deepEqual(stepsPassed(100, "reached"), [50, 75, 90, 100]);
+  assert.match(RELAY_STATE_TEXT.unknown, /paused to be safe/);
+  const r = read("src/app/api/calls/relay-pass/route.ts");
+  assert.match(r, /state !== "ok" && state !== "near"/, "anything else (reached, unknown) gives no pass");
+  const srv = read("src/lib/call-relay-server.ts");
+  assert.match(srv, /mark_relay_warning/);
+  assert.match(read("src/app/api/cron/call-spend/route.ts"), /CRON_SECRET/);
+  assert.match(read("vercel.json"), /"\/api\/cron\/call-spend"/);
+});
+
+test("Step 8: only admins change the cap, and every change says who and why", () => {
+  const a = read("src/app/admin/chat-launch/actions.ts");
+  const fn = a.slice(a.indexOf("export async function saveRelayCap"));
+  assert.match(fn, /adminContext\(\["super_admin", "admin"\]\)/);
+  assert.match(fn, /why\.length < 5/);
+  assert.match(fn, /ctx\.audit\("call_relay_cap", "settings", "call_relay_cap", \{ before: before\.value, after: value, why \}\)/);
+  const page = read("src/app/admin/chat-launch/page.tsx");
+  assert.match(page, /name="why" required minLength=\{5\}/);
+  assert.match(page, /data-cap-log/);
+  assert.match(page, /<SpendMeter /);
+});
+
+test("0078 only adds things and keeps row level security on", () => {
+  const m = read("supabase/migrations/0078_call_spend.sql").replace(/^--.*$/gm, "");
+  assert.doesNotMatch(m, /\b(drop table|drop column|rename|truncate|delete from)\b/i);
+  assert.match(m, /add column if not exists warned_steps/);
+  assert.match(m, /grant execute on function public\.mark_relay_warning\(text\) to service_role;/);
+  assert.match(read("supabase/rollback/0078_call_spend_undo.sql"), /backup_0078_undo/);
 });

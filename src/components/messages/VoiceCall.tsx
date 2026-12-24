@@ -34,6 +34,7 @@ type Signal = { id: number; sender_id: string; kind: "ringing" | "offer" | "answ
 const END_EXTRA = {
   missed: "You missed a call. You can call back.", you_declined: "Call declined.",
   helper_paused: "The call couldn't connect. The call helper is paused until next month. Your chat still works.",
+  helper_safe: "The call couldn't connect. The call helper is paused for now, to be safe. Your chat still works.",
 } as const;
 type EndNote = CallEnd | keyof typeof END_EXTRA;
 const endText = (e: EndNote) => (e in END_EXTRA ? END_EXTRA[e as keyof typeof END_EXTRA] : CALL_END_TEXT[e as CallEnd]);
@@ -163,7 +164,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     } else window.setTimeout(callsChanged, 800);
     release();
     setMuted(false); setSpeaker(false); setHint(null); setRoute(null);
-    setNote(endText(end === "failed" && passCode.current === "cap_reached" ? "helper_paused" : end));
+    setNote(endText(end === "failed" && passCode.current === "cap_reached" ? "helper_paused" : end === "failed" && passCode.current === "cap_unknown" ? "helper_safe" : end));
     go("ended");
     const was = id;
     window.setTimeout(() => { if (phaseRef.current === "ended" && callRef.current === was) { go("idle"); callRef.current = null; roleRef.current = null; } }, 4000);

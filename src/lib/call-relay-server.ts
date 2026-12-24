@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { notify } from "@/lib/notify";
 import { staffIds } from "@/lib/alerts-server";
-import { RELAY_ENV, RELAY_PASS_SECONDS, capLine, capWarning, cleanIceServers, type RelayState } from "@/lib/call-relay";
+import { RELAY_ENV, RELAY_PASS_SECONDS, capLine, capWarning, cleanIceServers, stepsPassed, type RelayState } from "@/lib/call-relay";
 
 // FLAME PH Chat calls, Phase 7 Step 7: talking to the rented call helper (Cloudflare Realtime TURN) from the SERVER only.
 // - The key (CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_KEY_API_TOKEN) is read from the server's settings and is never
@@ -70,7 +70,10 @@ export async function revokeRelayPass(username: string): Promise<boolean> {
   } catch { return false; }
 }
 
-export type RelayNumbers = { state: RelayState; used_php: number; cap_php: number; gb: number; relay_calls: number; direct_calls: number; relay_minutes: number };
+export type RelayNumbers = {
+  state: RelayState; used_php: number; cap_php: number; gb: number; pct?: number; relay_calls: number; direct_calls: number; relay_minutes: number;
+  warned_steps?: Record<string, string>;
+};
 
 /** This month's numbers, read with the server key (numbers only). */
 export async function relayNumbers(): Promise<RelayNumbers | null> {
@@ -82,21 +85,30 @@ export async function relayNumbers(): Promise<RelayNumbers | null> {
 }
 
 /**
- * Warn the owner and admins once a month at 80%, and once when the cap is reached (Inbox, phone and email, following
- * each person's own "Admin alerts" choices). Never throws.
+ * Warn the founder and admins once a month at 50%, 75% and 90% of the cap, and once when it is reached (Inbox, phone
+ * and email, following each person's own "Admin alerts" choices). Only the highest new step is sent. Never throws.
  */
-export async function warnOwnerIfNeeded(n: RelayNumbers | null): Promise<void> {
+export async function warnOwnerIfNeeded(n: RelayNumbers | null): Promise<number | null> {
   try {
-    if (!n || n.state === "ok") return;
+    if (!n || n.state === "unknown") return null;
+    const pct = typeof n.pct === "number" ? n.pct : n.cap_php > 0 ? (n.used_php / n.cap_php) * 100 : 100;
+    const passed = stepsPassed(pct, n.state);
+    if (!passed.length) return null;
     const admin = createAdminClient();
-    if (!admin) return;
-    const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date()) + "-01";
-    const col = n.state === "near" ? "warned_near_at" : "warned_reached_at";
-    // Mark first (only if not marked yet), so two calls at once can't send two warnings.
-    const { data: marked } = await admin.from("call_relay_months").update({ [col]: new Date().toISOString() })
-      .eq("month", month).is(col, null).select("month");
-    if (!marked?.length) return;
-    const text = capWarning(n.state, capLine(n.used_php, n.cap_php));
-    for (const id of await staffIds()) await notify(id, "staff", { ...text, url: "/admin/chat-launch", tag: `call-relay-${n.state}-${month}` });
-  } catch { /* a warning must never stop a call */ }
+    if (!admin) return null;
+    let send: number | null = null;
+    // Mark each passed step once (the database refuses a second mark), so two calls at once can't send two warnings.
+    for (const step of passed) {
+      if (n.warned_steps && String(step) in n.warned_steps) continue;
+      const { data } = await admin.rpc("mark_relay_warning", { p_step: String(step) });
+      if (data === true) send = step;
+    }
+    if (send === null) return null;
+    const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date());
+    const text = capWarning(send, capLine(n.used_php, n.cap_php));
+    // Inbox notice, phone alert and email (each admin's own "Admin alerts" choices decide phone and email).
+    const email = { subject: `FLAME PH: ${text.title}`, text: `${text.body}\n\nOpen Admin > Chat launch: https://flameph.org/admin/chat-launch#helper` };
+    for (const id of await staffIds()) await notify(id, "staff", { ...text, url: "/admin/chat-launch#helper", tag: `call-relay-${send}-${month}`, email });
+    return send;
+  } catch { return null; /* a warning must never stop a call */ }
 }
