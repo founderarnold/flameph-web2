@@ -126,13 +126,25 @@ export function ReactionChips({ list, me, onTap, big }: { list: Reaction[]; me: 
   for (const r of list) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
   const mine = list.find((r) => r.user_id === me)?.emoji;
   return (
-    <span className="mt-1 inline-flex flex-wrap gap-1">
+    <span className={`inline-flex flex-wrap ${big ? "mt-1 gap-1" : "relative z-10 -mt-1.5 gap-0"}`}>
       {[...counts].map(([e, n]) => (
-        <button key={e} type="button" onClick={() => onTap(e)} aria-pressed={mine === e}
-          aria-label={`${e} ${n}${mine === e ? `, ${t("chat.react_yours")}` : ""}`}
-          className={`inline-flex ${big ? "min-h-12 min-w-12 justify-center" : "min-h-8"} items-center gap-0.5 rounded-full border px-2 text-sm ${mine === e ? "border-primary bg-primary-soft" : "border-line bg-bg"}`}>
-          <span aria-hidden>{e}</span>{n > 1 && <span className="text-xs font-semibold">{n}</span>}
-        </button>
+        // Look and feel (24 Dec 2026): the chip stays small and sits on the bubble's edge, like other chat apps, but the
+        // area you can tap is 44 pixels tall.
+        big ? (
+          <button key={e} type="button" onClick={() => onTap(e)} aria-pressed={mine === e}
+            aria-label={`${e} ${n}${mine === e ? `, ${t("chat.react_yours")}` : ""}`}
+            className={`inline-flex min-h-12 min-w-12 items-center justify-center gap-0.5 rounded-full border px-2 text-sm ${mine === e ? "border-primary bg-primary-soft" : "border-line bg-bg"}`}>
+            <span aria-hidden>{e}</span>{n > 1 && <span className="text-xs font-semibold">{n}</span>}
+          </button>
+        ) : (
+          <button key={e} type="button" onClick={() => onTap(e)} aria-pressed={mine === e}
+            aria-label={`${e} ${n}${mine === e ? `, ${t("chat.react_yours")}` : ""}`}
+            className="-my-2 inline-flex min-h-11 min-w-11 items-center justify-center">
+            <span className={`inline-flex min-h-7 items-center gap-0.5 rounded-full border px-1.5 text-sm shadow-sm ${mine === e ? "border-primary bg-primary-soft" : "border-line bg-bg"}`}>
+              <span aria-hidden>{e}</span>{n > 1 && <span className="text-xs font-semibold">{n}</span>}
+            </span>
+          </button>
+        )
       ))}
     </span>
   );
@@ -159,11 +171,11 @@ export function MessageMenu(props: {
   const item = "flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm font-semibold hover:bg-bg-soft";
   return (
     <div ref={ref} role="menu" aria-label={t("chat.message_options")}
-      className={`absolute z-30 mt-1 w-64 overflow-hidden rounded-2xl border border-line bg-bg shadow-xl ${props.mine ? "right-0" : "left-0"}`}>
+      className={`absolute z-30 mt-1 w-[19rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-line bg-bg shadow-xl ${props.mine ? "right-0" : "left-0"}`}>
       <div className="flex justify-between border-b border-line px-1 py-1" role="group" aria-label={t("chat.react")}>
         {REACTIONS.map((e) => (
           <button key={e} type="button" role="menuitemradio" onClick={() => props.onReact(props.myReaction === e ? null : e)} aria-checked={props.myReaction === e}
-            aria-label={`${t("chat.react")} ${e}`} className={`grid size-9 place-items-center rounded-full text-xl ${props.myReaction === e ? "bg-primary-soft" : "hover:bg-bg-soft"}`}>{e}</button>
+            aria-label={`${t("chat.react")} ${e}`} className={`grid size-10 place-items-center rounded-full text-xl ${props.myReaction === e ? "bg-primary-soft" : "hover:bg-bg-soft"}`}>{e}</button>
         ))}
       </div>
       {props.canReply !== false && <button type="button" role="menuitem" className={item} onClick={props.onReply}><span aria-hidden>↩️</span> {t("chat.reply")}</button>}
