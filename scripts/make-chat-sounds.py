@@ -5,6 +5,8 @@ no third-party licence. They are released under CC0 1.0 (public domain) so every
 
   flame-message.mp3  "Flame spark": a tiny crackle, then three bright bell notes going up (A5, E6, A6) that ring out.
   flame-sent.mp3     "Swoosh pop": a short soft rising pop when your own message is sent.
+  flame-ring.mp3     "Flame ring" (calls, 24 Dec 2026): two bright bell trills, then a pause; loops every 3 seconds.
+  flame-ringback.mp3 The "ringing" tone the caller hears: 425 Hz for 1 second, then 3 seconds of quiet; loops.
 
 Run: python3 scripts/make-chat-sounds.py  (needs numpy and ffmpeg). Writes public/sounds/.
 """
@@ -50,8 +52,26 @@ def sent():
     return 0.5 * env * np.sin(phase)
 
 
-def save(name, s):
-    s = s / max(1e-9, np.abs(s).max()) * 0.85
+def ring():
+    total = int(3.0 * RATE)
+    s = np.zeros(total)
+    for burst in (0.0, 0.9):
+        for k in range(8):  # a trill of alternating notes, like a bell phone
+            s += bell(1318.5 if k % 2 == 0 else 987.8, 0.18, burst + k * 0.075, total, 0.5)
+    return s
+
+
+def ringback():
+    total = int(4.0 * RATE)
+    t = np.arange(int(1.0 * RATE)) / RATE
+    env = np.minimum(1, t / 0.02) * np.minimum(1, (1.0 - t) / 0.02)
+    s = np.zeros(total)
+    s[:len(t)] = 0.35 * env * np.sin(2 * np.pi * 425 * t)
+    return s
+
+
+def save(name, s, peak=0.85):
+    s = s / max(1e-9, np.abs(s).max()) * peak
     pcm = (s * 32767).astype(np.int16)
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
         with wave.open(tmp.name, "wb") as w:
@@ -66,3 +86,5 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     save("flame-message", message())
     save("flame-sent", sent())
+    save("flame-ring", ring())
+    save("flame-ringback", ringback(), peak=0.4)
