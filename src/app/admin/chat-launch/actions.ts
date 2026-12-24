@@ -37,11 +37,19 @@ const MEMBER_CODE = /^[A-Za-z0-9-]{4,40}$/;
 export async function addPilotMember(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
   const who = String(fd.get("who") ?? "").trim().slice(0, 200);
+  // Picked from the member list (one tap): the member's id, checked against the members table below.
+  const pick = String(fd.get("pick") ?? "");
   const site = fd.get("site");
   const place = String(fd.get("place") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-  if (!who || !isPilotSite(site) || place.length < 2) redirect("/admin/chat-launch?roster=missing#roster");
+  const back = pick ? "&from=list#picker" : "#roster";
+  if ((!who && !pick) || !isPilotSite(site) || place.length < 2) redirect(`/admin/chat-launch?roster=missing${back}`);
   let userId: string | null = null;
-  if (who.includes("@")) {
+  if (pick) {
+    if (/^[0-9a-f-]{36}$/i.test(pick)) {
+      const { data } = await ctx.db.from("profiles").select("id").eq("id", pick).maybeSingle();
+      userId = (data?.id as string | undefined) ?? null;
+    }
+  } else if (who.includes("@")) {
     // Same lookup as Admin > Members (first 1,000 accounts per page, up to 10 pages).
     for (let page = 1; page <= 10 && !userId; page++) {
       const { data } = await ctx.db.auth.admin.listUsers({ page, perPage: 1000 });
@@ -53,11 +61,11 @@ export async function addPilotMember(fd: FormData) {
     const { data } = await ctx.db.from("profiles").select("id").eq("member_code", who).maybeSingle();
     userId = (data?.id as string | undefined) ?? null;
   }
-  if (!userId) redirect("/admin/chat-launch?roster=not_found#roster");
+  if (!userId) redirect(`/admin/chat-launch?roster=not_found${back}`);
   const { error } = await ctx.db.from("chat_pilot_members").upsert({ user_id: userId, site, place, added_by: ctx.user.id, added_at: new Date().toISOString(), removed_at: null });
-  if (error) redirect("/admin/chat-launch?roster=error#roster");
-  await ctx.audit("chat_pilot_add", "chat_pilot_members", userId, { site, place });
-  redirect("/admin/chat-launch?roster=added#roster");
+  if (error) redirect(`/admin/chat-launch?roster=error${back}`);
+  await ctx.audit("chat_pilot_add", "chat_pilot_members", userId, { site, place, from_list: Boolean(pick) });
+  redirect(`/admin/chat-launch?roster=added${back}`);
 }
 
 /** Take one person out of the pilot. Their row stays (marked removed) so the pilot numbers still add up. */
