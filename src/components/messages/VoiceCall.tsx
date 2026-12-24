@@ -21,6 +21,9 @@ import { createClient } from "@/lib/supabase/browser";
 import { TAP_FOR_SOUND, showCallAlert, startRing, unlockCallSound } from "@/lib/call-sound";
 import { useCallSoundReady } from "@/components/messages/IncomingCalls";
 import { CALLS_CHANGED_EVENT } from "@/lib/call-lines";
+import { CallHelpCard } from "@/components/messages/CallHelpCard";
+import { useChatT } from "@/components/messages/ChatLanguage";
+import { blockAfterMic, blockBefore, helpLang, isInAppBrowser, isNetworkError, readAbilities, type CallBlock } from "@/lib/call-help";
 import { RELAY_PASS_WAIT_MS, wentThroughHelper, type RelayPass } from "@/lib/call-relay";
 import {
   CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CONNECT_SECONDS, DIRECT_ICE_SERVERS, LOST_SECONDS, RING_SECONDS,
@@ -94,8 +97,10 @@ function alertOther(callId: string, kind: "ring" | "missed") {
   void fetch("/api/calls/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: callId, kind }) }).catch(() => {});
 }
 
-export function VoiceCall({ conversationId, me, otherName, permission, relayOn = false }: {
+export function VoiceCall({ conversationId, me, otherName, permission, relayOn = false, helpOn = false }: {
   conversationId: string; me: string; otherName: string;
+  /** The "Browser help" switch (Step 9): when a call can't start here, show the help card instead of a one-line note. */
+  helpOn?: boolean;
   /** The "Call helper" switch is on for this person (Admin > Chat launch). The server checks again. */
   relayOn?: boolean;
   /** call_permission() for this chat, checked when the page loaded (0075). */
@@ -104,6 +109,8 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   const supabase = useMemo(() => createClient(), []);
   const [phase, setPhase] = useState<Phase>("idle");
   const [note, setNote] = useState<string | null>(null);
+  const [help, setHelp] = useState<CallBlock | null>(null);
+  const { lang } = useChatT();
   // Where the person tapped Call: the note (for example "isn't in the call test yet") shows next to that button.
   const [from, setFrom] = useState<"top" | "bottom">("top");
   const [muted, setMuted] = useState(false);
@@ -290,18 +297,33 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   const call = async () => {
     if (!supabase || phaseRef.current !== "idle") return;
     setNote(null);
+    setHelp(null);
     go("checking");
-    const { data: answer } = await supabase.rpc("call_permission", { p_conversation: conversationId, p_kind: "voice" });
+    // Step 9: check what this browser can really do first (this never asks for the microphone).
+    const able = helpOn ? await readAbilities() : null;
+    if (able && !able.online) { setHelp("no_connection"); go("idle"); return; }
+    const { data: answer, error: permError } = await supabase.rpc("call_permission", { p_conversation: conversationId, p_kind: "voice" });
+    if (helpOn && permError && isNetworkError(permError.message)) { setHelp("no_connection"); go("idle"); return; }
     const denied = callDeniedText(answer);
     if (denied) { setNote(denied); go("idle"); return; }
+    const before = able ? blockBefore(able) : null;
+    if (before) { setHelp(before); go("idle"); return; }
     if (!supported()) { setNote(CALL_END_TEXT.no_support); go("idle"); return; }
     go("mic");
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia(CALL_MEDIA); }
-    catch (e) { setNote(CALL_END_TEXT[micErrorEnd(e)]); go("idle"); return; }
+    catch (e) {
+      const after = helpOn ? blockAfterMic(e, isInAppBrowser(navigator.userAgent)) : null;
+      if (after) setHelp(after); else setNote(CALL_END_TEXT[micErrorEnd(e)]);
+      go("idle"); return;
+    }
     streamRef.current = stream;
     const { data: id, error } = await supabase.rpc("start_call", { p_conversation: conversationId });
-    if (error || typeof id !== "string") { release(); setNote(callErrorText(error?.message)); go("idle"); return; }
+    if (error || typeof id !== "string") {
+      release();
+      if (helpOn && isNetworkError(error?.message)) setHelp("no_connection"); else setNote(callErrorText(error?.message));
+      go("idle"); return;
+    }
     callRef.current = id; roleRef.current = "caller"; endedRef.current = false;
     const { data: row } = await supabase.from("calls").select("status, end_reason").eq("id", id).maybeSingle();
     if (row?.status === "ended") { finish(row.end_reason === "busy" ? "busy" : "failed", null, false); if (row.end_reason === "busy") alertOther(id, "missed"); return; }
@@ -336,11 +358,16 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   const answer = async () => {
     const id = callRef.current;
     if (!supabase || !id || phaseRef.current !== "incoming") return;
-    if (!supported()) { finish("no_support", "failed", true); return; }
+    if (!supported()) { finish("no_support", "failed", true); if (helpOn) setHelp("cant_call"); return; }
     go("mic");
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia(CALL_MEDIA); }
-    catch (e) { finish(micErrorEnd(e), "failed", true); return; }
+    catch (e) {
+      finish(micErrorEnd(e), "failed", true);
+      const after = helpOn ? blockAfterMic(e, isInAppBrowser(navigator.userAgent)) : null;
+      if (after) setHelp(after);
+      return;
+    }
     if (endedRef.current) { stream.getTracks().forEach((t) => t.stop()); return; }
     streamRef.current = stream;
     const { data: ok, error } = await supabase.rpc("answer_call", { p_call: id });
@@ -505,6 +532,9 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
           <button type="button" onClick={() => setNote(null)} aria-label="Close" className="grid min-h-11 min-w-11 place-items-center">✕</button>
         </p>
       )}
+      {help && phase !== "incoming" && typeof document !== "undefined" && createPortal(
+        <CallHelpCard block={help} conversationId={conversationId} lang={helpLang(lang)}
+          onClose={() => setHelp(null)} onRetry={() => { setFrom("top"); void call(); }} />, document.body)}
       <audio ref={audioRef} autoPlay playsInline hidden />
       {/* The call screen sits directly on the page body, above the site bars, so nothing can cover End or Mute. */}
       {open && typeof document !== "undefined" && createPortal(

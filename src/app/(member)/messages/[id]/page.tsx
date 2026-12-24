@@ -148,7 +148,7 @@ export default async function ConversationPage({ params, searchParams }: { param
             </div>
           );
         })()}
-        {showCall && <VoiceCall conversationId={id} me={user.id} otherName={name} permission={String(callAnswer)} relayOn={sw.on.call_relay} />}
+        {showCall && <VoiceCall conversationId={id} me={user.id} otherName={name} permission={String(callAnswer)} relayOn={sw.on.call_relay} helpOn={sw.on.call_browser_help} />}
       </header>
       {investor && <InvestorWarning compact />}
 

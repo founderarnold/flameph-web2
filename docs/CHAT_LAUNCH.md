@@ -157,3 +157,13 @@ has no rights on it. Undo: `supabase/rollback/0074_call_switches_undo.sql` (copi
 - **Changing the cap:** admins only, and a reason (5 to 200 letters) is required. Who, before, after and why go in the
   audit log, and the last 5 changes show on the card.
 - **Undo:** `supabase/rollback/0078_call_spend_undo.sql` (keeps a copy in `backup_0078_undo`).
+
+## 9. Browser help card (Phase 7 Step 9, no database change)
+
+- **Switch:** "Browser help card" in Admin > Chat launch (`call_browser_help`), starts **Off**. Off = the old one-line note.
+- **When:** only after the person taps Call (or Answer). We check what the browser can do (microphone and call support,
+  secure page, internet, the microphone answer already given). This never asks for the microphone.
+- **Three kinds:** can't do calls here (Open FLAME PH CHAT, Copy link, the app's "Open in browser" steps), microphone off
+  (steps to allow it, Try again), no internet (Try again). All have "Continue messaging". English and Filipino.
+- **Link:** only `/messages/<chat id>` on this site. Signed out, it goes to sign-in and back to the same chat. It never
+  starts a call by itself. Open FLAME PH CHAT uses a Chrome link on Android and Safari's link on iPhone, only on tap.
