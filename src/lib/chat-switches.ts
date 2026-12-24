@@ -28,7 +28,7 @@ export const CHAT_SWITCH_NAMES = Object.keys(CHAT_SWITCHES) as ChatSwitchName[];
  */
 export const CALL_SWITCHES = {
   voice_calls: { phase: "Phase 7 · Calls", label: "One-to-one voice calls (two people who already chat)", off: "No call button. Text chat works as usual.", note: "Built (Step 5). Use Pilot only to test with a few people first. Calls ring only while the other person has that chat open (ringing anywhere comes in Step 6).", locked: false },
-  call_relay: { phase: "Phase 7 · Calls", label: "Call helper (rented relay) for phones that can't connect directly", off: "Calls only work when the two phones can reach each other directly. Nothing is spent.", note: "Not built yet: needs the Cloudflare setting first (plan Step 7). Keep this Off until then.", locked: false },
+  call_relay: { phase: "Phase 7 · Calls", label: "Call helper (rented relay) for phones that can't connect directly", off: "Calls only work when the two phones can reach each other directly. Nothing is spent.", note: "Built (Step 7). Uses the rented Cloudflare call helper only when two phones can't connect directly, and stops at your monthly cap (see Call helper below). Press \"Test the call helper\" before turning it on.", locked: false },
   video_calls: { phase: "Phase 7 · Higher tier", label: "Video calls", off: "Voice only. The camera never turns on.", note: "Locked until you approve the higher-tier rules and the cost (plan Step 15).", locked: true },
   group_calls: { phase: "Phase 7 · Higher tier", label: "Group calls", off: "One-to-one calls only.", note: "Locked until you approve the higher-tier rules and the cost (plan Step 15).", locked: true },
 } as const;

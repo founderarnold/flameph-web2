@@ -112,7 +112,7 @@ Four more switches on Admin > Chat launch, under **Calls (Phase 7)**. All start 
 | Switch | What it covers | Notes |
 |---|---|---|
 | `voice_calls` | One-to-one voice calls between two people who already chat | Not built yet (Call button comes in Step 5). Keep Off. |
-| `call_relay` | The rented call helper (Cloudflare TURN) for phones that can't connect directly | Needs the Cloudflare setting first (Step 7). Keep Off. |
+| `call_relay` | The rented call helper (Cloudflare TURN) for phones that can't connect directly | Built in Step 7 (see section 7). Press "Test the call helper" before turning it on. |
 | `video_calls` | Video calls | **Locked off** (screen and database) until the owner approves the higher-tier rules and cost (Step 15). |
 | `group_calls` | Group calls | **Locked off**, same. |
 
@@ -123,3 +123,23 @@ ended, the length, how it ended, and direct or relay. Never sound, recordings, p
 Row level security is on; a member reads only their own calls; nobody writes rows from the website yet; the server key
 has no rights on it. Undo: `supabase/rollback/0074_call_switches_undo.sql` (copies the call history to
 `backup_0074_undo` first).
+
+## 7. Call helper and monthly cap (Phase 7 Step 7, database update 0077)
+
+- **Settings (owner enters the values):** `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_KEY_API_TOKEN` in Vercel >
+  flameph-web2 > Settings > Environment Variables (Production and Preview), then Redeploy. The values are read only on
+  the server (`src/lib/call-relay-server.ts`) and are never sent to a phone, saved or logged.
+- **Pass:** `POST /api/calls/relay-pass {call}` gives a 2-hour helper pass only to a signed-in person in that call
+  (read with their own sign-in), while it rings or was just answered, when the 0075 rules still say ok, the
+  `call_relay` switch is on for them, and the month is under the cap. The pass is cancelled when the call ends.
+- **Direct first:** phones get STUN + the pass and let the browser pick (phone to phone always wins when it works).
+  After connecting, the phone reads the TYPE of the chosen route and calls `set_call_route(call, 'relay')`.
+- **Numbers only:** `call_relay_months` (admin read only): direct calls, helper calls, helper seconds per month.
+- **Cap:** settings row `call_relay_cap` (₱500, admin only). `call_relay_state()` = ok / near (80%) / reached.
+  Estimate: helper seconds × 100 kbit/s × 2 phones, USD 0.05/GB, ₱60/USD, Cloudflare's free 1,000 GB ignored.
+  At reached: no new passes; phone-to-phone calls and text chat keep working. Admins get one warning at 80% and one
+  at the cap (Inbox, phone, email).
+- **Test:** Admin > Chat launch > "Test the call helper" connects two test lines in the admin's own browser, forced
+  through the helper (works with the switch Off). Admins can also force their own real call through the helper by
+  setting `localStorage.flame_call_test_relay = "1"` in that browser.
+- **Undo:** `supabase/rollback/0077_call_relay_undo.sql` (copies the monthly numbers to `backup_0077_undo` first).

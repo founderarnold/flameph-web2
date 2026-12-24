@@ -37,7 +37,8 @@ export function callDeniedText(answer: unknown): string | null {
 /**
  * Where a phone asks "what is my address on the internet?" before connecting straight to the other phone (STUN).
  * It only answers that question: the voice never goes through it. Cloudflare's public STUN address needs no account
- * and no key. Relay (TURN) servers are added in Step 7, behind the "Call helper" switch and the monthly cap.
+ * and no key. The call helper (relay, TURN) passes are added per call in Step 7 (src/lib/call-relay.ts), behind the
+ * "Call helper" switch and the monthly cap.
  */
 export const DIRECT_ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.cloudflare.com:3478" }];
 

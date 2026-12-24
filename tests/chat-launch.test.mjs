@@ -155,7 +155,7 @@ test("admin screen: founder and admins only, with the targets and the undo steps
   const page = read("src/app/admin/chat-launch/page.tsx");
   const actions = read("src/app/admin/chat-launch/actions.ts");
   assert.match(page, /adminContext\(\["super_admin", "admin"\]\)/);
-  assert.equal((actions.match(/adminContext\(\["super_admin", "admin"\]\)/g) ?? []).length, 4);
+  assert.equal((actions.match(/adminContext\(\["super_admin", "admin"\]\)/g) ?? []).length, 5);  // + the call helper cap (Phase 7 Step 7)
   assert.match(actions, /revalidateTag\("settings"\)/);
   assert.match(actions, /ctx\.audit\("chat_switches"/);
   assert.match(page, /Turn everything back to today/);
