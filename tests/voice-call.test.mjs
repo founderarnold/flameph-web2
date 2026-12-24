@@ -65,7 +65,7 @@ test("the phone icon shows only while calls are on for this person, in a one-to-
   assert.equal(showCallButton("not_in_pilot"), true);   // pilot member, other person not in the test: tapping explains
   for (const a of ["calls_off", "not_in_chat", "blocked", "not_signed_in", null, undefined, "x"]) assert.equal(showCallButton(a), false, String(a));
   assert.match(page, /sw\.on\.voice_calls && !blocked/);
-  assert.match(page, /<VoiceCall /);
+  assert.match(page, /<CallSlotButton /); // Step 11: the call box lives in the site frame (CallDock)
   assert.doesNotMatch(read("src/app/(member)/messages/g/[id]/page.tsx"), /VoiceCall/);
 });
 

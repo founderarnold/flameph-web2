@@ -1,14 +1,18 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createPlainClient, type SupabaseClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { authCookieDomain } from "@/lib/chat-app";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, hasSupabase } from "@/lib/env";
 
 /** Supabase client bound to the visitor's session cookies. Returns null when Supabase is not configured. */
 export async function createClient(): Promise<SupabaseClient | null> {
   if (!hasSupabase) return null;
-  const cookieStore = await cookies();
+  const [cookieStore, head] = await Promise.all([cookies(), headers()]);
+  // Step 11: one sign-in pass for flameph.org and chat.flameph.org (only when NEXT_PUBLIC_AUTH_COOKIE_DOMAIN is set).
+  const domain = authCookieDomain(head.get("host"));
   return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    ...(domain ? { cookieOptions: { domain } } : {}),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (list) => {

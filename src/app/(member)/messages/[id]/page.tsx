@@ -21,7 +21,8 @@ import { ChatLangPicker, ChatWordsProvider } from "@/components/messages/ChatLan
 import { getChatWords, translateConfigured } from "@/lib/chat-words-server";
 import { LINK_SITE_NAMES, isLinkSource } from "@/lib/partner-links";
 import { myChatSwitches } from "@/lib/chat-switches-server";
-import { CallNearSend, VoiceCall } from "@/components/messages/VoiceCall";
+import { CallNearSend } from "@/components/messages/VoiceCall";
+import { CallSlotButton } from "@/components/messages/CallDock";
 import { showCallButton } from "@/lib/calls";
 import { CALL_LOG_COLS, type CallLog } from "@/lib/call-lines";
 
@@ -149,7 +150,8 @@ export default async function ConversationPage({ params, searchParams }: { param
             </div>
           );
         })()}
-        {showCall && <VoiceCall conversationId={id} me={user.id} otherName={name} permission={String(callAnswer)} relayOn={sw.on.call_relay} helpOn={sw.on.call_browser_help} />}
+        {/* Step 11: the call box itself lives in the site frame (CallDock), so moving to another page keeps the call. */}
+        {showCall && <CallSlotButton conversationId={id} me={user.id} otherName={name} permission={String(callAnswer)} relayOn={sw.on.call_relay} helpOn={sw.on.call_browser_help} />}
       </header>
       {investor && <InvestorWarning compact />}
 

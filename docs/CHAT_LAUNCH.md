@@ -179,3 +179,24 @@ has no rights on it. Undo: `supabase/rollback/0074_call_switches_undo.sql` (copi
   "not in chat"; a team chat gets "continues on the other site". A Call link opens the chat with "Tap Call"; it never
   starts a call. New chats are normal message requests (no one is marked accepted).
 - **Undo:** `supabase/rollback/0079_partner_chat_links_undo.sql`.
+
+## 11. chat.flameph.org, the full chat app (Phase 7 Step 11, no database change)
+
+- **What it is:** the same website at a second address. Same sign-in, same database, same chats, unread counts and
+  call history. Nothing is copied. On `chat.*` the middleware marks the request (`x-flame-chat-app`), short addresses
+  map to the /messages pages (`/c/<chat>`, `/g/<group>`, `/calls`, `/settings`), and other site pages go to flameph.org.
+- **Switch:** "Full chat app" in Admin > Chat launch (`full_chat_app`), starts **Off**. Off = chat.flameph.org shows a
+  short "coming soon" page and flameph.org/messages has no link to it.
+- **Shared sign-in:** `NEXT_PUBLIC_AUTH_COOKIE_DOMAIN` (`.flameph.org`) puts the sign-in pass on the whole domain. A
+  member's old pass moves over on their next visit. Log out on either address ends the sign-in on both.
+- **Calls:** the call box lives in the site frame (`CallDock`), so moving between chat pages keeps the call going. A
+  "Make small" bar keeps Mute and End in reach. Moving to the other address during a call opens a new tab.
+- **Owner steps (owner does these, in this order):**
+  1. Vercel > flameph-web2 > Settings > Domains: add `chat.flameph.org`.
+  2. Domain registrar DNS: add the record Vercel shows (CNAME `chat` -> `cname.vercel-dns.com`).
+  3. Vercel > Settings > Environment Variables (Production): `NEXT_PUBLIC_AUTH_COOKIE_DOMAIN` = `.flameph.org`,
+     `NEXT_PUBLIC_CHAT_APP_URL` = `https://chat.flameph.org`. Redeploy.
+  4. Supabase > Authentication > URL Configuration > Redirect URLs: add `https://chat.flameph.org/**`.
+  5. Admin > Chat launch: "Full chat app" to Pilot, test, then Everyone.
+- **Undo:** switch Off. To stop sharing the sign-in, remove `NEXT_PUBLIC_AUTH_COOKIE_DOMAIN` and redeploy (members sign
+  in once more).

@@ -212,6 +212,7 @@
     "/messages/g/[id]/info": "A group's members, join requests, invite link and alerts; opened from Members in the group chat.",
     "/messages/new-group": "Make a group chat; opened from New group in Messages > Groups.",
     "/messages/join/[code]": "An invite link to a group chat, shared by its admins.",
+    "/messages/settings": "Chat settings: sounds, chat language, phone alerts, call history and log out; opened from Settings in FLAME PH CHAT.",
     "/messages/calls": "Call history: your voice calls, missed calls and Call back; opened from Calls in Messages.",
     "/messages/team": "Team inbox: customer chats for a business, answered by its team; opened from Team inbox in Messages.",
     "/messages/team/[id]": "One customer chat on the business's side; opened from the Team inbox.",

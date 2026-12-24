@@ -31,6 +31,7 @@ export const CALL_SWITCHES = {
   call_relay: { phase: "Phase 7 · Calls", label: "Call helper (rented relay) for phones that can't connect directly", off: "Calls only work when the two phones can reach each other directly. Nothing is spent.", note: "Built (Step 7). Uses the rented Cloudflare call helper only when two phones can't connect directly, and stops at your monthly cap (see Call helper below). Press \"Test the call helper\" before turning it on.", locked: false },
   call_browser_help: { phase: "Phase 7 · Calls", label: "Browser help card when a call can't start (Facebook/Messenger browser, microphone off, no internet)", off: "A one-line note instead: \"Calls don't work in this browser. Open FLAME PH in Chrome or Safari.\"", note: "Built (Step 9). Shows Open FLAME PH CHAT, Copy link, the app's \"Open in browser\" steps and Continue messaging, in English and Filipino. Never redirects by itself.", locked: false },
   quick_inbox: { phase: "Phase 7 · Calls", label: "Quick inbox: quick reply and Call from the Messages list, and \"Message\"/\"Call\" links from MarketplacePH, NegosyoDepot and Manager's Pizza", off: "Messages works as before. The partner sites show no FLAME PH Message or Call links.", note: "Built (Step 10). The links open the FLAME PH chat with the same person, using their FLAME PH sign-in. Calls never start by themselves.", locked: false },
+  full_chat_app: { phase: "Phase 7 · Calls", label: "Full chat app at chat.flameph.org (same sign-in, same chats)", off: "chat.flameph.org shows a short \"coming soon\" page with a link back to Messages. flameph.org/messages works as before.", note: "Built (Step 11). Needs chat.flameph.org added in Vercel first (see docs/CHAT_LAUNCH.md section 11). It is the same site and the same chats, never a copy.", locked: false },
   video_calls: { phase: "Phase 7 · Higher tier", label: "Video calls", off: "Voice only. The camera never turns on.", note: "Locked until you approve the higher-tier rules and the cost (plan Step 15).", locked: true },
   group_calls: { phase: "Phase 7 · Higher tier", label: "Group calls", off: "One-to-one calls only.", note: "Locked until you approve the higher-tier rules and the cost (plan Step 15).", locked: true },
 } as const;
@@ -48,7 +49,7 @@ export type ChatSwitchesOn = Record<SwitchName, boolean>;
 /** Today's chat: every phase for everyone, measuring off, every call switch off. Also what an unknown or missing value means. */
 export const DEFAULT_CHAT_MODES: ChatModes = {
   live: "everyone", hub: "everyone", comforts: "everyone", groups: "everyone", team: "everyone", languages: "everyone", metrics: "off",
-  voice_calls: "off", call_relay: "off", call_browser_help: "off", quick_inbox: "off", video_calls: "off", group_calls: "off",
+  voice_calls: "off", call_relay: "off", call_browser_help: "off", quick_inbox: "off", full_chat_app: "off", video_calls: "off", group_calls: "off",
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);

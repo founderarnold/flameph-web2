@@ -16,6 +16,7 @@
 //   call lines and call history come in Step 6.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { setActiveCall } from "@/lib/call-dock";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 import { TAP_FOR_SOUND, showCallAlert, startRing, unlockCallSound } from "@/lib/call-sound";
@@ -42,7 +43,7 @@ const END_EXTRA = {
 type EndNote = CallEnd | keyof typeof END_EXTRA;
 const endText = (e: EndNote) => (e in END_EXTRA ? END_EXTRA[e as keyof typeof END_EXTRA] : CALL_END_TEXT[e as CallEnd]);
 
-function PhoneIcon({ size = 22 }: { size?: number }) {
+export function PhoneIcon({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
@@ -97,8 +98,11 @@ function alertOther(callId: string, kind: "ring" | "missed") {
   void fetch("/api/calls/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: callId, kind }) }).catch(() => {});
 }
 
-export function VoiceCall({ conversationId, me, otherName, permission, relayOn = false, helpOn = false }: {
+export function VoiceCall({ conversationId, me, otherName, permission, relayOn = false, helpOn = false, docked = false }: {
   conversationId: string; me: string; otherName: string;
+  /** Step 11: this box lives in the site frame (CallDock), so the call goes on while pages change. The phone icon at
+   *  the top of the chat is drawn by the chat page (CallSlotButton); notes float at the top of the screen. */
+  docked?: boolean;
   /** The "Browser help" switch (Step 9): when a call can't start here, show the help card instead of a one-line note. */
   helpOn?: boolean;
   /** The "Call helper" switch is on for this person (Admin > Chat launch). The server checks again. */
@@ -118,6 +122,8 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   const [hint, setHint] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [route, setRoute] = useState<"direct" | "relay" | null>(null);
+  // Step 11: the call screen can be made small (a bar at the top) to look at other chats or pages during the call.
+  const [small, setSmall] = useState(false);
   const soundReady = useCallSoundReady();
 
   const phaseRef = useRef<Phase>("idle");
@@ -512,20 +518,28 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   }, [phase, otherName, conversationId]);
 
   const open = phase !== "idle" && phase !== "checking";
+  // Step 11: tell the site frame a call is going on, so the box stays while pages change (and links to the other
+  // address open a new tab). The call is "going on" from asking for the microphone until it ends.
+  const live = open && phase !== "ended";
+  useEffect(() => { setActiveCall(conversationId, live); if (!live) setSmall(false); }, [conversationId, live]);
+  useEffect(() => () => setActiveCall(conversationId, false), [conversationId]);
+  const canShrink = live && phase !== "incoming" && phase !== "mic";
   const status = phase === "connected" ? callClock(seconds) : phase === "ended" ? note ?? CALL_END_TEXT.hung_up : CALL_PHASE_TEXT[phase === "idle" ? "checking" : phase];
   const round = "inline-flex flex-col items-center justify-center gap-1 rounded-full font-semibold";
 
   return (
     <>
-      <button type="button" onClick={() => { setFrom("top"); void call(); }} disabled={phase !== "idle"}
-        aria-label={`Voice call ${otherName}`} title="Voice call"
-        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-primary hover:border-primary disabled:opacity-50">
-        <PhoneIcon />
-      </button>
-      {note && phase === "idle" && from === "top" && (
+      {!docked && (
+        <button type="button" onClick={() => { setFrom("top"); void call(); }} disabled={phase !== "idle"}
+          aria-label={`Voice call ${otherName}`} title="Voice call"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-primary hover:border-primary disabled:opacity-50">
+          <PhoneIcon />
+        </button>
+      )}
+      {note && phase === "idle" && from === "top" && !docked && (
         <p role="status" className="basis-full text-sm text-muted">{note}</p>
       )}
-      {note && phase === "idle" && from === "bottom" && (
+      {note && phase === "idle" && (from === "bottom" || docked) && (
         <p role="status" data-call-note="bottom"
           className="card fixed inset-x-3 top-20 z-40 mx-auto flex max-w-xl items-center gap-2 p-3 text-sm font-semibold shadow-lg">
           <span className="min-w-0 flex-1">{note}</span>
@@ -537,7 +551,27 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
           onClose={() => setHelp(null)} onRetry={() => { setFrom("top"); void call(); }} />, document.body)}
       <audio ref={audioRef} autoPlay playsInline hidden />
       {/* The call screen sits directly on the page body, above the site bars, so nothing can cover End or Mute. */}
-      {open && typeof document !== "undefined" && createPortal(
+      {open && small && canShrink && typeof document !== "undefined" && createPortal(
+        <div role="status" data-call-bar data-call-phase={phase}
+          className="fixed inset-x-0 top-0 z-[60] flex items-center gap-2 bg-[#14213d] px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white shadow-lg">
+          <button type="button" onClick={() => setSmall(false)} data-call-restore className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left">
+            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ok"><PhoneIcon size={18} /></span>
+            <span className="min-w-0">
+              <span className="block truncate font-semibold">{otherName}</span>
+              <span className="block text-xs tabular-nums text-white/80" data-call-status>{status} · tap to open</span>
+            </span>
+          </button>
+          <button type="button" onClick={toggleMute} aria-pressed={muted} aria-label={muted ? "Unmute" : "Mute"}
+            className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${muted ? "bg-white text-[#14213d]" : "bg-white/15"}`}>
+            <span aria-hidden>{muted ? "🔇" : "🎙️"}</span>
+          </button>
+          <button type="button" onClick={hangUp} aria-label="End call" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-danger">
+            <span className="rotate-[135deg]"><PhoneIcon size={20} /></span>
+          </button>
+        </div>,
+        document.body,
+      )}
+      {open && !(small && canShrink) && typeof document !== "undefined" && createPortal(
         <div role="dialog" aria-modal="true" aria-labelledby="call-name" data-call-phase={phase}
           className="fixed inset-0 z-[60] flex flex-col items-center justify-between bg-[#14213d] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))] text-white">
           <div className="flex flex-col items-center gap-3 text-center">
@@ -549,6 +583,10 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
             <p className="text-sm text-white/70" data-call-route={route ?? undefined}>
               Voice call · the camera is never used{phase === "connected" && route === "relay" ? " · through the FLAME PH call helper" : ""}
             </p>
+            {canShrink && (
+              <button type="button" onClick={() => setSmall(true)} data-call-minimize
+                className="min-h-11 rounded-full bg-white/15 px-4 text-sm font-semibold">Make small · keep talking while you look around</button>
+            )}
             {phase === "incoming" && !soundReady && <p className="text-sm text-white/80" data-tap-for-sound>{TAP_FOR_SOUND}</p>}
             {phase === "calling" && (
               <p className="max-w-[20rem] text-sm text-white/80" data-call-hint>Their phone rings only while FLAME PH is open on it. If nothing happens, send a message: &quot;Open our chat, I&apos;m calling.&quot;</p>
