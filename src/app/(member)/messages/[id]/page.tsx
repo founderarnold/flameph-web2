@@ -12,6 +12,7 @@ import { setConversationSetting, type LiveMessage } from "@/app/account/message-
 import type { Reaction } from "@/components/messages/ChatExtras";
 import { setBlock } from "@/app/account/people-actions";
 import { memberCards } from "@/lib/people";
+import { memberPhotos } from "@/lib/business-card";
 import { noteText } from "@/lib/people-rules";
 import { LIVE_COLS, LIVE_COLS_V3, MSG_ERRORS, TOPICS, isRequest, isTopic, myReadAt, otherMember, theirReadAt, topicText, type ChatSetting, type Conversation, type MessageTopic } from "@/lib/messages";
 import { NO_MONEY_EN as NO_MONEY } from "@/lib/legal-text";
@@ -85,6 +86,9 @@ export default async function ConversationPage({ params, searchParams }: { param
   const senderNames = Object.fromEntries(staffIds.map((x) => [x, firstName(staffCards.get(x)?.name)]).filter(([, v]) => v !== "Teammate"));
   const card = cards.get(other);
   const name = business?.name ?? card?.name ?? "FLAME PH member";
+  // The other member's photo in the top bar (0064 member_photos; initials before that or with no photo).
+  const photo = business ? null : (await memberPhotos(supabase, [other])).get(other) ?? null;
+  const profileHref = business ? `/directory/${business.slug}` : card?.slug ? `/members/${card.slug}` : null;
   const blocked = Boolean(blockedEither);
   const seen = theirReadAt(c, user.id);
   const err = sp.error ? MSG_ERRORS[sp.error] ?? MSG_ERRORS.failed : null;
@@ -113,18 +117,32 @@ export default async function ConversationPage({ params, searchParams }: { param
   return (
     <ChatWordsProvider lang={lang} words={words}>
     <div className="mx-auto max-w-2xl space-y-3">
-      <Link href="/messages" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary"><span aria-hidden>←</span> {t("chat.messages")}</Link>
-      <header className="card flex flex-wrap items-center gap-3 p-3">
-        <Avatar name={name} size={44} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold">{name}</h1>
-          {business ? <>
-            <p className="text-sm text-muted">{t("chat.business_chat_staff", { name: business.name })}</p>
-            <Link href={`/directory/${business.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">{t("chat.see_business")}</Link>
-          </> : card?.slug ? <Link href={`/members/${card.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">{t("chat.see_their_page")}</Link>
-            : <p className="text-sm text-muted">{[card?.sector, card?.city].filter(Boolean).join(" · ") || "FLAME PH member"}</p>}
-          {investor && <InvestorBadge label={investor} />}
-        </div>
+      {/* Look and feel (24 Dec 2026): one bar like other chat apps — Back, photo, name (tap for their page), then Call.
+          It stays at the top while the chat scrolls. */}
+      <header className="card sticky top-[var(--shell-top,3.5rem)] z-30 flex items-center gap-2 p-2 shadow-[0_-12px_0_0_var(--bg),0_2px_6px_rgba(0,0,0,0.08)]">
+        <Link href="/messages" aria-label={t("chat.messages")} title={t("chat.messages")}
+          className="grid size-12 shrink-0 place-items-center rounded-full text-2xl font-bold text-primary hover:bg-bg-soft"><span aria-hidden>←</span></Link>
+        <Avatar name={name} src={photo} size={44} />
+        {(() => {
+          const who = (
+            <>
+              <h1 className="truncate text-lg font-bold leading-tight">{name}{profileHref && <span aria-hidden className="font-normal text-muted"> ›</span>}</h1>
+              <p className="truncate text-sm text-muted">
+                {business ? t("chat.business_chat_staff", { name: business.name }) : [card?.sector, card?.city].filter(Boolean).join(" · ") || "FLAME PH member"}
+              </p>
+            </>
+          );
+          return (
+            <div className="min-w-0 flex-1">
+              {profileHref
+                ? <Link href={profileHref} title={business ? t("chat.see_business") : t("chat.see_their_page")} className="block min-h-12 rounded-xl py-0.5 hover:bg-bg-soft">
+                    {who}<span className="sr-only">{business ? t("chat.see_business") : t("chat.see_their_page")}</span>
+                  </Link>
+                : <div className="py-0.5">{who}</div>}
+              {investor && <InvestorBadge label={investor} />}
+            </div>
+          );
+        })()}
         {showCall && <VoiceCall conversationId={id} me={user.id} otherName={name} permission={String(callAnswer)} />}
       </header>
       {investor && <InvestorWarning compact />}
@@ -145,10 +163,10 @@ export default async function ConversationPage({ params, searchParams }: { param
 
       {/* Quick starts (owner, 14 Dec 2026): fill the box for an inquiry or an order; the member edits it before sending. */}
       {!blocked && (
-        <div className="flex flex-wrap gap-2" aria-label={t("chat.quick_start")}>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label={t("chat.quick_start")}>
           {(Object.keys(TOPICS) as MessageTopic[]).map((k) => (
             <Link key={k} href={`${here}?topic=${k}#write`} replace scroll={false} aria-current={topic === k ? "true" : undefined}
-              className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-semibold ${topic === k ? "border-primary bg-primary-soft text-primary" : "border-line hover:border-primary"}`}>
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3 text-sm font-semibold ${topic === k ? "border-primary bg-primary-soft text-primary" : "border-line hover:border-primary"}`}>
               <span aria-hidden>{TOPICS[k].icon}</span>{t(`chat.topic_${k}`)}
             </Link>
           ))}

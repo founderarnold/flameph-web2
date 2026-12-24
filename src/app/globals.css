@@ -229,3 +229,12 @@ input[type="file"] { max-width: 100%; }
 /* FLAME PH Chat (Phase 1): the message box sits just above the phone bottom bar, and drops to the bottom of the screen
    while the keyboard is open (the bar hides itself then, see MemberTabsNav useTyping). */
 body:has(nav[data-shell="bottom-bar"][data-typing]) [data-chat-composer] { bottom: 0; }
+
+/* Chat "is typing" (look and feel, 24 Dec 2026): three dots that rise in turn, inside a bubble on the other person's side. */
+.chat-typing > span { width: 7px; height: 7px; border-radius: 9999px; background: var(--fg-muted); opacity: .5; animation: chat-typing 1.2s infinite ease-in-out; }
+.chat-typing > span:nth-child(2) { animation-delay: .15s; }
+.chat-typing > span:nth-child(3) { animation-delay: .3s; }
+@keyframes chat-typing { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-4px); opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .chat-typing > span { animation: none; } }
+/* In a chat, the floating FLAME AI button would sit on top of the write box and the Call button: hide it there. */
+body:has([data-chat-composer]) [data-fab="flame-ai"] { display: none; }
