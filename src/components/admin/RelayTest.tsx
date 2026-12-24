@@ -14,6 +14,11 @@ type Result =
 const WHY: Record<string, string> = {
   not_set: "The two Cloudflare settings are not on the website yet (CLOUDFLARE_TURN_KEY_ID and CLOUDFLARE_TURN_KEY_API_TOKEN in Vercel > flameph-web2 > Settings > Environment Variables, then Redeploy).",
   helper_unavailable: "Cloudflare refused the pass or did not answer. Check the two settings are copied exactly, then Redeploy.",
+  wrong_key_or_secret: "Cloudflare said the secret does not match (answer 401/403). In Vercel, re-copy CLOUDFLARE_TURN_KEY_API_TOKEN: it must be the TURN key's own secret, shown once when the TURN key was made (Cloudflare > Realtime > TURN Server). It is not your Cloudflare account API token and not an SFU App token. Then Redeploy.",
+  wrong_key_id: "Cloudflare does not know that key (answer 404). In Vercel, re-copy CLOUDFLARE_TURN_KEY_ID: the 32-letter ID of the TURN key (Cloudflare > Realtime > TURN Server), not your account ID or an SFU App ID. Then Redeploy.",
+  refused: "Cloudflare said no for another reason. Check the TURN key is still active in Cloudflare > Realtime > TURN Server.",
+  no_answer: "Cloudflare did not answer within 4 seconds. Please try again in a minute.",
+  odd_answer: "Cloudflare answered, but not with a usable pass. Please send this message to the developer.",
   cap_reached: "This month's cap is reached, so the helper is paused until next month.",
   admins_only: "Only the founder and admins can run this test.",
   no_connect: "The pass worked, but the two test connections could not connect through the helper within 15 seconds. Try again on another network (some office Wi-Fi blocks it).",
@@ -22,13 +27,13 @@ const WHY: Record<string, string> = {
 
 async function post(body: object) {
   const res = await fetch("/api/admin/call-relay-test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
-  return (await res.json().catch(() => ({ ok: false, code: "helper_unavailable" }))) as { ok: boolean; code?: string; iceServers?: RTCIceServer[]; username?: string | null };
+  return (await res.json().catch(() => ({ ok: false, code: "helper_unavailable" }))) as { ok: boolean; code?: string; status?: number | null; iceServers?: RTCIceServer[]; username?: string | null };
 }
 
 async function runTest(): Promise<Result> {
   if (typeof RTCPeerConnection === "undefined") return { ok: false, why: WHY.no_support };
   const pass = await post({});
-  if (!pass.ok || !pass.iceServers) return { ok: false, why: WHY[pass.code ?? ""] ?? WHY.helper_unavailable };
+  if (!pass.ok || !pass.iceServers) return { ok: false, why: `${WHY[pass.code ?? ""] ?? WHY.helper_unavailable}${pass.status ? ` (Cloudflare answer: ${pass.status})` : ""}` };
   const cfg: RTCConfiguration = { iceServers: pass.iceServers, iceTransportPolicy: "relay" };
   const a = new RTCPeerConnection(cfg);
   const b = new RTCPeerConnection(cfg);
