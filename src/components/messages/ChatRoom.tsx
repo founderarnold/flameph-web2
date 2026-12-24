@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import { sendMessage, sendMessageLive, type LiveMessage } from "@/app/account/message-actions";
 import { attachmentLabel, EDIT_MINUTES, FILE_MAX, forgetChatFile, kindFor, shrinkPhoto, uploadChatFile, type Attachment } from "@/lib/chat-media";
@@ -14,6 +14,7 @@ import { SCAM_TEXT, scamHint } from "@/lib/scam-check";
 import { fillReply, matchShortcut, type SavedReply } from "@/lib/team-inbox";
 import { TranslateButton, useChatT } from "@/components/messages/ChatLanguage";
 import { makeChatMeter, type ChatMeter } from "@/lib/chat-metrics";
+import { CALL_LOG_COLS, CALLS_CHANGED_EVENT, callLineFor, callsBetween, type CallLog } from "@/lib/call-lines";
 
 // The live conversation screen (FLAME PH Chat, Phase 1, 0066):
 // - new messages and "Seen" arrive the moment they are saved (Supabase Realtime; row level security means only the two
@@ -91,6 +92,8 @@ export function ChatRoom(props: {
   initial: LiveMessage[]; hasOlder: boolean; theirReadAt: string | null; myReadAtBefore: string | null;
   /** One-to-one voice calls (Phase 7): a Call button shown next to Send, under the message box. */
   callButton?: ReactNode;
+  /** Phase 7 Step 6: this chat's calls, shown as lines between the messages ("Missed call", "Call ended · 4 min"). */
+  calls?: CallLog[];
   canSend: boolean; startText?: string; orderNote?: string; serverError?: string | null; backPath: string;
   comforts?: boolean; initialReactions?: Reaction[];
   /**
@@ -162,6 +165,21 @@ export function ChatRoom(props: {
   const [recording, setRecording] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const textBeforeEdit = useRef("");
+
+  // Call lines (Step 6). Read again when the call box says a call started or ended, and when the page comes back.
+  const showCalls = props.calls !== undefined;
+  const [calls, setCalls] = useState<CallLog[]>(props.calls ?? []);
+  useEffect(() => {
+    if (!showCalls || !supabase) return;
+    const again = () => {
+      void supabase.from("calls").select(CALL_LOG_COLS).eq("conversation_id", conv).order("started_at", { ascending: false }).limit(50)
+        .then(({ data }) => { if (data) setCalls(data as unknown as CallLog[]); }, () => {});
+    };
+    const onVis = () => { if (document.visibilityState === "visible") again(); };
+    window.addEventListener(CALLS_CHANGED_EVENT, again);
+    document.addEventListener("visibilitychange", onVis);
+    return () => { window.removeEventListener(CALLS_CHANGED_EVENT, again); document.removeEventListener("visibilitychange", onVis); };
+  }, [showCalls, supabase, conv]);
 
   // The chat's top bar sticks just under the site's own top bar, whose height changes with the screen (one or two rows).
   // After the page is ready the empty-box Send gives way to the microphone, like other chat apps; before that (or with
@@ -479,6 +497,20 @@ export function ChatRoom(props: {
   const quoteText = (q: Item | undefined) => (!q ? t("chat.earlier_message") : q.removed_at ? t("chat.removed") : q.hidden_at ? t("chat.hidden_short") : q.body);
   const micInstead = comforts && !editing && !pending && !text.trim();
   let prevDay = "";
+  const sentItems = items.filter((m) => m.status === "sent");
+  const oldestShown = hasOlder ? sentItems[0]?.created_at ?? null : null;
+  const callLines = (list: CallLog[]) => list.filter((c) => !oldestShown || c.started_at > oldestShown).map((c) => {
+    const line = callLineFor(c, me, otherName);
+    return (
+      <li key={`call-${c.id}`} data-call-line={line.tone} className="my-3 flex justify-center">
+        <p className={`inline-flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-full px-3 text-sm font-semibold ${line.tone === "missed" ? "bg-danger-soft text-danger" : "bg-bg-soft text-muted"}`}>
+          <span aria-hidden>{line.icon}</span><span>{line.text}</span>
+          <span className="font-normal">{timeOf(c.started_at)}</span>
+          {line.callBack && props.callButton && <a href="#write" className="underline">Call back</a>}
+        </p>
+      </li>
+    );
+  });
   // Look and feel (24 Dec 2026, owner: "more like other messaging apps"): messages from the same person within a few
   // minutes sit close together as one group with tucked corners; time and ✓ / ✓✓ marks sit inside the bubble; the ⋯
   // button sits beside the bubble instead of on its own row, and a long press (or right click) opens the same menu.
@@ -495,7 +527,7 @@ export function ChatRoom(props: {
         )}
         {/* The safety reminder sits at the top of the chat, like the privacy note in other chat apps, so the write box stays small. */}
         <p className="mx-auto mb-3 max-w-md rounded-xl bg-warn-soft/60 px-3 py-2 text-center text-xs text-muted"><span aria-hidden>🛡️ </span>{t("chat.safety_line", { site: "FLAME PH" })}</p>
-        {items.length === 0 && <p className="p-2 text-center text-sm text-muted">{props.emptyText ?? t("chat.say_hello_private", { name: otherName })}</p>}
+        {items.length === 0 && calls.length === 0 && <p className="p-2 text-center text-sm text-muted">{props.emptyText ?? t("chat.say_hello_private", { name: otherName })}</p>}
         <ol ref={listRef} id="chat-messages" className="flex flex-col" aria-live="polite" aria-relevant="additions">
           {items.map((m, i) => {
             const mine = m.sender_id === me;
@@ -535,8 +567,12 @@ export function ChatRoom(props: {
               </>
             );
             const stampClass = `inline-flex items-center gap-1 whitespace-nowrap text-[11px] leading-none ${onDark ? "text-primary-fg/75" : "text-muted"}`;
+            const prevAt = i > 0 ? items[i - 1].created_at : null;
+            const before = showCalls && m.status === "sent" ? callsBetween(calls, prevAt, m.created_at) : [];
             return (
-              <li key={m.client_id ?? m.id} id={isLast ? "latest" : m.id === firstUnreadId ? "first-unread" : undefined}
+              <Fragment key={m.client_id ?? m.id}>
+              {callLines(before)}
+              <li id={isLast ? "latest" : m.id === firstUnreadId ? "first-unread" : undefined}
                 className={`scroll-mt-24 scroll-mb-40 ${i === 0 || showDay || unreadLine ? "" : withPrev ? "mt-0.5" : "mt-3"}`}>
                 {showDay && <p className={`${i === 0 ? "mb-3" : "my-3"} text-center text-xs font-semibold text-muted`}><span className="rounded-full bg-bg-soft px-3 py-1">{dayLabel(m.created_at, t)}</span></p>}
                 {unreadLine && <p className="my-3 flex items-center gap-2 text-xs font-bold text-flame"><span className="h-px flex-1 bg-flame/40" />{t("chat.new_messages")}<span className="h-px flex-1 bg-flame/40" /></p>}
@@ -591,8 +627,10 @@ export function ChatRoom(props: {
                   )}
                 </div>
               </li>
+              </Fragment>
             );
           })}
+          {showCalls && callLines(callsBetween(calls, items.length ? items[items.length - 1].created_at : null, null))}
           {/* "is typing": three moving dots in a bubble on their side, like other chat apps. The words are read aloud. */}
           {typing && (
             <li className="mt-3 flex" aria-hidden>

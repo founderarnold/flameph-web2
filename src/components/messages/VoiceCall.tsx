@@ -13,7 +13,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
-import { showCallAlert, startRing, unlockCallSound } from "@/lib/call-sound";
+import { TAP_FOR_SOUND, showCallAlert, startRing, unlockCallSound } from "@/lib/call-sound";
+import { useCallSoundReady } from "@/components/messages/IncomingCalls";
+import { CALLS_CHANGED_EVENT } from "@/lib/call-lines";
 import {
   CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CONNECT_SECONDS, DIRECT_ICE_SERVERS, LOST_SECONDS, RING_SECONDS,
   callClock, callDeniedText, callErrorText, micErrorEnd, START_CALL_EVENT, type CallEnd, type CallPhase, type StartCallDetail,
@@ -46,6 +48,18 @@ function gathered(pc: RTCPeerConnection): Promise<void> {
   });
 }
 
+/** Tell the chat lines and the call history to read the calls again. */
+const callsChanged = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event(CALLS_CHANGED_EVENT)); };
+
+/**
+ * Step 6: ask the server to alert the other person's phone (only phones where they turned FLAME PH alerts on).
+ * The alert says only "Incoming call on FLAME PH" or "Missed call on FLAME PH". The server checks that this member
+ * really is the caller of this call, with the member's own sign-in.
+ */
+function alertOther(callId: string, kind: "ring" | "missed") {
+  void fetch("/api/calls/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: callId, kind }) }).catch(() => {});
+}
+
 export function VoiceCall({ conversationId, me, otherName, permission }: {
   conversationId: string; me: string; otherName: string;
   /** call_permission() for this chat, checked when the page loaded (0075). */
@@ -60,6 +74,7 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
   const [speaker, setSpeaker] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
+  const soundReady = useCallSoundReady();
 
   const phaseRef = useRef<Phase>("idle");
   const callRef = useRef<string | null>(null);
@@ -99,8 +114,12 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     if (endedRef.current) return;
     endedRef.current = true;
     const id = callRef.current;
+    // The caller gave up (or nobody answered) before the other person picked up: their phone gets "Missed call".
+    const unanswered = roleRef.current === "caller" && (phaseRef.current === "calling" || phaseRef.current === "ringing");
     // (A database request only runs when awaited or then-ed, so it is sent with .then().)
-    if (tellDb && id && supabase) supabase.rpc("end_call", { p_call: id, p_reason: reason }).then(() => {}, () => {});
+    if (tellDb && id && supabase) {
+      supabase.rpc("end_call", { p_call: id, p_reason: reason }).then(() => { callsChanged(); if (unanswered) alertOther(id, "missed"); }, () => {});
+    } else window.setTimeout(callsChanged, 800);
     release();
     setMuted(false); setSpeaker(false); setHint(null);
     setNote(endText(end));
@@ -217,8 +236,10 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     if (error || typeof id !== "string") { release(); setNote(callErrorText(error?.message)); go("idle"); return; }
     callRef.current = id; roleRef.current = "caller"; endedRef.current = false;
     const { data: row } = await supabase.from("calls").select("status, end_reason").eq("id", id).maybeSingle();
-    if (row?.status === "ended") { finish(row.end_reason === "busy" ? "busy" : "failed", null, false); return; }
+    if (row?.status === "ended") { finish(row.end_reason === "busy" ? "busy" : "failed", null, false); if (row.end_reason === "busy") alertOther(id, "missed"); return; }
     go("calling");
+    alertOther(id, "ring");
+    callsChanged();
     try {
       const pc = connection(stream);
       await pc.setLocalDescription(await pc.createOffer());
@@ -350,6 +371,26 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     return () => { window.removeEventListener("pagehide", leave); leave(); };
   }, [finish]);
 
+  // Step 6: "Answer" on the incoming call card (any FLAME PH page) opens this chat with ?answer=<call>; the call is
+  // answered here at once. If the phone doesn't allow that, the call screen stays up with its own Answer button.
+  const answerRef = useRef(answer);
+  answerRef.current = answer;
+  useEffect(() => {
+    if (!supabase || !canCall) return;
+    const want = new URLSearchParams(window.location.search).get("answer");
+    if (!want || !/^[0-9a-f-]{36}$/i.test(want)) return;
+    const u = new URL(window.location.href);
+    u.searchParams.delete("answer");
+    window.history.replaceState(window.history.state, "", u.toString());
+    void (async () => {
+      const { data } = await supabase.from("calls").select("id, caller_id, callee_id, status, end_reason, started_at")
+        .eq("id", want).eq("conversation_id", conversationId).maybeSingle();
+      if (!data) return;
+      await ring(data as CallRow);
+      if (phaseRef.current === "incoming" && callRef.current === want) void answerRef.current();
+    })();
+  }, [supabase, canCall, conversationId, ring]);
+
   // Ring sound, buzz and background alert (24 Dec 2026). The person being called hears a ring and the phone buzzes
   // (where the phone allows it); the caller hears the usual "ringing" tone once the other phone shows the call.
   useEffect(() => unlockCallSound(), []);
@@ -402,6 +443,7 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
             <h2 id="call-name" className="max-w-[18rem] truncate text-2xl font-bold">{otherName}</h2>
             <p aria-live="polite" className="min-h-6 text-lg tabular-nums text-white/85" data-call-status>{status}</p>
             <p className="text-sm text-white/70">Voice call · the camera is never used</p>
+            {phase === "incoming" && !soundReady && <p className="text-sm text-white/80" data-tap-for-sound>{TAP_FOR_SOUND}</p>}
             {phase === "calling" && (
               <p className="max-w-[20rem] text-sm text-white/80" data-call-hint>Their phone rings only while FLAME PH is open on it. If nothing happens, send a message: &quot;Open our chat, I&apos;m calling.&quot;</p>
             )}

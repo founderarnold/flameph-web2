@@ -3,7 +3,8 @@ export const metadata = { robots: { index: false } };
 
 import { PointsPop } from "@/components/points/PointsPop";
 import { ChatAlerts } from "@/components/messages/ChatSounds";
+import { IncomingCalls } from "@/components/messages/IncomingCalls";
 
 export default function MemberLayout({ children }: { children: React.ReactNode }) {
-  return <div className="container-x pb-10 pt-4 sm:pt-6">{children}<PointsPop /><ChatAlerts /></div>;
+  return <div className="container-x pb-10 pt-4 sm:pt-6">{children}<PointsPop /><ChatAlerts /><IncomingCalls /></div>;
 }

@@ -111,12 +111,14 @@ test("a second Call button next to Send: same rules, one call box, thumb size", 
 
 test("ring sound, buzz and background alert: made on the phone, nothing private on the lock screen", () => {
   const snd = read("src/lib/call-sound.ts");
-  // No sound file is downloaded, nothing is sent anywhere.
-  assert.doesNotMatch(snd, /fetch\(|new Audio\(|\.mp3|\.wav/);
-  assert.match(snd, /createOscillator/);
+  // FLAME PH's own ring files, played on the phone (iPhones mute Web Audio on silent); nothing is sent anywhere.
+  assert.doesNotMatch(snd, /fetch\(/);
+  assert.match(snd, /\/sounds\/flame-ring\.mp3/);
+  assert.ok(readFileSync(new URL("../public/sounds/flame-ring.mp3", import.meta.url)).length > 1000);
+  assert.match(snd, /"touchend", "click"/);
   // The lock-screen alert says only "Incoming call on FLAME PH": no name, no message.
-  assert.match(snd, /const title = "Incoming call on FLAME PH";/);
-  assert.match(snd, /body: "Tap to open\."/);
+  assert.match(snd, /const title = CALL_ALERT_TEXT\.ring\.title;/);
+  assert.match(snd, /body: CALL_ALERT_TEXT\.ring\.body/);
   assert.doesNotMatch(snd.slice(snd.indexOf("export function showCallAlert")), /otherName|name\}/);
   // Only when the member already allowed alerts; we never ask for it here.
   assert.match(snd, /Notification\.permission !== "granted"/);

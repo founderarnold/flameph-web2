@@ -126,6 +126,11 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         <h1 className="text-2xl font-bold">Messages</h1>
         <div className="flex items-center gap-1">
           <ChatSoundToggle />
+          {sw.on.voice_calls && (
+            <Link href="/messages/calls" className="inline-flex min-h-12 items-center gap-1 rounded-full border border-primary px-3 text-sm font-semibold text-primary">
+              <span aria-hidden>📞</span> Calls
+            </Link>
+          )}
           {teamInboxes.length > 0 && (
             <Link href="/messages/team" className="inline-flex min-h-12 items-center gap-1 rounded-full border border-primary px-3 text-sm font-semibold text-primary">
               Team inbox{teamNew > 0 && <span className="rounded-full bg-flame px-1.5 text-xs text-white">{teamNew > 99 ? "99+" : teamNew}</span>}

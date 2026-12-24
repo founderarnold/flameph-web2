@@ -22,6 +22,7 @@ import { getChatWords, translateConfigured } from "@/lib/chat-words-server";
 import { myChatSwitches } from "@/lib/chat-switches-server";
 import { CallNearSend, VoiceCall } from "@/components/messages/VoiceCall";
 import { showCallButton } from "@/lib/calls";
+import { CALL_LOG_COLS, type CallLog } from "@/lib/call-lines";
 
 export const metadata = { title: "Conversation", robots: { index: false } };
 
@@ -113,6 +114,10 @@ export default async function ConversationPage({ params, searchParams }: { param
     ? await supabase.rpc("call_permission", { p_conversation: id, p_kind: "voice" })
     : { data: null };
   const showCall = showCallButton(callAnswer);
+  // Step 6: this chat's calls, shown as lines between the messages (the member's own calls only: row level security).
+  const { data: callRows } = sw.on.voice_calls
+    ? await supabase.from("calls").select(CALL_LOG_COLS).eq("conversation_id", id).order("started_at", { ascending: false }).limit(50)
+    : { data: null };
 
   return (
     <ChatWordsProvider lang={lang} words={words}>
@@ -176,6 +181,7 @@ export default async function ConversationPage({ params, searchParams }: { param
       {business && <RecordCards cards={(cardRows ?? []) as RecordCard[]} />}
 
       <ChatRoom key={topic ?? "chat"} conversationId={id} me={user.id} otherName={name} initial={msgs} hasOlder={hasOlder}
+        calls={sw.on.voice_calls ? ((callRows ?? []) as unknown as CallLog[]) : undefined}
         callButton={showCall ? <CallNearSend conversationId={id} otherName={name} label={t("chat.call")} /> : undefined}
         theirReadAt={seen} myReadAtBefore={myReadAt(c, user.id)} canSend={!blocked}
         startText={topic ? topicText(topic, name) : undefined} orderNote={topic === "order" ? NO_MONEY : undefined}
