@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import { sendMessage, sendMessageLive, type LiveMessage } from "@/app/account/message-actions";
 import { attachmentLabel, EDIT_MINUTES, FILE_MAX, forgetChatFile, kindFor, shrinkPhoto, uploadChatFile, type Attachment } from "@/lib/chat-media";
@@ -86,6 +86,8 @@ function toBottom(smooth = true) {
 export function ChatRoom(props: {
   conversationId: string; me: string; otherName: string;
   initial: LiveMessage[]; hasOlder: boolean; theirReadAt: string | null; myReadAtBefore: string | null;
+  /** One-to-one voice calls (Phase 7): a Call button shown next to Send, under the message box. */
+  callButton?: ReactNode;
   canSend: boolean; startText?: string; orderNote?: string; serverError?: string | null; backPath: string;
   comforts?: boolean; initialReactions?: Reaction[];
   /**
@@ -602,6 +604,7 @@ export function ChatRoom(props: {
             {!recording && <button type="submit" disabled={!text.trim() && !pending} aria-label={editing ? t("chat.save_edit") : t("chat.send")}
               className="btn btn-primary grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full px-4 font-bold disabled:opacity-50">{editing ? t("chat.save") : t("chat.send")}</button>}
           </div>
+          {props.callButton && <div className="flex justify-end">{props.callButton}</div>}
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs text-muted">{t("chat.safety_line", { site: "FLAME PH" })}</p>
             <ChatSoundToggle className="-my-2 shrink-0" />

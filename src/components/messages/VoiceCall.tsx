@@ -7,6 +7,7 @@
 //   yet (Step 7). If the phones can't reach each other, the call ends with "couldn't connect" and the chat keeps working.
 // - Every step goes through the database (0076: start_call, send_call_signal, answer_call, end_call), which checks the
 //   0075 rules each time. The handshake notes arrive live, with a check every second as a safety net.
+// - A second, labelled Call button sits next to Send (CallNearSend below). It only asks this call box to start a call.
 // - Step 5 rings only while the other person has this chat open. Ringing anywhere on the site, the ring sound, missed
 //   call lines and call history come in Step 6.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +15,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 import {
   CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CONNECT_SECONDS, DIRECT_ICE_SERVERS, LOST_SECONDS, RING_SECONDS,
-  callClock, callDeniedText, callErrorText, micErrorEnd, type CallEnd, type CallPhase,
+  callClock, callDeniedText, callErrorText, micErrorEnd, START_CALL_EVENT, type CallEnd, type CallPhase, type StartCallDetail,
 } from "@/lib/calls";
 
 type Phase = CallPhase | "idle";
@@ -52,6 +53,8 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
   const supabase = useMemo(() => createClient(), []);
   const [phase, setPhase] = useState<Phase>("idle");
   const [note, setNote] = useState<string | null>(null);
+  // Where the person tapped Call: the note (for example "isn't in the call test yet") shows next to that button.
+  const [from, setFrom] = useState<"top" | "bottom">("top");
   const [muted, setMuted] = useState(false);
   const [speaker, setSpeaker] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -296,6 +299,19 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     } catch { setHint("Your phone decides where the sound plays. Use the volume buttons."); }
   };
 
+  // The Call button next to Send starts the same call as the phone icon at the top.
+  const callRef2 = useRef(call);
+  callRef2.current = call;
+  useEffect(() => {
+    const onStart = (e: Event) => {
+      if ((e as CustomEvent<StartCallDetail>).detail?.conversationId !== conversationId) return;
+      setFrom("bottom");
+      void callRef2.current();
+    };
+    window.addEventListener(START_CALL_EVENT, onStart);
+    return () => window.removeEventListener(START_CALL_EVENT, onStart);
+  }, [conversationId]);
+
   // Incoming calls for this chat: live, and a check every 3 seconds as a safety net (only while nothing is happening).
   const canCall = permission === "ok";
   useEffect(() => {
@@ -339,13 +355,20 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
 
   return (
     <>
-      <button type="button" onClick={() => void call()} disabled={phase !== "idle"}
+      <button type="button" onClick={() => { setFrom("top"); void call(); }} disabled={phase !== "idle"}
         aria-label={`Voice call ${otherName}`} title="Voice call"
         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-primary hover:border-primary disabled:opacity-50">
         <PhoneIcon />
       </button>
-      {note && phase === "idle" && (
+      {note && phase === "idle" && from === "top" && (
         <p role="status" className="basis-full text-sm text-muted">{note}</p>
+      )}
+      {note && phase === "idle" && from === "bottom" && (
+        <p role="status" data-call-note="bottom"
+          className="card fixed inset-x-3 bottom-[calc(var(--bottom-bar)+9rem)] z-40 mx-auto flex max-w-xl items-center gap-2 p-3 text-sm font-semibold shadow-lg">
+          <span className="min-w-0 flex-1">{note}</span>
+          <button type="button" onClick={() => setNote(null)} aria-label="Close" className="grid min-h-11 min-w-11 place-items-center">✕</button>
+        </p>
       )}
       <audio ref={audioRef} autoPlay playsInline hidden />
       {open && (
@@ -392,5 +415,20 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * The second Call button, next to Send (owner's ask, 24 Dec 2026): big, with a word on it, easy to find with a thumb.
+ * It shows only where the phone icon shows (same rules), and starts the same call through the one call box.
+ */
+export function CallNearSend({ conversationId, otherName, label }: { conversationId: string; otherName: string; label: string }) {
+  return (
+    <button type="button" data-call-near-send
+      onClick={() => window.dispatchEvent(new CustomEvent<StartCallDetail>(START_CALL_EVENT, { detail: { conversationId } }))}
+      aria-label={`Voice call ${otherName}`}
+      className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full border-2 border-primary px-4 font-bold text-primary hover:bg-primary-soft">
+      <PhoneIcon size={20} />{label}
+    </button>
   );
 }

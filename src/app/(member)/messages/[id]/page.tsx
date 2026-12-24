@@ -19,7 +19,7 @@ import { reportHref } from "@/components/feed/PostCard";
 import { ChatLangPicker, ChatWordsProvider } from "@/components/messages/ChatLanguage";
 import { getChatWords, translateConfigured } from "@/lib/chat-words-server";
 import { myChatSwitches } from "@/lib/chat-switches-server";
-import { VoiceCall } from "@/components/messages/VoiceCall";
+import { CallNearSend, VoiceCall } from "@/components/messages/VoiceCall";
 import { showCallButton } from "@/lib/calls";
 
 export const metadata = { title: "Conversation", robots: { index: false } };
@@ -158,6 +158,7 @@ export default async function ConversationPage({ params, searchParams }: { param
       {business && <RecordCards cards={(cardRows ?? []) as RecordCard[]} />}
 
       <ChatRoom key={topic ?? "chat"} conversationId={id} me={user.id} otherName={name} initial={msgs} hasOlder={hasOlder}
+        callButton={showCall ? <CallNearSend conversationId={id} otherName={name} label={t("chat.call")} /> : undefined}
         theirReadAt={seen} myReadAtBefore={myReadAt(c, user.id)} canSend={!blocked}
         startText={topic ? topicText(topic, name) : undefined} orderNote={topic === "order" ? NO_MONEY : undefined}
         serverError={err} backPath={here} comforts={comforts} initialReactions={(reacts ?? []) as Reaction[]}
