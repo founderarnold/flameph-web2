@@ -53,7 +53,8 @@ test("every sign-in route passes through the consent check once", async () => {
 
 // ---- 2/3. guests unchanged, members forked -------------------------------------
 test("visitors without a sign-in cookie skip all auth work on the home page", async () => {
-  assert.match(middleware, /matcher: \["\/", "\/home",/);
+  // Step 11 (24 Dec 2026): the chat address and /messages come first in the list; the home page fork is unchanged.
+  assert.match(middleware, /matcher: \[\{ source: [^\n]*has: \[\{ type: "header", key: "host", value: "chat\\\\\.\.\*" \}\] \}, "\/messages", "\/messages\/:path\*", "\/", "\/home",/);
   assert.match(middleware, /"\/account\/:path\*"/);
   const cookieCheck = middleware.indexOf("signedInCookie");
   const getUser = middleware.indexOf("auth.getUser()");

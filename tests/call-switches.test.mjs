@@ -13,8 +13,8 @@ const sql = read("supabase/migrations/0074_call_switches.sql");
 const undo = read("supabase/rollback/0074_call_switches_undo.sql");
 const page = read("src/app/admin/chat-launch/page.tsx");
 
-test("six call switches, after the chat phases, all off by default", () => {
-  assert.deepEqual(CALL_SWITCH_NAMES, ["voice_calls", "call_relay", "call_browser_help", "quick_inbox", "video_calls", "group_calls"]);
+test("seven call switches, after the chat phases, all off by default", () => {
+  assert.deepEqual(CALL_SWITCH_NAMES, ["voice_calls", "call_relay", "call_browser_help", "quick_inbox", "full_chat_app", "video_calls", "group_calls"]);
   assert.deepEqual(SWITCH_NAMES, [...CHAT_SWITCH_NAMES, ...CALL_SWITCH_NAMES]);
   for (const k of CALL_SWITCH_NAMES) assert.equal(DEFAULT_CHAT_MODES[k], "off", k);
   // An old row from 0073 (no call keys) reads as calls off, phases as they were.

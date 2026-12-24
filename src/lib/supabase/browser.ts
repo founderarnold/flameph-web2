@@ -2,10 +2,13 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, hasSupabase } from "@/lib/env";
+import { authCookieDomain } from "@/lib/chat-app";
 
 export function createClient() {
   if (!hasSupabase) return null;
-  return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // Step 11: one sign-in pass for flameph.org and chat.flameph.org (only when NEXT_PUBLIC_AUTH_COOKIE_DOMAIN is set).
+  const domain = typeof window === "undefined" ? undefined : authCookieDomain(window.location.host);
+  return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY, domain ? { cookieOptions: { domain } } : undefined);
 }
 
 /**

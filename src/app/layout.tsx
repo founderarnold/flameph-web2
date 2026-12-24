@@ -12,7 +12,12 @@ import { EmailLinkSignIn } from "@/components/EmailLinkSignIn";
 import { KaFlameFab } from "@/components/KaFlameFab";
 import { MemberBottomBar } from "@/components/shell/MemberTabsNav";
 import { inboxCount, latestFeedAt, menuMember, shellSession, unreadMessages } from "@/lib/member-shell-data";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { Suspense } from "react";
+import { CHAT_APP_HEADER, mainSiteBase } from "@/lib/chat-app";
+import { myChatSwitches } from "@/lib/chat-switches-server";
+import { ChatAppFrame, ChatAppSoon } from "@/components/chat-app/ChatAppFrame";
+import { CallDock } from "@/components/messages/CallDock";
 import { getDict, getLang } from "@/lib/i18n";
 import { FOUNDERS, ORG, PURPOSE, TAGLINES } from "@/lib/site";
 
@@ -58,7 +63,9 @@ const jsonLd = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [lang, t, c] = await Promise.all([getLang(), getDict(), cookies()]);
+  const [lang, t, c, head] = await Promise.all([getLang(), getDict(), cookies(), headers()]);
+  // Step 11: chat.flameph.org (the middleware marks every request there). Same site, only the chat screens.
+  if (head.get(CHAT_APP_HEADER) === "1") return <ChatAppRoot lang={lang} signedInCookie={c.getAll().some((x) => x.name.startsWith("sb-") && x.name.includes("auth-token"))}>{children}</ChatAppRoot>;
   const signedIn = c.getAll().some((x) => x.name.startsWith("sb-") && x.name.includes("auth-token"));
   // One header and one five-tab phone bar for everyone (owner, 22 Nov 2026). Members get their Home button, Messages,
   // Inbox and Account in the header. On phones the Menu tab opens the phone menu for everyone.
@@ -86,9 +93,38 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {signedIn && <KaFlameFab />}
         <RegisterSW />
         <EmailLinkSignIn />
+        <CallDock />
         <Analytics />
         <SiteMonitor />
         <NavTrail />
+      </body>
+    </html>
+  );
+}
+
+/**
+ * chat.flameph.org: the same pages as flameph.org/messages in the chat app's own frame (no site menus, footer or share
+ * bar). The "Full chat app" switch (Admin > Chat launch) decides who sees it; it starts Off, and then the address shows
+ * a short "coming soon" page with a link to Messages. Signing in works the same (same sign-in page, same pass).
+ */
+async function ChatAppRoot({ lang, signedInCookie, children }: { lang: string; signedInCookie: boolean; children: React.ReactNode }) {
+  const session = signedInCookie ? await shellSession() : null;
+  const user = session?.user ?? null;
+  const sw = await myChatSwitches(session?.supabase ?? null, user?.id ?? null);
+  const allowed = user ? sw.on.full_chat_app : sw.modes.full_chat_app !== "off";
+  const mainBase = mainSiteBase();
+  return (
+    <html lang={lang === "fil" ? "fil" : "en-PH"} style={{ ["--font-body" as string]: '"Trebuchet MS", "Segoe UI", Arial, sans-serif', ["--font-heading" as string]: '"Trebuchet MS", "Segoe UI", Arial, sans-serif' }}>
+      <body className="min-h-screen font-sans antialiased">
+        <Suspense>
+          <ChatAppFrame mainBase={mainBase} signedIn={Boolean(user) && allowed}>
+            {allowed ? children : <ChatAppSoon mainBase={mainBase} />}
+          </ChatAppFrame>
+        </Suspense>
+        {allowed && <CallDock />}
+        <RegisterSW />
+        <EmailLinkSignIn />
+        <SiteMonitor />
       </body>
     </html>
   );
