@@ -108,3 +108,22 @@ test("a second Call button next to Send: same rules, one call box, thumb size", 
   assert.match(near, /min-h-12/);
   assert.match(ui, /data-call-note="bottom"/);
 });
+
+test("ring sound, buzz and background alert: made on the phone, nothing private on the lock screen", () => {
+  const snd = read("src/lib/call-sound.ts");
+  // No sound file is downloaded, nothing is sent anywhere.
+  assert.doesNotMatch(snd, /fetch\(|new Audio\(|\.mp3|\.wav/);
+  assert.match(snd, /createOscillator/);
+  // The lock-screen alert says only "Incoming call on FLAME PH": no name, no message.
+  assert.match(snd, /const title = "Incoming call on FLAME PH";/);
+  assert.match(snd, /body: "Tap to open\."/);
+  assert.doesNotMatch(snd.slice(snd.indexOf("export function showCallAlert")), /otherName|name\}/);
+  // Only when the member already allowed alerts; we never ask for it here.
+  assert.match(snd, /Notification\.permission !== "granted"/);
+  assert.doesNotMatch(snd, /requestPermission/);
+  // The incoming ring and buzz run only while the call screen says "incoming"; the caller hears a tone on "ringing".
+  assert.match(ui, /if \(phase === "ringing"\) return startRing\("ringback"\);/);
+  assert.match(ui, /if \(phase !== "incoming"\) return;\s*const stop = startRing\("incoming"\);/);
+  // No promise that it rings like a phone call.
+  assert.doesNotMatch(snd + ui, /always ring|like a (normal|real) phone/i);
+});
