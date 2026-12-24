@@ -16,7 +16,7 @@ export const isCallAnswer = (v: unknown): v is CallAnswer => typeof v === "strin
 export const CALL_DENIED_TEXT: Record<Exclude<CallAnswer, "ok">, string> = {
   not_signed_in: "Please sign in to call.",
   calls_off: "Calls aren't available yet.",
-  not_in_pilot: "Calls are being tried by a small group first.",
+  not_in_pilot: "Calls are being tried by a small group first. This person isn't in the call test yet.",
   not_in_chat: "You can only call people you already chat with.",
   not_active_member: "Your account can't make calls right now.",
   moderator_mute: "You can't make calls while your account is restricted.",
@@ -110,5 +110,7 @@ export function callClock(seconds: number): string {
 
 /** Should the phone icon show? Hidden while calls are off for this person, or when calling could never work here. */
 export function showCallButton(answer: unknown): boolean {
-  return isCallAnswer(answer) && !["calls_off", "not_in_pilot", "not_in_chat", "not_signed_in", "blocked"].includes(answer);
+  // "not_in_pilot" shows the icon too (only pilot members get this far): tapping it says the other person isn't in the
+  // call test yet, instead of the icon just not being there.
+  return isCallAnswer(answer) && !["calls_off", "not_in_chat", "not_signed_in", "blocked"].includes(answer);
 }

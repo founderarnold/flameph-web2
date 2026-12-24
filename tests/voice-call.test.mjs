@@ -62,7 +62,8 @@ test("words for each moment and each ending", () => {
 test("the phone icon shows only while calls are on for this person, in a one-to-one chat", () => {
   assert.equal(showCallButton("ok"), true);
   assert.equal(showCallButton("not_accepted"), true);   // tapping explains why
-  for (const a of ["calls_off", "not_in_pilot", "not_in_chat", "blocked", "not_signed_in", null, undefined, "x"]) assert.equal(showCallButton(a), false, String(a));
+  assert.equal(showCallButton("not_in_pilot"), true);   // pilot member, other person not in the test: tapping explains
+  for (const a of ["calls_off", "not_in_chat", "blocked", "not_signed_in", null, undefined, "x"]) assert.equal(showCallButton(a), false, String(a));
   assert.match(page, /sw\.on\.voice_calls && !blocked/);
   assert.match(page, /<VoiceCall /);
   assert.doesNotMatch(read("src/app/(member)/messages/g/[id]/page.tsx"), /VoiceCall/);
