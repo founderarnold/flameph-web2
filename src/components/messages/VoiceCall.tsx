@@ -3,19 +3,25 @@
 // - The phone icon sits in the chat header (one-to-one chats only). Voice only: the camera is never asked for.
 // - The microphone is asked for only when the person taps Call or Answer, and fully stops when the call ends
 //   (every track stopped, the connection closed), also when they leave the page.
-// - Phone to phone only ("direct"). A public STUN address helps the phones find each other; no call helper (relay)
-//   yet (Step 7). If the phones can't reach each other, the call ends with "couldn't connect" and the chat keeps working.
+// - Phone to phone ("direct") first. A public STUN address helps the phones find each other. Step 7: when the "Call
+//   helper" switch is on for this person, each phone also gets a short-lived helper pass from our server (only for a
+//   real, allowed call, and only under the monthly cap). The phones try every way at once and keep the best: phone to
+//   phone wins whenever it works, the helper (relay) is only used when it doesn't. The chosen way is recorded as the word
+//   "direct" or "relay" (never an address). If the phones still can't connect, the call ends with "couldn't connect"
+//   and the chat keeps working.
 // - Every step goes through the database (0076: start_call, send_call_signal, answer_call, end_call), which checks the
 //   0075 rules each time. The handshake notes arrive live, with a check every second as a safety net.
 // - A second, labelled Call button sits next to Send (CallNearSend below). It only asks this call box to start a call.
 // - Step 5 rings only while the other person has this chat open. Ringing anywhere on the site, the ring sound, missed
 //   call lines and call history come in Step 6.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 import { TAP_FOR_SOUND, showCallAlert, startRing, unlockCallSound } from "@/lib/call-sound";
 import { useCallSoundReady } from "@/components/messages/IncomingCalls";
 import { CALLS_CHANGED_EVENT } from "@/lib/call-lines";
+import { RELAY_PASS_WAIT_MS, wentThroughHelper, type RelayPass } from "@/lib/call-relay";
 import {
   CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CONNECT_SECONDS, DIRECT_ICE_SERVERS, LOST_SECONDS, RING_SECONDS,
   callClock, callDeniedText, callErrorText, micErrorEnd, START_CALL_EVENT, type CallEnd, type CallPhase, type StartCallDetail,
@@ -25,7 +31,10 @@ type Phase = CallPhase | "idle";
 type CallRow = { id: string; caller_id: string; callee_id: string; status: "ringing" | "connected" | "ended"; end_reason: string | null; started_at: string };
 type Signal = { id: number; sender_id: string; kind: "ringing" | "offer" | "answer" | "ice"; payload: { type?: RTCSdpType; sdp?: string } | null };
 
-const END_EXTRA = { missed: "You missed a call. You can call back.", you_declined: "Call declined." } as const;
+const END_EXTRA = {
+  missed: "You missed a call. You can call back.", you_declined: "Call declined.",
+  helper_paused: "The call couldn't connect. The call helper is paused until next month. Your chat still works.",
+} as const;
 type EndNote = CallEnd | keyof typeof END_EXTRA;
 const endText = (e: EndNote) => (e in END_EXTRA ? END_EXTRA[e as keyof typeof END_EXTRA] : CALL_END_TEXT[e as CallEnd]);
 
@@ -56,12 +65,38 @@ const callsChanged = () => { if (typeof window !== "undefined") window.dispatchE
  * The alert says only "Incoming call on FLAME PH" or "Missed call on FLAME PH". The server checks that this member
  * really is the caller of this call, with the member's own sign-in.
  */
+/** Admins can test their own call through the helper: localStorage flame_call_test_relay = "1" (the server checks). */
+const testRelay = () => { try { return window.localStorage.getItem("flame_call_test_relay") === "1"; } catch { return false; } };
+
+/** Ask our server for a short-lived helper pass for this call. null = phone to phone only. Waits at most 2.5 s. */
+async function relayPass(callId: string): Promise<{ pass: RelayPass | null; code: string | null }> {
+  try {
+    const res = await fetch(`/api/calls/relay-pass${testRelay() ? "?test=relay" : ""}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: callId }),
+      cache: "no-store", signal: AbortSignal.timeout(RELAY_PASS_WAIT_MS),
+    });
+    const j = (await res.json().catch(() => null)) as (RelayPass & { ok?: boolean; code?: string }) | null;
+    if (!res.ok || !j?.ok || !Array.isArray(j.iceServers)) return { pass: null, code: j?.code ?? null };
+    return { pass: { iceServers: j.iceServers, ttl: j.ttl, username: j.username ?? null, forceRelay: Boolean(j.forceRelay) }, code: null };
+  } catch { return { pass: null, code: "timeout" }; }
+}
+
+/** Cancel the helper pass once the call is over (it still runs out by itself later). */
+function revokePass(callId: string, username: string) {
+  void fetch("/api/calls/relay-pass", {
+    method: "POST", headers: { "content-type": "application/json" }, keepalive: true,
+    body: JSON.stringify({ call: callId, done: true, username }),
+  }).catch(() => {});
+}
+
 function alertOther(callId: string, kind: "ring" | "missed") {
   void fetch("/api/calls/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: callId, kind }) }).catch(() => {});
 }
 
-export function VoiceCall({ conversationId, me, otherName, permission }: {
+export function VoiceCall({ conversationId, me, otherName, permission, relayOn = false }: {
   conversationId: string; me: string; otherName: string;
+  /** The "Call helper" switch is on for this person (Admin > Chat launch). The server checks again. */
+  relayOn?: boolean;
   /** call_permission() for this chat, checked when the page loaded (0075). */
   permission: string;
 }) {
@@ -74,6 +109,7 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
   const [speaker, setSpeaker] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
+  const [route, setRoute] = useState<"direct" | "relay" | null>(null);
   const soundReady = useCallSoundReady();
 
   const phaseRef = useRef<Phase>("idle");
@@ -89,6 +125,8 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
   const timers = useRef<number[]>([]);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const connectedAt = useRef(0);
+  const passRef = useRef<RelayPass | null>(null);
+  const passCode = useRef<string | null>(null);
 
   const go = useCallback((p: Phase) => { phaseRef.current = p; setPhase(p); }, []);
   const later = useCallback((fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); }, []);
@@ -107,6 +145,9 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     channelRef.current = null;
     offerRef.current = null;
     answeredRef.current = false;
+    const used = passRef.current;
+    if (used?.username && callRef.current) revokePass(callRef.current, used.username);
+    passRef.current = null;
   }, [supabase]);
 
   /** End the call on this screen; tell the database unless it already knows (the other person ended it). */
@@ -121,8 +162,8 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
       supabase.rpc("end_call", { p_call: id, p_reason: reason }).then(() => { callsChanged(); if (unanswered) alertOther(id, "missed"); }, () => {});
     } else window.setTimeout(callsChanged, 800);
     release();
-    setMuted(false); setSpeaker(false); setHint(null);
-    setNote(endText(end));
+    setMuted(false); setSpeaker(false); setHint(null); setRoute(null);
+    setNote(endText(end === "failed" && passCode.current === "cap_reached" ? "helper_paused" : end));
     go("ended");
     const was = id;
     window.setTimeout(() => { if (phaseRef.current === "ended" && callRef.current === was) { go("idle"); callRef.current = null; roleRef.current = null; } }, 4000);
@@ -189,7 +230,13 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
 
   /** A new connection with my microphone in it; the other person's voice plays in the hidden player. */
   const connection = useCallback((stream: MediaStream) => {
-    const pc = new RTCPeerConnection({ iceServers: DIRECT_ICE_SERVERS });
+    const pass = passRef.current;
+    // Phone to phone first: with a helper pass the phones still try the direct ways, and only use the helper if those
+    // fail. (An admin's test call can be forced through the helper.)
+    const pc = new RTCPeerConnection({
+      iceServers: [...DIRECT_ICE_SERVERS, ...(pass?.iceServers ?? [])],
+      iceTransportPolicy: pass?.forceRelay ? "relay" : "all",
+    });
     stream.getAudioTracks().forEach((t) => pc.addTrack(t, stream));
     pc.ontrack = (e) => {
       const a = audioRef.current;
@@ -203,6 +250,17 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
         if (phaseRef.current !== "connected") {
           connectedAt.current = Date.now(); setSeconds(0); go("connected");
           every(() => setSeconds((Date.now() - connectedAt.current) / 1000), 1000);
+          // Which way won? Checked twice (the phones can still switch to a better way in the first seconds).
+          const check = async () => {
+            if (pcRef.current !== pc || endedRef.current) return;
+            const helper = wentThroughHelper(await pc.getStats().catch(() => []));
+            if (helper === null) return;
+            setRoute(helper ? "relay" : "direct");
+            const id = callRef.current;
+            if (helper && id && supabase) supabase.rpc("set_call_route", { p_call: id, p_route: "relay" }).then(() => {}, () => {});
+          };
+          later(() => { void check(); }, 1500);
+          later(() => { void check(); }, 6000);
         }
       } else if (st === "failed") {
         finish(phaseRef.current === "connected" ? "lost" : "failed", "failed", true);
@@ -214,7 +272,16 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     };
     pcRef.current = pc;
     return pc;
-  }, [every, finish, go]);
+  }, [every, finish, go, later, supabase]);
+
+  /** Get the helper pass (only when the switch is on for this person). */
+  const getPass = async (id: string) => {
+    passRef.current = null; passCode.current = null;
+    if (!relayOn) return;
+    const { pass, code } = await relayPass(id);
+    if (endedRef.current || callRef.current !== id) { if (pass?.username) revokePass(id, pass.username); return; }
+    passRef.current = pass; passCode.current = code;
+  };
 
   const supported = () => typeof window !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof RTCPeerConnection !== "undefined";
 
@@ -240,6 +307,8 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     go("calling");
     alertOther(id, "ring");
     callsChanged();
+    await getPass(id);
+    if (endedRef.current) return;
     try {
       const pc = connection(stream);
       await pc.setLocalDescription(await pc.createOffer());
@@ -282,9 +351,12 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     }
     go("connecting");
     later(() => { if (phaseRef.current === "connecting") finish("failed", "failed", true); }, CONNECT_SECONDS * 1000);
+    const passing = getPass(id);
     // The offer is usually here already; wait up to 5 seconds for it.
     for (let i = 0; i < 10 && !offerRef.current && !endedRef.current; i++) { await pull(); if (!offerRef.current) await new Promise((r) => setTimeout(r, 500)); }
     if (!offerRef.current || endedRef.current) { finish("failed", "failed", true); return; }
+    await passing;
+    if (endedRef.current) return;
     try {
       const pc = connection(stream);
       await pc.setRemoteDescription(offerRef.current);
@@ -433,16 +505,19 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
         </p>
       )}
       <audio ref={audioRef} autoPlay playsInline hidden />
-      {open && (
+      {/* The call screen sits directly on the page body, above the site bars, so nothing can cover End or Mute. */}
+      {open && typeof document !== "undefined" && createPortal(
         <div role="dialog" aria-modal="true" aria-labelledby="call-name" data-call-phase={phase}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#14213d] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))] text-white">
+          className="fixed inset-0 z-[60] flex flex-col items-center justify-between bg-[#14213d] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))] text-white">
           <div className="flex flex-col items-center gap-3 text-center">
             <div className="flex h-24 w-24 items-center justify-center rounded-full bg-white/10 text-4xl font-bold" aria-hidden>
               {otherName.trim().charAt(0).toUpperCase() || "?"}
             </div>
             <h2 id="call-name" className="max-w-[18rem] truncate text-2xl font-bold">{otherName}</h2>
             <p aria-live="polite" className="min-h-6 text-lg tabular-nums text-white/85" data-call-status>{status}</p>
-            <p className="text-sm text-white/70">Voice call · the camera is never used</p>
+            <p className="text-sm text-white/70" data-call-route={route ?? undefined}>
+              Voice call · the camera is never used{phase === "connected" && route === "relay" ? " · through the FLAME PH call helper" : ""}
+            </p>
             {phase === "incoming" && !soundReady && <p className="text-sm text-white/80" data-tap-for-sound>{TAP_FOR_SOUND}</p>}
             {phase === "calling" && (
               <p className="max-w-[20rem] text-sm text-white/80" data-call-hint>Their phone rings only while FLAME PH is open on it. If nothing happens, send a message: &quot;Open our chat, I&apos;m calling.&quot;</p>
@@ -478,7 +553,8 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
               </button>
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

@@ -5,7 +5,10 @@ import {
   CALL_SWITCHES, CALL_SWITCH_NAMES, CHAT_SWITCHES, CHAT_SWITCH_NAMES, COMPLAINT_REASONS, MIN_SENDS_TO_JUDGE, PILOT_SITES, PILOT_TARGETS, chatModes,
   judgeSpeed, msText, pct, type ChatMode, type PilotReport, type PilotSite, type Verdict,
 } from "@/lib/chat-switches";
-import { addPilotMember, removePilotMember, resetChatSwitches, saveChatSwitches } from "./actions";
+import { addPilotMember, removePilotMember, resetChatSwitches, saveChatSwitches, saveRelayCap } from "./actions";
+import { RelayTest } from "@/components/admin/RelayTest";
+import { relayConfigured, type RelayNumbers } from "@/lib/call-relay-server";
+import { RELAY_ENV, RELAY_STATE_TEXT, capLine } from "@/lib/call-relay";
 import { ROLE_LABELS } from "@/lib/moderation";
 import { ScrollIntoView } from "@/components/admin/ScrollIntoView";
 import { PICKER_LIMIT, cleanSearch, pickerRows, type PickerProfile } from "@/lib/pilot-picker";
@@ -37,9 +40,16 @@ const VERDICT: Record<Verdict, { label: string; cls: string }> = {
 type Member = { user_id: string; site: PilotSite; place: string; added_at: string; removed_at: string | null };
 type Complaint = { id: number; user_id: string; code: string; note: string | null; created_at: string };
 
+const CAP: Record<string, { tone: "ok" | "warn"; text: string }> = {
+  saved: { tone: "ok", text: "Cap saved. It is in the audit log." },
+  bad: { tone: "warn", text: "Please type the cap in pesos, for example 500." },
+  error: { tone: "warn", text: "The cap could not be saved. Please try again." },
+  needs0077: { tone: "warn", text: "The cap needs database update 0077 first." },
+};
+
 const dateText = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-export default async function ChatLaunchPage({ searchParams }: { searchParams: Promise<{ saved?: string; roster?: string; all?: string; pq?: string; from?: string }> }) {
+export default async function ChatLaunchPage({ searchParams }: { searchParams: Promise<{ saved?: string; roster?: string; all?: string; pq?: string; from?: string; cap?: string }> }) {
   const sp = await searchParams;
   const { db } = await adminContext(["super_admin", "admin"]);
   const pilotOnly = sp.all !== "1";
@@ -88,6 +98,14 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
   const picks = pickerRows(profilesForPicker, (pickRoles ?? []) as { user_id: string; role: string }[], emailOf, new Set(active.map((m) => m.user_id)), ROLE_LABELS);
   const rosterNote = sp.roster && ROSTER[sp.roster] ? ROSTER[sp.roster] : null;
 
+  // Call helper (Phase 7 Step 7): numbers only (how many calls, how many minutes), never who called whom.
+  const [{ data: relayRaw, error: relayErr }, { data: relayMonths }] = await Promise.all([
+    db.rpc("call_relay_state"), db.from("call_relay_months").select("month, direct_calls, relay_calls, relay_seconds").order("month", { ascending: false }).limit(3),
+  ]);
+  const relay = !relayErr && relayRaw && typeof relayRaw === "object" && "used_php" in relayRaw ? (relayRaw as RelayNumbers) : null;
+  const helperSet = relayConfigured();
+  const capNote = sp.cap && CAP[sp.cap] ? CAP[sp.cap] : null;
+
   return (
     <div className="max-w-3xl space-y-5">
       <header className="space-y-1">
@@ -118,6 +136,39 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
           <p className="mb-2 text-sm text-muted">Something wrong after a change? This puts every chat phase back on for everyone, stops measuring and turns every call switch off.</p>
           <button className="btn btn-outline min-h-12 w-full sm:w-auto" disabled={!ready}>Turn everything back to today</button>
         </form>
+      </section>
+
+      <section id="helper" className="card scroll-mt-24 space-y-3 p-4 sm:p-5" aria-labelledby="helper-h">
+        <h2 id="helper-h" className="text-lg font-bold">Call helper (Cloudflare) and monthly cap</h2>
+        <p className="text-sm text-muted">The call helper (a rented relay) carries a call only when two phones can&apos;t reach each other directly. Phone-to-phone calls cost nothing. When this month&apos;s helper use reaches your cap, no new call uses the helper until next month; phone-to-phone calls and text chat keep working.</p>
+        {capNote && <div role="status"><Notice tone={capNote.tone}>{capNote.text}</Notice></div>}
+        {!relay && <Notice tone="warn">This needs database update 0077 (not on yet). Until then the helper is never used.</Notice>}
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+          <div className="rounded-lg border border-line p-3"><dt className="text-muted">Cloudflare settings on the website</dt>
+            <dd className="font-semibold" data-helper-settings={helperSet ? "set" : "missing"}>{helperSet ? "✅ Both filled in" : "❌ Missing"}</dd>
+            <dd className="mt-1 text-xs text-muted">{RELAY_ENV.keyId} and {RELAY_ENV.token}, in Vercel &gt; flameph-web2 &gt; Settings &gt; Environment Variables. Values are never shown here.</dd></div>
+          <div className="rounded-lg border border-line p-3"><dt className="text-muted">This month (estimate, on the safe side)</dt>
+            <dd className="font-semibold" data-helper-used>{relay ? capLine(relay.used_php, relay.cap_php) : "—"}</dd>
+            <dd className="mt-1 text-xs text-muted">{relay ? RELAY_STATE_TEXT[relay.state] : ""}</dd></div>
+          <div className="rounded-lg border border-line p-3"><dt className="text-muted">Answered calls this month</dt>
+            <dd className="font-semibold" data-helper-share>{relay ? `${relay.direct_calls} phone to phone · ${relay.relay_calls} through the helper` : "—"}</dd>
+            <dd className="mt-1 text-xs text-muted">{relay && relay.direct_calls + relay.relay_calls > 0 ? `${Math.round((relay.relay_calls / (relay.direct_calls + relay.relay_calls)) * 100)}% needed the helper · ${relay.relay_minutes} helper minutes` : "No answered calls yet."}</dd></div>
+          <div className="rounded-lg border border-line p-3"><dt className="text-muted">How the estimate works</dt>
+            <dd className="mt-1 text-xs text-muted">Helper minutes × 100 kbit/s × 2 phones, at Cloudflare&apos;s USD 0.05 per GB and ₱60 per USD. It ignores Cloudflare&apos;s free 1,000 GB a month, so the real bill should be lower (often ₱0). Check the real use in your Cloudflare dashboard.</dd></div>
+        </dl>
+        {(relayMonths ?? []).length > 1 && (
+          <p className="text-xs text-muted">Earlier months: {(relayMonths ?? []).slice(1).map((m) => `${String(m.month).slice(0, 7)}: ${m.direct_calls} direct, ${m.relay_calls} helper`).join(" · ")}</p>
+        )}
+        <form action={saveRelayCap} className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
+          <label className="grid gap-1 text-sm"><span className="font-semibold">Monthly cap (₱)</span>
+            <input name="cap_php" inputMode="decimal" defaultValue={relay ? String(relay.cap_php) : "500"} className="input min-h-12 w-40" disabled={!relay} aria-describedby="cap-help" /></label>
+          <button className="btn btn-primary min-h-12" disabled={!relay}>Save cap</button>
+          <p id="cap-help" className="w-full text-xs text-muted">You get a warning (Inbox, phone, email) at 80%, and again when the cap is reached. 0 = never use the helper.</p>
+        </form>
+        <div className="border-t border-line pt-3">
+          <p className="mb-2 text-sm text-muted">Before turning the &quot;Call helper&quot; switch on: press this. It connects two test lines inside this browser through the helper (no microphone, no other person).</p>
+          <RelayTest />
+        </div>
       </section>
 
       <section id="roster" className="card scroll-mt-24 space-y-3 p-4 sm:p-5" aria-labelledby="roster-h">

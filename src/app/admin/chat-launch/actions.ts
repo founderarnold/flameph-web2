@@ -77,3 +77,18 @@ export async function removePilotMember(fd: FormData) {
   await ctx.audit("chat_pilot_remove", "chat_pilot_members", id, null);
   redirect("/admin/chat-launch?roster=removed#roster");
 }
+
+/** Call helper (Phase 7 Step 7): the owner's hard monthly cap in pesos. 0 = never use the helper. */
+export async function saveRelayCap(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const raw = String(fd.get("cap_php") ?? "").replace(/[₱,\s]/g, "");
+  const cap = Number(raw);
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(raw) || !Number.isFinite(cap) || cap < 0 || cap > 100000) redirect("/admin/chat-launch?cap=bad#helper");
+  const { data: before } = await ctx.db.from("settings").select("value").eq("key", "call_relay_cap").maybeSingle();
+  if (!before) redirect("/admin/chat-launch?cap=needs0077#helper");
+  const value = { ...(before.value as Record<string, unknown>), cap_php: cap };
+  const { error } = await ctx.db.from("settings").update({ value, updated_at: new Date().toISOString() }).eq("key", "call_relay_cap");
+  if (error) redirect("/admin/chat-launch?cap=error#helper");
+  await ctx.audit("call_relay_cap", "settings", "call_relay_cap", { before: before.value, after: value });
+  redirect("/admin/chat-launch?cap=saved#helper");
+}
