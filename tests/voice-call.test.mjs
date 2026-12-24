@@ -92,3 +92,19 @@ test("undo file backs up, then removes only what 0076 added", () => {
   for (const f of ["end_call", "answer_call", "send_call_signal", "start_call", "close_stale_calls", "is_call_party"]) assert.match(undo, new RegExp(`drop function if exists public\\.${f}`));
   assert.doesNotMatch(undo, /drop table if exists public\.calls\b|delete from/);
 });
+
+test("a second Call button next to Send: same rules, one call box, thumb size", () => {
+  const room = read("src/components/messages/ChatRoom.tsx");
+  // Shown only where the top phone icon shows, and uses the chat word for "Call" (en/fil/ceb).
+  assert.match(page, /callButton=\{showCall \? <CallNearSend [^>]*label=\{t\("chat\.call"\)\}/);
+  assert.match(room, /props\.callButton && /);
+  // It doesn't start its own call: it asks the one call box on the page (no second microphone, no double ringing).
+  const near = ui.slice(ui.indexOf("export function CallNearSend"));
+  assert.match(near, /dispatchEvent\(new CustomEvent/);
+  assert.doesNotMatch(near, /getUserMedia|rpc\(/);
+  assert.match(ui, /addEventListener\(START_CALL_EVENT/);
+  assert.match(ui, /detail\?\.conversationId !== conversationId\) return/);
+  // At least 48 pixels tall, with a word on it, and the "why not" note shows next to the button that was tapped.
+  assert.match(near, /min-h-12/);
+  assert.match(ui, /data-call-note="bottom"/);
+});

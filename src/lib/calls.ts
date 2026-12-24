@@ -45,6 +45,13 @@ export const DIRECT_ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.cloudflare
 export const CALL_MEDIA: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
 
 /** How long the phone rings before the caller's screen gives up ("No answer"). The database closes it after 90 s. */
+/**
+ * The second call button, next to Send (owner's ask, 24 Dec 2026), tells the one call box on the page to start a call
+ * with this browser event. There is still only one call box per chat page, so a call can't start twice.
+ */
+export const START_CALL_EVENT = "flameph:start-call";
+export type StartCallDetail = { conversationId: string };
+
 export const RING_SECONDS = 45;
 /** How long the two phones may take to find each other after Answer before we say they could not connect. */
 export const CONNECT_SECONDS = 20;
