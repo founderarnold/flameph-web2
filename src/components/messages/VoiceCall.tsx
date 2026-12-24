@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
+import { showCallAlert, startRing, unlockCallSound } from "@/lib/call-sound";
 import {
   CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CONNECT_SECONDS, DIRECT_ICE_SERVERS, LOST_SECONDS, RING_SECONDS,
   callClock, callDeniedText, callErrorText, micErrorEnd, START_CALL_EVENT, type CallEnd, type CallPhase, type StartCallDetail,
@@ -349,6 +350,26 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
     return () => { window.removeEventListener("pagehide", leave); leave(); };
   }, [finish]);
 
+  // Ring sound, buzz and background alert (24 Dec 2026). The person being called hears a ring and the phone buzzes
+  // (where the phone allows it); the caller hears the usual "ringing" tone once the other phone shows the call.
+  useEffect(() => unlockCallSound(), []);
+  // The note from a tapped bottom button floats at the top of the screen (so it never covers the Call or Send
+  // buttons) and goes away by itself after 8 seconds.
+  useEffect(() => {
+    if (!note || from !== "bottom" || phase !== "idle") return;
+    const t = window.setTimeout(() => setNote(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [note, from, phase]);
+  useEffect(() => {
+    if (phase === "ringing") return startRing("ringback");
+    if (phase !== "incoming") return;
+    const stop = startRing("incoming");
+    const close = showCallAlert(callRef.current ?? "", `/messages/${conversationId}`);
+    const title = document.title;
+    const flip = window.setInterval(() => { document.title = document.title === title ? `📞 Incoming call · ${otherName}` : title; }, 1000);
+    return () => { stop(); close(); window.clearInterval(flip); document.title = title; };
+  }, [phase, otherName, conversationId]);
+
   const open = phase !== "idle" && phase !== "checking";
   const status = phase === "connected" ? callClock(seconds) : phase === "ended" ? note ?? CALL_END_TEXT.hung_up : CALL_PHASE_TEXT[phase === "idle" ? "checking" : phase];
   const round = "inline-flex flex-col items-center justify-center gap-1 rounded-full font-semibold";
@@ -365,7 +386,7 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
       )}
       {note && phase === "idle" && from === "bottom" && (
         <p role="status" data-call-note="bottom"
-          className="card fixed inset-x-3 bottom-[calc(var(--bottom-bar)+9rem)] z-40 mx-auto flex max-w-xl items-center gap-2 p-3 text-sm font-semibold shadow-lg">
+          className="card fixed inset-x-3 top-20 z-40 mx-auto flex max-w-xl items-center gap-2 p-3 text-sm font-semibold shadow-lg">
           <span className="min-w-0 flex-1">{note}</span>
           <button type="button" onClick={() => setNote(null)} aria-label="Close" className="grid min-h-11 min-w-11 place-items-center">✕</button>
         </p>
@@ -381,6 +402,9 @@ export function VoiceCall({ conversationId, me, otherName, permission }: {
             <h2 id="call-name" className="max-w-[18rem] truncate text-2xl font-bold">{otherName}</h2>
             <p aria-live="polite" className="min-h-6 text-lg tabular-nums text-white/85" data-call-status>{status}</p>
             <p className="text-sm text-white/70">Voice call · the camera is never used</p>
+            {phase === "calling" && (
+              <p className="max-w-[20rem] text-sm text-white/80" data-call-hint>Their phone rings only while FLAME PH is open on it. If nothing happens, send a message: &quot;Open our chat, I&apos;m calling.&quot;</p>
+            )}
           </div>
 
           {hint && <p role="status" className="max-w-xs text-center text-sm text-white/85">{hint}</p>}
