@@ -19,6 +19,7 @@ import { NO_MONEY_EN as NO_MONEY } from "@/lib/legal-text";
 import { reportHref } from "@/components/feed/PostCard";
 import { ChatLangPicker, ChatWordsProvider } from "@/components/messages/ChatLanguage";
 import { getChatWords, translateConfigured } from "@/lib/chat-words-server";
+import { LINK_SITE_NAMES, isLinkSource } from "@/lib/partner-links";
 import { myChatSwitches } from "@/lib/chat-switches-server";
 import { CallNearSend, VoiceCall } from "@/components/messages/VoiceCall";
 import { showCallButton } from "@/lib/calls";
@@ -30,7 +31,7 @@ const PAGE = 50;
 const btn = "btn min-h-11 w-full px-3 text-sm";
 
 /** One conversation: the messages, a reply box, and Block and Report for the other member, right here. */
-export default async function ConversationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; note?: string; topic?: string }> }) {
+export default async function ConversationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; note?: string; topic?: string; from?: string; call?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -153,6 +154,15 @@ export default async function ConversationPage({ params, searchParams }: { param
       {investor && <InvestorWarning compact />}
 
       {note && <div role="status"><Notice tone="ok">{note}</Notice></div>}
+      {/* Step 10: opened from a partner site's "Message" or "Call" link. A Call link never starts the call by itself. */}
+      {sw.on.quick_inbox && (isLinkSource(sp.from) || (sp.from === "list" && sp.call === "ready" && showCall)) && (
+        <div role="status" data-from-site={sp.from} data-call-ready={sp.call === "ready" && showCall ? "" : undefined}>
+          <Notice tone="ok">
+            {isLinkSource(sp.from) ? `Opened from ${LINK_SITE_NAMES[sp.from]}. ` : ""}
+            {sp.call === "ready" && showCall ? `Tap 📞 Call at the top when you're ready to call ${name}.` : "Your chat there stays as it is."}
+          </Notice>
+        </div>
+      )}
 
       {request && (
         <section aria-labelledby="req-h" className="card space-y-2 border-flame/40 p-3">

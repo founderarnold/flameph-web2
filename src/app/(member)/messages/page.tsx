@@ -15,11 +15,14 @@ import { myChatSwitches } from "@/lib/chat-switches-server";
 import { unreadMessages } from "@/lib/member-shell-data";
 import { ChatProblemForm, PilotNotice } from "@/components/messages/ChatPilot";
 import { shownInMessages } from "@/lib/unread-count";
+import { QuickReply } from "@/components/messages/QuickReply";
+import { showCallButton } from "@/lib/calls";
+import { partnerLinkPath, isLinkRef, isLinkSource } from "@/lib/partner-links";
 
 export const metadata = { title: "Messages", robots: { index: false } };
 
 type Linked = {
-  id: string; source: string; kind: string; title: string; other_name: string | null; path: string;
+  id: string; source: string; ref: string; kind: string; title: string; other_name: string | null; path: string;
   is_business: boolean; unread: number; last_at: string;
 };
 type Row =
@@ -47,7 +50,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       .or(`member_a.eq.${user.id},member_b.eq.${user.id}`).not("last_message_at", "is", null)
       .order("last_message_at", { ascending: false }).limit(100),
     // Before the 0067 database update this table doesn't exist yet: the list then shows FLAME PH messages only.
-    supabase.from("linked_threads").select("id, source, kind, title, other_name, path, is_business, unread, last_at")
+    supabase.from("linked_threads").select("id, source, ref, kind, title, other_name, path, is_business, unread, last_at")
       .eq("user_id", user.id).is("hidden_at", null).order("last_at", { ascending: false }).limit(100),
     // Phase 3 (0068): my pin/mute/archive switches and Requests. Before that update these fail and the list works as before.
     supabase.from("conversation_settings").select("conversation_id, pinned_at, muted, archived_at, accepted_at").eq("user_id", user.id).limit(1000),
@@ -107,6 +110,15 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
       : f === "flameph" ? r.type === "flame"
       : r.type === "linked" && r.t.source === f;
   const rows = all.filter((r) => keep(r, filter));
+  // Step 10, quick inbox: a Call button on chats where a call is allowed (the same check as the chat page), first 30 only.
+  const quick = sw.on.quick_inbox && view === "chats";
+  const callable = new Set<string>();
+  if (quick && sw.on.voice_calls) {
+    const firstFlame = rows.filter((r): r is Extract<Row, { type: "flame" }> => r.type === "flame").slice(0, 30);
+    const answers = await Promise.all(firstFlame.map((r) => supabase.rpc("call_permission", { p_conversation: r.c.id, p_kind: "voice" })));
+    answers.forEach((a, i) => { if (!a.error && showCallButton(a.data)) callable.add(firstFlame[i].c.id); });
+  }
+  const chatApp = process.env.NEXT_PUBLIC_CHAT_APP_URL;
   // Show a site's chip only when the member has chats there (All, Unread and FLAME PH always show).
   const chips = FILTERS.filter((f) => ["all", "unread", "flameph"].includes(f.key) || f.key === filter || all.some((r) => keep(r, f.key)));
   const unreadTotal = all.filter((r) => r.unread).length;
@@ -126,6 +138,9 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         <h1 className="text-2xl font-bold">Messages</h1>
         <div className="flex items-center gap-1">
           <ChatSoundToggle />
+          {quick && chatApp && /^https:\/\//.test(chatApp) && (
+            <a href={chatApp} data-open-chat-app className="inline-flex min-h-12 items-center gap-1 rounded-full bg-primary px-3 text-sm font-semibold text-white">Open FLAME PH CHAT</a>
+          )}
           {sw.on.voice_calls && (
             <Link href="/messages/calls" className="inline-flex min-h-12 items-center gap-1 rounded-full border border-primary px-3 text-sm font-semibold text-primary">
               <span aria-hidden>📞</span> Calls
@@ -226,7 +241,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         <EmptyState title={filter === "unread" ? "You're all caught up." : "No chats here yet."} text="Pick another filter to see your other chats." cta={{ href: "/messages", label: "Show all" }} />
       ) : (
         <ul className="card divide-y divide-line">
-          {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} s={r.s} me={user.id} unread={r.unread} name={chatName(r.c)} photo={photos.get(otherMember(r.c, user.id)) ?? null} request={view === "requests"} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} />)}
+          {rows.map((r) => r.type === "flame" ? <FlameRow key={`f${r.c.id}`} c={r.c} s={r.s} me={user.id} unread={r.unread} name={chatName(r.c)} photo={photos.get(otherMember(r.c, user.id)) ?? null} request={view === "requests"} quick={quick} callable={callable.has(r.c.id)} /> : <LinkedRow key={`l${r.t.id}`} t={r.t} quick={quick} calls={sw.on.voice_calls} />)}
         </ul>
       )}
       </>}
@@ -285,12 +300,12 @@ function Highlight({ text, q }: { text: string; q: string }) {
   return <>{start > 0 ? "…" : ""}{text.slice(start, i)}<mark className="rounded bg-flame/20 px-0.5 font-semibold text-fg">{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
 }
 
-function FlameRow({ c, s, me, unread, name, request, photo }: { c: Conversation; s?: ChatSetting; me: string; unread: boolean; name: string; request?: boolean; photo?: string | null }) {
+function FlameRow({ c, s, me, unread, name, request, photo, quick = false, callable = false }: { c: Conversation; s?: ChatSetting; me: string; unread: boolean; name: string; request?: boolean; photo?: string | null; quick?: boolean; callable?: boolean }) {
   // Look and feel (24 Dec 2026): a bigger photo, and on my own last message ✓ (sent) or ✓✓ (they have seen it), like other chat apps.
   const mineLast = c.last_sender_id === me;
   const seen = mineLast && Boolean(c.last_message_at && (theirReadAt(c, me) ?? "") >= c.last_message_at);
   return (
-    <li className="flex items-center">
+    <li className="flex flex-wrap items-center" data-chat-row={c.id}>
       <Link href={`/messages/${c.id}#latest`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-bg-soft"
         aria-label={`${name}${request ? ", message request" : ""}${s?.pinned_at ? ", pinned" : ""}${s?.muted ? ", muted" : ""}${unread ? ", new message" : ""}`}>
         <Avatar name={name} src={photo} size={48} />
@@ -310,6 +325,11 @@ function FlameRow({ c, s, me, unread, name, request, photo }: { c: Conversation;
         </span>
         {unread && <span aria-hidden className="size-3 shrink-0 rounded-full bg-flame ring-2 ring-flame/20" />}
       </Link>
+      {quick && callable && (
+        <Link href={`/messages/${c.id}?call=ready&from=list#latest`} data-quick-call aria-label={`Call ${name}`} title="Call"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-lg text-primary hover:bg-bg-soft">📞</Link>
+      )}
+      {quick && !request && <QuickReply conversationId={c.id} name={name} />}
       {request && (
         <form action={setConversationSetting} className="shrink-0 pr-2">
           <input type="hidden" name="id" value={c.id} /><input type="hidden" name="what" value="accept" /><input type="hidden" name="back" value="/messages?v=requests" />
@@ -326,7 +346,7 @@ function FlameRow({ c, s, me, unread, name, request, photo }: { c: Conversation;
   );
 }
 
-function LinkedRow({ t }: { t: Linked }) {
+function LinkedRow({ t, quick = false, calls = false }: { t: Linked; quick?: boolean; calls?: boolean }) {
   const href = openHref(t.source, t.path);
   const site = isChatSource(t.source) ? SOURCE_NAMES[t.source] : "";
   const name = t.other_name ?? t.title;
@@ -356,6 +376,14 @@ function LinkedRow({ t }: { t: Linked }) {
           aria-label={`${name}, ${site}${unread ? `, ${t.unread} new` : ""}. Opens ${site}.`}>{body}</a>
       ) : (
         <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3">{body}</div>
+      )}
+      {quick && isLinkSource(t.source) && isLinkRef(t.ref) && (
+        <span className="flex shrink-0 items-center">
+          <Link href={partnerLinkPath(t.source, t.ref)} data-partner-message aria-label={`Message ${name} on FLAME PH`} title="Message on FLAME PH"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-lg hover:bg-bg-soft">💬</Link>
+          {calls && <Link href={partnerLinkPath(t.source, t.ref, true)} data-partner-call aria-label={`Call ${name} on FLAME PH`} title="Call on FLAME PH"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-lg text-primary hover:bg-bg-soft">📞</Link>}
+        </span>
       )}
       <form action={hideLinkedThread} className="shrink-0 pr-2">
         <input type="hidden" name="id" value={t.id} />

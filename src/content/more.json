@@ -207,6 +207,7 @@
     }
   ],
   "notListed": {
+    "/messages/link/[source]/[ref]": "Opens the FLAME PH chat from a MarketplacePH, NegosyoDepot or Manager's Pizza Message or Call link.",
     "/messages/g/[id]": "One group chat, chapter group or announcement channel; opened from Messages > Groups.",
     "/messages/g/[id]/info": "A group's members, join requests, invite link and alerts; opened from Members in the group chat.",
     "/messages/new-group": "Make a group chat; opened from New group in Messages > Groups.",
