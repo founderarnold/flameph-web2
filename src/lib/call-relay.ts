@@ -19,7 +19,17 @@ export const RELAY_PASS_SECONDS = 2 * 60 * 60;
 /** The phone waits at most this long for a helper pass, then tries phone to phone only. */
 export const RELAY_PASS_WAIT_MS = 2500;
 
-export type RelayState = "ok" | "near" | "reached";
+export type RelayState = "ok" | "near" | "reached" | "unknown";
+
+/** Warning steps (percent of the monthly cap). 100 = the cap is reached. */
+export const WARN_STEPS = [50, 75, 90] as const;
+
+/** Which warning steps this month's use has passed (100 when the cap is reached). */
+export function stepsPassed(pct: number, state: RelayState): number[] {
+  const out: number[] = WARN_STEPS.filter((s) => pct >= s);
+  if (state === "reached") out.push(100);
+  return out;
+}
 
 export type RelayPass = { iceServers: RTCIceServer[]; ttl: number; username: string | null; forceRelay: boolean };
 
@@ -83,13 +93,14 @@ export function capLine(usedPhp: number, capPhp: number): string {
 
 export const RELAY_STATE_TEXT: Record<RelayState, string> = {
   ok: "Under the cap.",
-  near: "Near the cap (80% or more). New calls still use the helper until the cap is reached.",
+  near: "Half the cap or more is used. New calls still use the helper until the cap is reached.",
   reached: "Cap reached. No new calls use the helper until next month. Phone-to-phone calls and text chat keep working.",
+  unknown: "The numbers are missing, so the helper is paused to be safe. Phone-to-phone calls and text chat keep working.",
 };
 
-/** The owner's warning (Inbox, phone, email). Numbers only, no names. */
-export function capWarning(state: "near" | "reached", line: string) {
-  return state === "near"
-    ? { title: "Call helper: 80% of this month's cap used", body: `${line}. Calls still work. Check Admin > Chat launch.` }
-    : { title: "Call helper: monthly cap reached", body: `${line}. New calls no longer use the helper until next month. Text chat and phone-to-phone calls keep working.` };
+/** The admins' warning (Inbox, phone, email). Numbers only, no names. */
+export function capWarning(step: number, line: string) {
+  return step >= 100
+    ? { title: "Call helper: monthly cap reached", body: `${line}. New calls no longer use the helper until next month. Text chat and phone-to-phone calls keep working.` }
+    : { title: `Call helper: ${step}% of this month's cap used`, body: `${line}. Calls still work. Check Admin > Chat launch.` };
 }

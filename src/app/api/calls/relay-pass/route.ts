@@ -33,6 +33,8 @@ export async function POST(req: Request) {
   if (b.done === true) {
     if (typeof b.username !== "string") return no("bad_request", 400);
     const done = await revokeRelayPass(b.username);
+    // A call through the helper just ended: check the spending warnings (50%, 75%, 90%, cap).
+    void relayNumbers().then(warnOwnerIfNeeded);
     return NextResponse.json({ ok: true, revoked: done }, { headers: H });
   }
 
@@ -46,6 +48,7 @@ export async function POST(req: Request) {
   if (allowed !== "ok") return no("not_allowed", 403);
   const { data: cap } = await supabase.rpc("call_relay_state");
   const state = (cap as { state?: string } | null)?.state;
+  // Play safe: anything but ok / near (cap reached, or numbers missing) means no new helper pass.
   if (state !== "ok" && state !== "near") {
     if (state === "reached") void relayNumbers().then(warnOwnerIfNeeded);
     return no(state === "reached" ? "cap_reached" : "cap_unknown", 503);

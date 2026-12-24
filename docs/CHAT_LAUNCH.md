@@ -143,3 +143,17 @@ has no rights on it. Undo: `supabase/rollback/0074_call_switches_undo.sql` (copi
   through the helper (works with the switch Off). Admins can also force their own real call through the helper by
   setting `localStorage.flame_call_test_relay = "1"` in that browser.
 - **Undo:** `supabase/rollback/0077_call_relay_undo.sql` (copies the monthly numbers to `backup_0077_undo` first).
+
+## 8. Call spending card and auto-stop (Phase 7 Step 8, database update 0078)
+
+- **Where:** Admin > Chat launch > "Call spending (Cloudflare call helper)". Admins only.
+- **What it shows:** this month's helper minutes and GB, the estimated cost in pesos (on the safe side: it ignores
+  Cloudflare's free 1,000 GB), the cap, a bar with marks at 50%, 75% and 90%, and earlier months.
+- **Warnings:** admins get one Inbox notice, phone alert and email at 50%, 75%, 90% and at the cap. Each is sent once a
+  month. Checked at the end of every helper call and by the hourly job `/api/cron/call-spend` (needs `CRON_SECRET`).
+- **At the cap:** no new helper passes. Phone-to-phone calls and text chat keep working. The caller sees
+  "The call helper is paused until next month. Your chat still works."
+- **Play safe:** if the cap setting or the call counter is missing, the state is "unknown" and no helper passes are given.
+- **Changing the cap:** admins only, and a reason (5 to 200 letters) is required. Who, before, after and why go in the
+  audit log, and the last 5 changes show on the card.
+- **Undo:** `supabase/rollback/0078_call_spend_undo.sql` (keeps a copy in `backup_0078_undo`).

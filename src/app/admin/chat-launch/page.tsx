@@ -7,8 +7,9 @@ import {
 } from "@/lib/chat-switches";
 import { addPilotMember, removePilotMember, resetChatSwitches, saveChatSwitches, saveRelayCap } from "./actions";
 import { RelayTest } from "@/components/admin/RelayTest";
+import { SpendMeter } from "@/components/admin/SpendMeter";
 import { relayConfigured, type RelayNumbers } from "@/lib/call-relay-server";
-import { RELAY_ENV, RELAY_STATE_TEXT, capLine } from "@/lib/call-relay";
+import { RELAY_ENV } from "@/lib/call-relay";
 import { ROLE_LABELS } from "@/lib/moderation";
 import { ScrollIntoView } from "@/components/admin/ScrollIntoView";
 import { PICKER_LIMIT, cleanSearch, pickerRows, type PickerProfile } from "@/lib/pilot-picker";
@@ -45,6 +46,7 @@ const CAP: Record<string, { tone: "ok" | "warn"; text: string }> = {
   bad: { tone: "warn", text: "Please type the cap in pesos, for example 500." },
   error: { tone: "warn", text: "The cap could not be saved. Please try again." },
   needs0077: { tone: "warn", text: "The cap needs database update 0077 first." },
+  why: { tone: "warn", text: "Please say why you are changing the cap (at least 5 letters). It is saved in the audit log." },
 };
 
 const dateText = (iso: string) => new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -105,6 +107,15 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
   const relay = !relayErr && relayRaw && typeof relayRaw === "object" && "used_php" in relayRaw ? (relayRaw as RelayNumbers) : null;
   const helperSet = relayConfigured();
   const capNote = sp.cap && CAP[sp.cap] ? CAP[sp.cap] : null;
+  // Step 8: the last cap changes, with who and why (from the audit log; admin only).
+  const { data: capLog } = await db.from("audit_log").select("actor_id, detail, created_at").eq("action", "call_relay_cap").order("created_at", { ascending: false }).limit(5);
+  const capActors = (capLog ?? []).length
+    ? new Map(((await db.from("profiles").select("id, full_name").in("id", [...new Set((capLog ?? []).map((r) => r.actor_id as string).filter(Boolean))])).data ?? []).map((p) => [p.id as string, (p.full_name as string) || "Admin"]))
+    : new Map<string, string>();
+  const capChanges = (capLog ?? []).map((r) => {
+    const d = (r.detail ?? {}) as { before?: { cap_php?: number }; after?: { cap_php?: number }; why?: string };
+    return { when: dateText(r.created_at as string), who: capActors.get(r.actor_id as string) ?? "Admin", from: d.before?.cap_php, to: d.after?.cap_php, why: d.why ?? "(no reason given)" };
+  });
 
   return (
     <div className="max-w-3xl space-y-5">
@@ -138,35 +149,48 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
         </form>
       </section>
 
-      <section id="helper" className="card scroll-mt-24 space-y-3 p-4 sm:p-5" aria-labelledby="helper-h">
-        <h2 id="helper-h" className="text-lg font-bold">Call helper (Cloudflare) and monthly cap</h2>
-        <p className="text-sm text-muted">The call helper (a rented relay) carries a call only when two phones can&apos;t reach each other directly. Phone-to-phone calls cost nothing. When this month&apos;s helper use reaches your cap, no new call uses the helper until next month; phone-to-phone calls and text chat keep working.</p>
+      <section id="helper" className="card scroll-mt-24 space-y-3 p-4 sm:p-5" aria-labelledby="helper-h" data-spend-card>
+        <h2 id="helper-h" className="text-lg font-bold">Call spending (Cloudflare call helper)</h2>
+        <p className="text-sm text-muted">The call helper (a rented relay) carries a call only when two phones can&apos;t reach each other directly. Phone-to-phone calls cost nothing. Admins are warned at 50%, 75% and 90% of the cap. At the cap, no new call uses the helper until next month; phone-to-phone calls and text chat keep working. If the numbers are missing, the helper is paused to be safe.</p>
         {capNote && <div role="status"><Notice tone={capNote.tone}>{capNote.text}</Notice></div>}
         {!relay && <Notice tone="warn">This needs database update 0077 (not on yet). Until then the helper is never used.</Notice>}
+        {relay && <SpendMeter used={relay.used_php} cap={relay.cap_php} pct={relay.pct ?? (relay.cap_php > 0 ? (relay.used_php / relay.cap_php) * 100 : 100)} state={relay.state} warned={relay.warned_steps ?? {}} />}
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div className="rounded-lg border border-line p-3"><dt className="text-muted">Cloudflare settings on the website</dt>
             <dd className="font-semibold" data-helper-settings={helperSet ? "set" : "missing"}>{helperSet ? "✅ Both filled in" : "❌ Missing"}</dd>
             <dd className="mt-1 text-xs text-muted">{RELAY_ENV.keyId} and {RELAY_ENV.token}, in Vercel &gt; flameph-web2 &gt; Settings &gt; Environment Variables. Values are never shown here.</dd></div>
-          <div className="rounded-lg border border-line p-3"><dt className="text-muted">This month (estimate, on the safe side)</dt>
-            <dd className="font-semibold" data-helper-used>{relay ? capLine(relay.used_php, relay.cap_php) : "—"}</dd>
-            <dd className="mt-1 text-xs text-muted">{relay ? RELAY_STATE_TEXT[relay.state] : ""}</dd></div>
+          <div className="rounded-lg border border-line p-3"><dt className="text-muted">Helper use this month</dt>
+            <dd className="font-semibold" data-helper-minutes>{relay ? `${Number(relay.relay_minutes).toLocaleString("en-PH")} minutes · about ${Number(relay.gb).toLocaleString("en-PH")} GB` : "—"}</dd>
+            <dd className="mt-1 text-xs text-muted">Counted from our own call records, including calls still going on.</dd></div>
           <div className="rounded-lg border border-line p-3"><dt className="text-muted">Answered calls this month</dt>
             <dd className="font-semibold" data-helper-share>{relay ? `${relay.direct_calls} phone to phone · ${relay.relay_calls} through the helper` : "—"}</dd>
-            <dd className="mt-1 text-xs text-muted">{relay && relay.direct_calls + relay.relay_calls > 0 ? `${Math.round((relay.relay_calls / (relay.direct_calls + relay.relay_calls)) * 100)}% needed the helper · ${relay.relay_minutes} helper minutes` : "No answered calls yet."}</dd></div>
-          <div className="rounded-lg border border-line p-3"><dt className="text-muted">How the estimate works</dt>
+            <dd className="mt-1 text-xs text-muted">{relay && relay.direct_calls + relay.relay_calls > 0 ? `${Math.round((relay.relay_calls / (relay.direct_calls + relay.relay_calls)) * 100)}% needed the helper` : "No answered calls yet."}</dd></div>
+          <div className="rounded-lg border border-line p-3"><dt className="text-muted">How the cost is estimated</dt>
             <dd className="mt-1 text-xs text-muted">Helper minutes × 100 kbit/s × 2 phones, at Cloudflare&apos;s USD 0.05 per GB and ₱60 per USD. It ignores Cloudflare&apos;s free 1,000 GB a month, so the real bill should be lower (often ₱0). Check the real use in your Cloudflare dashboard.</dd></div>
         </dl>
         {(relayMonths ?? []).length > 1 && (
           <p className="text-xs text-muted">Earlier months: {(relayMonths ?? []).slice(1).map((m) => `${String(m.month).slice(0, 7)}: ${m.direct_calls} direct, ${m.relay_calls} helper`).join(" · ")}</p>
         )}
-        <form action={saveRelayCap} className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
+        <form action={saveRelayCap} className="grid gap-2 border-t border-line pt-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
           <label className="grid gap-1 text-sm"><span className="font-semibold">Monthly cap (₱)</span>
-            <input name="cap_php" inputMode="decimal" defaultValue={relay ? String(relay.cap_php) : "500"} className="input min-h-12 w-40" disabled={!relay} aria-describedby="cap-help" /></label>
+            <input name="cap_php" inputMode="decimal" defaultValue={relay ? String(relay.cap_php) : "500"} className="input min-h-12 w-full" disabled={!relay} aria-describedby="cap-help" /></label>
+          <label className="grid gap-1 text-sm"><span className="font-semibold">Why are you changing it?</span>
+            <input name="why" required minLength={5} maxLength={200} placeholder="e.g. More members in the pilot" className="input min-h-12 w-full" disabled={!relay} /></label>
           <button className="btn btn-primary min-h-12" disabled={!relay}>Save cap</button>
-          <p id="cap-help" className="w-full text-xs text-muted">You get a warning (Inbox, phone, email) at 80%, and again when the cap is reached. 0 = never use the helper.</p>
+          <p id="cap-help" className="text-xs text-muted sm:col-span-3">Only the founder and admins can change this. Every change is saved with who changed it and why. 0 = never use the helper.</p>
         </form>
+        {capChanges.length > 0 && (
+          <div className="text-sm" data-cap-log>
+            <h3 className="font-semibold">Last cap changes</h3>
+            <ul className="mt-1 space-y-1">
+              {capChanges.map((c, i) => (
+                <li key={i} className="rounded-lg border border-line px-3 py-2 text-xs"><strong>{c.when}</strong> · {c.who}: ₱{c.from ?? "?"} → ₱{c.to ?? "?"} · &quot;{c.why}&quot;</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="border-t border-line pt-3">
-          <p className="mb-2 text-sm text-muted">Before turning the &quot;Call helper&quot; switch on: press this. It connects two test lines inside this browser through the helper (no microphone, no other person).</p>
+          <p className="mb-2 text-sm text-muted">Check the helper works: this connects two test lines inside this browser through the helper (no microphone, no other person).</p>
           <RelayTest />
         </div>
       </section>
