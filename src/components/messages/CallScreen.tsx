@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CALL_QUICK_LINES } from "@/lib/chat-rich";
+import { reminderNote, type ReminderState } from "@/lib/call-reminder";
 
 export type CallScreenPhase = "mic" | "calling" | "ringing" | "incoming" | "connecting" | "connected" | "reconnecting" | "ended" | string;
 
@@ -82,6 +83,8 @@ export type CallScreenProps = {
   status: string;
   /** One more line under the status (for example the call helper note), or null. */
   detail?: string | null;
+  /** How the call is going through ("direct" or "relay"), kept as a tag for the tests. */
+  route?: string | null;
   hint?: string | null;
   /** Shown while ringing on this phone before the first tap (the browser blocks sound until then). */
   tapForSound?: string | null;
@@ -100,6 +103,12 @@ export type CallScreenProps = {
   onShrink: () => void;
   onRestore: () => void;
   onDone: () => void;
+  /** "Open our chat, I'm calling" (call-reminder.ts): null = not offered on this screen. */
+  reminder?: ReminderState | null;
+  /** Send the "open our chat" message now (while calling, or again on the end screen). */
+  onRemind?: () => void;
+  /** End screen after a call that didn't go through: call again. */
+  onCallAgain?: () => void;
   /** "Message instead": decline and send this line in the chat. Leave out to hide the choice. */
   onMessageInstead?: (line: string) => void;
 };
@@ -162,9 +171,11 @@ function CallFull(p: CallScreenProps) {
         <p aria-live="polite" className="min-h-7 text-lg tabular-nums text-white/90" data-call-status>
           {dots ? p.status.replace(/…$/, "") : p.status}{dots && <span aria-hidden className="call-dots" />}
         </p>
-        {p.detail && <p className="max-w-[20rem] text-sm text-white/75" data-call-detail>{p.detail}</p>}
+        {p.detail && <p className="max-w-[20rem] text-sm text-white/75" data-call-detail data-call-route={p.route ?? undefined}>{p.detail}</p>}
         {p.phase === "incoming" && p.tapForSound && <p className="text-sm text-white/85" data-tap-for-sound>{p.tapForSound}</p>}
         {p.phase === "calling" && p.callingTip && <p className="max-w-[20rem] text-sm text-white/80" data-call-hint>{p.callingTip}</p>}
+        {p.phase === "calling" && p.onRemind && <RemindButton {...p} />}
+        {p.phase === "ended" && p.reminder && <RemindBox {...p} />}
         {p.hint && <p role="status" className="max-w-xs rounded-xl bg-black/20 px-3 py-2 text-sm text-white/90">{p.hint}</p>}
       </div>
 
@@ -188,7 +199,13 @@ function CallFull(p: CallScreenProps) {
           </div>
         </div>
       ) : p.phase === "ended" ? (
-        <button type="button" onClick={p.onDone} className="min-h-12 w-full max-w-xs rounded-full bg-white px-4 font-bold text-[#14213d]">Back to chat</button>
+        <div className="flex w-full max-w-xs flex-col gap-3">
+          {p.reminder && p.onCallAgain && (
+            <button type="button" onClick={p.onCallAgain} data-call-again
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ok px-4 font-bold text-white"><CallPhoneIcon size={20} /> Call again</button>
+          )}
+          <button type="button" onClick={p.onDone} className="min-h-12 w-full rounded-full bg-white px-4 font-bold text-[#14213d]">Back to chat</button>
+        </div>
       ) : (
         <div className="w-full max-w-sm rounded-[2rem] bg-black/20 px-4 pb-4 pt-5 backdrop-blur-sm">
           <div className="flex items-end justify-between">
@@ -201,5 +218,36 @@ function CallFull(p: CallScreenProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** While it still says "Calling…": one tap sends "Open our chat, I'm calling" as a chat message (with a link). */
+function RemindButton(p: CallScreenProps) {
+  const first = p.otherName.trim().split(/\s+/)[0] || p.otherName;
+  if (p.reminder === "sent" || p.reminder === "sending") {
+    return <p role="status" data-call-remind={p.reminder} className="max-w-[20rem] rounded-xl bg-black/25 px-3 py-2 text-sm font-semibold">
+      {p.reminder === "sent" ? `✓ Sent. ${first} gets a message alert with a link to this chat.` : "Sending…"}</p>;
+  }
+  return (
+    <button type="button" onClick={p.onRemind} data-call-remind={p.reminder ?? "ready"}
+      className="inline-flex min-h-12 max-w-[20rem] items-center gap-2 rounded-full bg-white px-4 text-left text-sm font-bold text-[#14213d] shadow-lg">
+      <span className="shrink-0"><ChatIcon /></span> {p.reminder === "failed" ? "Didn't send. Tap to try again" : `Tell ${first}: "Open our chat, I'm calling"`}
+    </button>
+  );
+}
+
+/** End screen after a call that didn't go through: what was sent, or a button to send it. */
+function RemindBox(p: CallScreenProps) {
+  const r = p.reminder as ReminderState;
+  const tap = r === "ready" || r === "failed";
+  return tap ? (
+    <button type="button" onClick={p.onRemind} data-call-remind={r}
+      className="inline-flex min-h-12 max-w-[20rem] items-center gap-2 rounded-2xl bg-white px-4 py-2 text-left text-sm font-bold text-[#14213d] shadow-lg">
+      <span className="shrink-0"><ChatIcon /></span> {reminderNote(r, p.otherName)}
+    </button>
+  ) : (
+    <p role="status" data-call-remind={r} className="max-w-[20rem] rounded-2xl bg-black/25 px-3 py-2 text-sm font-semibold">
+      {r === "sent" ? "✓ " : ""}{reminderNote(r, p.otherName)}
+    </p>
   );
 }
