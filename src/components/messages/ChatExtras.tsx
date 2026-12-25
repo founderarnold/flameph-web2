@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chatFileUrl, clock, REACTIONS, sizeLabel, type AttachmentKind } from "@/lib/chat-media";
 import { useChatT } from "@/components/messages/ChatLanguage";
+import { nextSpeed } from "@/lib/chat-rich";
 
 export type Reaction = { message_id: string; user_id: string; emoji: string };
 
@@ -71,6 +72,9 @@ function VoicePlayer({ getUrl, seconds, mine }: { getUrl: () => Promise<string |
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [at, setAt] = useState(0);
+  // 1x, 1.5x, 2x, like WhatsApp and Telegram (25 Dec 2026). Kept for this note while the page is open.
+  const [speed, setSpeed] = useState(1);
+  const faster = () => { const s = nextSpeed(speed); setSpeed(s); if (audio.current) audio.current.playbackRate = s; };
   const toggle = async () => {
     if (!audio.current) {
       const u = await getUrl();
@@ -82,6 +86,7 @@ function VoicePlayer({ getUrl, seconds, mine }: { getUrl: () => Promise<string |
       a.addEventListener("play", () => setPlaying(true));
       audio.current = a;
     }
+    audio.current.playbackRate = speed;
     if (audio.current.paused) void audio.current.play().catch(() => setPlaying(false));
     else audio.current.pause();
   };
@@ -89,11 +94,13 @@ function VoicePlayer({ getUrl, seconds, mine }: { getUrl: () => Promise<string |
   const total = seconds ?? 0;
   const pct = total ? Math.min(100, (at / total) * 100) : 0;
   return (
-    <div className={`flex w-60 max-w-full items-center gap-2 rounded-2xl px-2 py-1 ${mine ? "bg-primary text-primary-fg" : "bg-bg-soft"}`}>
+    <div className={`flex w-64 max-w-full items-center gap-1.5 rounded-2xl px-2 py-1 ${mine ? "bg-primary text-primary-fg" : "bg-bg-soft"}`}>
       <button type="button" onClick={toggle} aria-label={playing ? t("chat.voice_pause") : t("chat.voice_play")}
         className="grid size-11 shrink-0 place-items-center rounded-full text-xl">{playing ? "⏸" : "▶"}</button>
       <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-current/20"><span className="block h-full bg-current" style={{ width: `${pct}%` }} /></span>
       <span className="w-10 shrink-0 text-right text-xs tabular-nums">{clock(playing || at ? at : total)}</span>
+      <button type="button" onClick={faster} aria-label={`Play speed ${speed} times. Tap to change.`} data-voice-speed
+        className="grid h-11 min-w-11 shrink-0 place-items-center"><span className="rounded-full bg-current/15 px-1.5 py-0.5 text-xs font-bold tabular-nums">{speed}×</span></button>
     </div>
   );
 }

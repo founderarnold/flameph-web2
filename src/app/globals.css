@@ -238,3 +238,37 @@ body:has(nav[data-shell="bottom-bar"][data-typing]) [data-chat-composer] { botto
 @media (prefers-reduced-motion: reduce) { .chat-typing > span { animation: none; } }
 /* In a chat, the floating FLAME AI button would sit on top of the write box and the Call button: hide it there. */
 body:has([data-chat-composer]) [data-fab="flame-ai"] { display: none; }
+/* Chat backgrounds (25 Dec 2026, like Telegram, Viber and KakaoTalk). Soft, so every bubble stays easy to read.
+   Picked per chat on the phone (src/lib/chat-rich.ts). "night" switches the chat's plain words to light colours. */
+.chat-wall-plain { background-color: var(--card); }
+.chat-wall-flame { background-color: #fff6ee; background-image: radial-gradient(circle at 1px 1px, rgb(232 80 26 / .12) 1.2px, transparent 0), linear-gradient(180deg, #fff9f3, #ffefe2); background-size: 18px 18px, 100% 100%; }
+.chat-wall-sky { background-color: #eef5ff; background-image: radial-gradient(circle at 20% 10%, rgb(255 255 255 / .9) 0 18%, transparent 40%), linear-gradient(180deg, #e6f0ff, #f3f8ff); }
+.chat-wall-leaf { background-color: #eef8f0; background-image: radial-gradient(circle at 1px 1px, rgb(15 122 61 / .12) 1.2px, transparent 0), linear-gradient(180deg, #f1faf3, #e3f3e8); background-size: 20px 20px, 100% 100%; }
+.chat-wall-night { background-color: #14213d; background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / .10) 1.2px, transparent 0), linear-gradient(180deg, #172a4f, #0f1a33); background-size: 22px 22px, 100% 100%; }
+.chat-wall-night [data-wall-text] { color: #e6ebf5; }
+.chat-wall-night [data-wall-chip] { background: rgb(255 255 255 / .12); color: #e6ebf5; }
+/* Their bubbles sit on white over a background, the way WhatsApp draws them. */
+.chat-wall:not(.chat-wall-plain):not(.chat-wall-night) [data-bubble="theirs"] { background: var(--card); box-shadow: 0 1px 1.5px rgb(20 22 28 / .10); }
+.chat-wall-night [data-bubble="theirs"] { background: #23345a; color: #f2f5fb; }
+.chat-wall-night [data-bubble="theirs"] .text-muted, .chat-wall-night [data-bubble="theirs"] [data-chat-link] { color: #c9d3e6; }
+/* Swipe to reply: the bubble follows the finger; the ↩ arrow fades in behind it. */
+[data-swipe] { touch-action: pan-y; transition: transform .18s ease-out; }
+[data-swipe][data-swiping] { transition: none; }
+/* Double tap for a heart: a short pop over the message. */
+.chat-heart-pop { animation: chat-heart-pop .7s ease-out forwards; }
+@keyframes chat-heart-pop { 0% { transform: scale(.4); opacity: 0; } 30% { transform: scale(1.25); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+/* Big emoji messages wobble in once, like Messenger. */
+.chat-big-emoji { animation: chat-big-emoji .35s ease-out; }
+@keyframes chat-big-emoji { 0% { transform: scale(.6); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .chat-heart-pop, .chat-big-emoji { animation: none; } [data-swipe] { transition: none; } }
+/* Call screens (25 Dec 2026, like WhatsApp and Messenger): rings move out from the photo while it rings, three dots after
+   "Calling", and the Answer button breathes. Nothing moves for people who turned motion off. */
+.call-ring { position: absolute; inset: 1.5rem; border-radius: 9999px; border: 2px solid rgb(255 255 255 / .45); animation: call-ring 2.4s ease-out infinite; }
+.call-ring-2 { animation-delay: .8s; }
+.call-ring-3 { animation-delay: 1.6s; }
+@keyframes call-ring { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.75); opacity: 0; } }
+.call-dots::after { content: "…"; display: inline-block; width: 1.2em; text-align: left; animation: call-dots 1.4s steps(4, end) infinite; overflow: hidden; vertical-align: bottom; }
+@keyframes call-dots { 0% { width: 0; } 100% { width: 1.2em; } }
+.call-answer-pulse { animation: call-answer 1.6s ease-in-out infinite; }
+@keyframes call-answer { 0%, 100% { box-shadow: 0 0 0 0 rgb(15 122 61 / .6); } 50% { box-shadow: 0 0 0 14px rgb(15 122 61 / 0); } }
+@media (prefers-reduced-motion: reduce) { .call-ring, .call-answer-pulse { animation: none; } .call-ring { display: none; } .call-dots::after { animation: none; width: auto; } }
