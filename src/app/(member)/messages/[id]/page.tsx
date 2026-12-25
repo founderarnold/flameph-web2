@@ -157,7 +157,8 @@ export default async function ConversationPage({ params, searchParams }: { param
 
       {note && <div role="status"><Notice tone="ok">{note}</Notice></div>}
       {/* Step 10: opened from a partner site's "Message" or "Call" link. A Call link never starts the call by itself. */}
-      {sw.on.quick_inbox && (isLinkSource(sp.from) || (sp.from === "list" && sp.call === "ready" && showCall)) && (
+      {/* The Calls page's 📞 button lands here too (25 Dec 2026), with or without the Quick inbox switch. */}
+      {((sw.on.quick_inbox && isLinkSource(sp.from)) || (sp.from === "list" && sp.call === "ready" && showCall)) && (
         <div role="status" data-from-site={sp.from} data-call-ready={sp.call === "ready" && showCall ? "" : undefined}>
           <Notice tone="ok">
             {isLinkSource(sp.from) ? `Opened from ${LINK_SITE_NAMES[sp.from]}. ` : ""}

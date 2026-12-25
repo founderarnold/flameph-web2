@@ -15,6 +15,9 @@ import { fillReply, matchShortcut, type SavedReply } from "@/lib/team-inbox";
 import { TranslateButton, useChatT } from "@/components/messages/ChatLanguage";
 import { makeChatMeter, type ChatMeter } from "@/lib/chat-metrics";
 import { CALL_LOG_COLS, CALLS_CHANGED_EVENT, callLineFor, callsBetween, type CallLog } from "@/lib/call-lines";
+import { START_CALL_EVENT, type StartCallDetail } from "@/lib/calls";
+import { EmojiButton, MessageText, SwipeRow, WallpaperPicker, useWallpaper } from "@/components/messages/ChatRich";
+import { DOUBLE_TAP_EMOJI, bigEmojiCount, insertAt } from "@/lib/chat-rich";
 
 // The live conversation screen (FLAME PH Chat, Phase 1, 0066):
 // - new messages and "Seen" arrive the moment they are saved (Supabase Realtime; row level security means only the two
@@ -165,6 +168,11 @@ export function ChatRoom(props: {
   const [recording, setRecording] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const textBeforeEdit = useRef("");
+  // Richer chat (25 Dec 2026, like the top messengers): this chat's background (kept on this phone), how many new
+  // messages came while scrolled up (shown on the ↓ button), and the heart that pops on a double tap.
+  const [wall, setWall] = useWallpaper(conv);
+  const [unseenBelow, setUnseenBelow] = useState(0);
+  const [heartOn, setHeartOn] = useState<string | null>(null);
 
   // Call lines (Step 6). Read again when the call box says a call started or ended, and when the page comes back.
   const showCalls = props.calls !== undefined;
@@ -217,7 +225,7 @@ export function ChatRoom(props: {
 
 
   useEffect(() => {
-    const on = () => setAwayFromBottom(!nearBottom());
+    const on = () => { const away = !nearBottom(); setAwayFromBottom(away); if (!away) setUnseenBelow(0); };
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
@@ -293,7 +301,10 @@ export function ChatRoom(props: {
           const wasNear = nearBottom();
           if (m.sender_id === me && m.client_id) meter.current?.echo(m.client_id);
           setItems((l) => merge(l, [{ ...m, status: "sent" }]));
-          if (m.sender_id !== me) { setTyping(false); readNow(); if (!itemsRef.current.some((x) => x.id === m.id)) playChatSound("message"); }
+          if (m.sender_id !== me) {
+            setTyping(false); readNow();
+            if (!itemsRef.current.some((x) => x.id === m.id)) { playChatSound("message"); if (!wasNear) setUnseenBelow((n) => n + 1); }
+          }
           if (wasNear || m.sender_id === me) requestAnimationFrame(() => toBottom());
         })
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "direct_messages", filter: `conversation_id=eq.${conv}` }, (p) => {
@@ -464,6 +475,23 @@ export function ChatRoom(props: {
     window.setTimeout(() => el.classList.remove("ring-2", "ring-flame"), 1500);
   };
 
+  // The emoji panel puts the emoji where the cursor is, and keeps the keyboard where it was.
+  const addEmoji = (e: string) => {
+    const box = boxRef.current;
+    const at = insertAt(text, box?.selectionStart ?? text.length, box?.selectionEnd ?? text.length, e);
+    setText(at.value);
+    sendTyping();
+    requestAnimationFrame(() => { if (!box) return; box.focus({ preventScroll: true }); box.setSelectionRange(at.cursor, at.cursor); });
+  };
+  // Double tap a message for a heart (Messenger, Instagram). A second double tap does not take it back: tap the chip.
+  const heart = (m: Item) => {
+    setHeartOn(m.id);
+    window.setTimeout(() => setHeartOn((h) => (h === m.id ? null : h)), 750);
+    const mineNow = reactions.find((r) => r.message_id === m.id && r.user_id === me)?.emoji;
+    if (mineNow !== DOUBLE_TAP_EMOJI) void react(m, DOUBLE_TAP_EMOJI);
+  };
+  const callBack = () => window.dispatchEvent(new CustomEvent<StartCallDetail>(START_CALL_EVENT, { detail: { conversationId: conv } }));
+
   const loadOlder = async () => {
     if (!supabase || loadingOlder) return;
     const oldest = itemsRef.current.find((m) => m.status === "sent");
@@ -503,11 +531,17 @@ export function ChatRoom(props: {
     const line = callLineFor(c, me, otherName);
     return (
       <li key={`call-${c.id}`} data-call-line={line.tone} className="my-3 flex justify-center">
-        <p className={`inline-flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-full px-3 text-sm font-semibold ${line.tone === "missed" ? "bg-danger-soft text-danger" : "bg-bg-soft text-muted"}`}>
-          <span aria-hidden>{line.icon}</span><span>{line.text}</span>
-          <span className="font-normal">{timeOf(c.started_at)}</span>
-          {line.callBack && props.callButton && <a href="#write" className="underline">Call back</a>}
-        </p>
+        {/* Like WhatsApp and Viber: a small card with the call, its time, and a Call back button that starts the call. */}
+        <div className={`inline-flex min-h-12 max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border px-3 py-1.5 text-sm font-semibold shadow-sm ${line.tone === "missed" ? "border-danger/30 bg-danger-soft text-danger" : "border-line bg-bg text-muted"}`}>
+          <span aria-hidden className={`grid size-8 place-items-center rounded-full ${line.tone === "missed" ? "bg-danger text-white" : "bg-bg-soft"}`}>{line.icon}</span>
+          <span className="text-left"><span className="block">{line.text}</span><span className="block text-xs font-normal">{timeOf(c.started_at)}</span></span>
+          {line.callBack && props.callButton && (
+            <button type="button" onClick={callBack} data-call-back
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-ok px-3 text-sm font-bold text-white">
+              <span aria-hidden>📞</span>Call back
+            </button>
+          )}
+        </div>
       </li>
     );
   });
@@ -519,7 +553,7 @@ export function ChatRoom(props: {
 
   return (
     <>
-      <section aria-label={t("chat.conversation_with", { name: otherName })} className="card p-3 sm:px-4">
+      <section aria-label={t("chat.conversation_with", { name: otherName })} data-wall={wall} className={`card chat-wall chat-wall-${wall} p-3 sm:px-4`}>
         {hasOlder && (
           <button type="button" onClick={loadOlder} disabled={loadingOlder} className="btn btn-outline mb-3 min-h-11 w-full text-sm">
             {loadingOlder ? t("chat.loading") : t("chat.load_older")}
@@ -527,7 +561,7 @@ export function ChatRoom(props: {
         )}
         {/* The safety reminder sits at the top of the chat, like the privacy note in other chat apps, so the write box stays small. */}
         <p className="mx-auto mb-3 max-w-md rounded-xl bg-warn-soft/60 px-3 py-2 text-center text-xs text-muted"><span aria-hidden>🛡️ </span>{t("chat.safety_line", { site: "FLAME PH" })}</p>
-        {items.length === 0 && calls.length === 0 && <p className="p-2 text-center text-sm text-muted">{props.emptyText ?? t("chat.say_hello_private", { name: otherName })}</p>}
+        {items.length === 0 && calls.length === 0 && <p data-wall-text className="p-2 text-center text-sm text-muted">{props.emptyText ?? t("chat.say_hello_private", { name: otherName })}</p>}
         <ol ref={listRef} id="chat-messages" className="flex flex-col" aria-live="polite" aria-relevant="additions">
           {items.map((m, i) => {
             const mine = m.sender_id === me;
@@ -549,6 +583,8 @@ export function ChatRoom(props: {
             // A caption is shown only when it is more than the automatic "📷 Photo" text.
             const caption = hasFile && m.body === attachmentLabel(m.attachment_kind!, m.attachment_name, m.attachment_seconds) ? null : m.body;
             const quoted = m.reply_to ? byId.get(m.reply_to) : undefined;
+            // Only 1 to 3 emoji: drawn big, without a bubble (Messenger, WhatsApp, Telegram).
+            const big = !gone && caption !== null && !m.reply_to ? bigEmojiCount(caption) : 0;
             const myReaction = reactions.find((r) => r.message_id === m.id && r.user_id === me)?.emoji;
             const canMenu = comforts && m.status === "sent" && !gone;
             const menuButton = canMenu && props.canSend;
@@ -574,8 +610,9 @@ export function ChatRoom(props: {
               {callLines(before)}
               <li id={isLast ? "latest" : m.id === firstUnreadId ? "first-unread" : undefined}
                 className={`scroll-mt-24 scroll-mb-40 ${i === 0 || showDay || unreadLine ? "" : withPrev ? "mt-0.5" : "mt-3"}`}>
-                {showDay && <p className={`${i === 0 ? "mb-3" : "my-3"} text-center text-xs font-semibold text-muted`}><span className="rounded-full bg-bg-soft px-3 py-1">{dayLabel(m.created_at, t)}</span></p>}
+                {showDay && <p className={`${i === 0 ? "mb-3" : "my-3"} text-center text-xs font-semibold text-muted`}><span data-wall-chip className="rounded-full bg-bg-soft px-3 py-1 shadow-sm">{dayLabel(m.created_at, t)}</span></p>}
                 {unreadLine && <p className="my-3 flex items-center gap-2 text-xs font-bold text-flame"><span className="h-px flex-1 bg-flame/40" />{t("chat.new_messages")}<span className="h-px flex-1 bg-flame/40" /></p>}
+                <SwipeRow onReply={canMenu && props.canSend ? () => startReply(m) : undefined} onDoubleTap={canMenu && props.canSend ? () => heart(m) : undefined}>
                 <div className={`group flex items-center gap-1 ${side ? "flex-row-reverse" : ""}`}>
                   <div id={`m-${m.id}`} className={`relative min-w-0 max-w-[80%] rounded-2xl transition-shadow sm:max-w-[70%] ${side ? "text-right" : ""}`}
                     onContextMenu={menuButton ? (e) => { e.preventDefault(); setMenuFor(m.id); } : undefined}>
@@ -590,10 +627,17 @@ export function ChatRoom(props: {
                         {caption === null && <span className={`mt-0.5 flex ${side ? "justify-end" : ""} ${stampClass.replace("text-primary-fg/75", "text-muted")} px-1`}>{stamp}</span>}
                       </div>
                     )}
-                    {caption !== null && (
-                      <p className={`relative whitespace-pre-wrap break-words rounded-2xl ${corners} px-3 py-2 text-left text-[15px] leading-snug ${gone ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : mate ? "bg-primary-soft" : "bg-bg-soft"}`}>
+                    {heartOn === m.id && <span aria-hidden className={`chat-heart-pop pointer-events-none absolute top-1/2 z-20 -mt-6 text-5xl drop-shadow ${side ? "left-0" : "right-0"}`}>{DOUBLE_TAP_EMOJI}</span>}
+                    {caption !== null && big > 0 && (
+                      <p data-big-emoji={big} className={`chat-big-emoji px-1 leading-none ${big === 1 ? "text-6xl" : big === 2 ? "text-5xl" : "text-4xl"} ${m.status === "failed" ? "opacity-70" : ""}`}>
+                        <span className="sr-only">{mine ? t("chat.you") : mate ?? otherName}: </span>{m.body}
+                        <span data-wall-text className={`mt-1 flex ${side ? "justify-end" : ""} ${stampClass.replace("text-primary-fg/75", "text-muted")}`}>{stamp}</span>
+                      </p>
+                    )}
+                    {caption !== null && big === 0 && (
+                      <p data-bubble={side ? "ours" : "theirs"} className={`relative whitespace-pre-wrap break-words rounded-2xl ${corners} px-3 py-2 text-left text-[15px] leading-snug ${gone ? "bg-bg-soft italic text-muted" : mine ? `bg-primary text-primary-fg ${m.status === "failed" ? "opacity-70" : ""}` : mate ? "bg-primary-soft" : "bg-bg-soft"}`}>
                         <span className="sr-only">{mine ? t("chat.you") : mate ?? otherName}: </span>
-                        {m.hidden_at ? t("chat.hidden_by_mod") : m.removed_at ? t("chat.removed") : m.body}
+                        {m.hidden_at ? t("chat.hidden_by_mod") : m.removed_at ? t("chat.removed") : <MessageText text={m.body} onDark={onDark} />}
                         {/* The time and marks sit in the bubble's bottom corner; the hidden copy keeps room for them at the end of the text. */}
                         <span aria-hidden className={`invisible ml-2 ${stampClass}`}>{stamp}</span>
                         <span className={`absolute bottom-1.5 right-2.5 ${stampClass}`}>{stamp}</span>
@@ -602,7 +646,7 @@ export function ChatRoom(props: {
                     {!gone && <ReactionChips list={reactionsOf(m.id)} me={me} onTap={(e) => (comforts && e === myReaction ? void react(m, null) : comforts ? void react(m, e) : undefined)} />}
                     {props.translate && !side && !gone && caption && m.status === "sent" && <TranslateButton messageId={m.id} />}
                     {hint && <p role="note" className="mt-1 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-left text-xs font-semibold">⚠️ {hint === "payment" ? t("chat.scam_pay_site", { site: "FLAME PH" }) : hint === "secret" ? t("chat.scam_secret_site", { site: "FLAME PH" }) : SCAM_TEXT[hint]}</p>}
-                    {seen && <p className="mt-0.5 px-1 text-xs font-semibold text-muted">{t("chat.seen")}</p>}
+                    {seen && <p data-wall-text className="mt-0.5 px-1 text-xs font-semibold text-muted">{t("chat.seen")}</p>}
                     {mine && m.status === "failed" && (
                       <p className="mt-0.5 flex flex-wrap items-center justify-end gap-x-2 text-xs text-danger">
                         <span role="alert">{m.error ?? MSG_ERRORS.failed}</span>
@@ -626,6 +670,7 @@ export function ChatRoom(props: {
                       className="grid size-11 shrink-0 place-items-center rounded-full text-lg font-bold text-muted transition-opacity hover:bg-bg-soft focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">⋯</button>
                   )}
                 </div>
+                </SwipeRow>
               </li>
               </Fragment>
             );
@@ -642,8 +687,10 @@ export function ChatRoom(props: {
       </section>
 
       {awayFromBottom && (
-        <button type="button" onClick={() => toBottom()} aria-label={t("chat.jump_newest")}
-          className="fixed bottom-[calc(var(--bottom-bar)+6.5rem)] right-4 z-30 grid size-12 place-items-center rounded-full border border-line bg-bg text-xl text-primary shadow-lg">↓</button>
+        <button type="button" onClick={() => { toBottom(); setUnseenBelow(0); }} aria-label={unseenBelow ? `${t("chat.jump_newest")} (${unseenBelow} new)` : t("chat.jump_newest")}
+          className="fixed bottom-[calc(var(--bottom-bar)+6.5rem)] right-4 z-30 grid size-12 place-items-center rounded-full border border-line bg-bg text-xl text-primary shadow-lg">
+          ↓{unseenBelow > 0 && <span data-unseen-below className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-flame px-1.5 text-xs font-bold text-white">{unseenBelow > 99 ? "99+" : unseenBelow}</span>}
+        </button>
       )}
 
       {props.canSend && (
@@ -691,6 +738,7 @@ export function ChatRoom(props: {
                 </button>
               </>
             )}
+            {!recording && ready && <EmojiButton onPick={addEmoji} />}
             <textarea ref={boxRef} hidden={recording} id="body" name="body" rows={props.startText ? 6 : 1} required={!pending} maxLength={MESSAGE_MAX}
               value={text} onChange={(e) => { setText(e.target.value); sendTyping(); }} onKeyDown={onKey}
               placeholder={editing ? t("chat.edit_placeholder") : pending ? t("chat.add_optional") : props.quickReplies?.some((r) => r.shortcut) ? t("chat.quick_hint") : t("chat.placeholder")} enterKeyHint="enter"
@@ -706,7 +754,10 @@ export function ChatRoom(props: {
                 </button>)}
           </div>
           <div className="flex items-center justify-between gap-2">
-            <ChatSoundToggle className="shrink-0" />
+            <span className="flex flex-wrap items-center gap-2">
+              <ChatSoundToggle className="shrink-0" />
+              {ready && <WallpaperPicker value={wall} onPick={setWall} />}
+            </span>
             {props.callButton && <span className="shrink-0">{props.callButton}</span>}
           </div>
         </form>
