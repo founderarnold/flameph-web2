@@ -14,8 +14,11 @@ export async function applyUnsubscribe(userId: string, topic: UnsubTopic): Promi
   let ok = true;
   const cols = columnsOff(topic);
   if (cols.length) {
-    const { error } = await admin.from("notification_prefs")
-      .upsert({ user_id: userId, ...Object.fromEntries(cols.map((c) => [c, false])), updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    const save = (list: string[]) => admin.from("notification_prefs")
+      .upsert({ user_id: userId, ...Object.fromEntries(list.map((c) => [c, false])), updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    let { error } = await save(cols);
+    // Before the 0063 database update there is no rewards_email column: turn the others off anyway.
+    if (error && /column/i.test(error.message) && cols.length > 1) ({ error } = await save(cols.filter((c) => c !== "rewards_email")));
     if (error) ok = false;
   }
   if (topic === "digest" || topic === "all") {
