@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
-const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
+const read = async (p) => (await readFile(new URL(`../${p}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const js = (src) => ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const url = (code) => `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
 const H = await import(url(js(await read("src/lib/reach-history.ts"))));

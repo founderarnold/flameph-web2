@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
-const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
+const read = async (p) => (await readFile(new URL(`../${p}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const toUrl = (js) => `data:text/javascript;base64,${Buffer.from(js).toString("base64")}`;
 const compile = (src) => toUrl(ts.transpileModule(src.replace(/^import "server-only";$/m, ""), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText);
 

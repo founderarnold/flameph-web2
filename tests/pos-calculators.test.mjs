@@ -37,7 +37,8 @@ test("all 15 calculator files are unchanged since their results were checked", a
   const files = (await readdir(new URL("../src/calculators/", import.meta.url))).filter((f) => f.endsWith(".html")).map((f) => f.slice(0, -5)).sort();
   assert.deepEqual(files, Object.keys(CHECKED).sort());
   for (const id of files) {
-    const hash = createHash("sha256").update(await readFile(new URL(`../src/calculators/${id}.html`, import.meta.url))).digest("hex");
+    const source = await readFile(new URL(`../src/calculators/${id}.html`, import.meta.url), "utf8");
+    const hash = createHash("sha256").update(source.replace(/\r\n/g, "\n")).digest("hex");
     assert.equal(hash, CHECKED[id], `${id}.html changed: re-check its results, then update the hash`);
   }
 });

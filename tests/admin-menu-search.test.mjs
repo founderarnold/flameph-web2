@@ -2,8 +2,7 @@
 // grouped by job, with a search box that runs in the browser, "waiting" numbers for admins, and the same role rules as
 // each page's own server check.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { execSync } from "node:child_process";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
@@ -29,9 +28,17 @@ const items = M.ADMIN_MENU.flatMap((g) => g.items.map((i) => ({ ...i, group: g.l
 const index = (roles) => M.adminMenuFor(roles).flatMap((g) => g.items.map((i) => F.indexEntry({ label: i.label, href: i.href, hint: i.hint, group: g.label, searchOnly: i.searchOnly }, i.keywords)));
 const find = (roles, q) => F.searchAdmin(index(roles), q);
 
-test("every admin page (without an id in its address) is in the menu list", () => {
-  const pages = execSync("find src/app/admin -name page.tsx", { cwd: new URL("..", import.meta.url) }).toString().trim().split("\n")
-    .map((p) => p.replace(/^src\/app/, "").replace(/\/page\.tsx$/, "") || "/admin")
+async function adminPages(folder = new URL("../src/app/admin/", import.meta.url), parts = []) {
+  const pages = [];
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    if (entry.isDirectory()) pages.push(...await adminPages(new URL(`${entry.name}/`, folder), [...parts, entry.name]));
+    else if (entry.name === "page.tsx") pages.push(`/admin${parts.length ? `/${parts.join("/")}` : ""}`);
+  }
+  return pages;
+}
+
+test("every admin page (without an id in its address) is in the menu list", async () => {
+  const pages = (await adminPages())
     .filter((p) => !p.includes("[") || p === "/admin/content/[table]" || p === "/admin/real-estate/[section]");
   const hrefs = new Set(items.map((i) => i.href.split("?")[0]));
   for (const p of pages) {

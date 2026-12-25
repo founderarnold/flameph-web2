@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
+const read = async (p) => (await readFile(new URL(`../${p}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
 test("public pages use the cached summary, cleared by the admins' saves (tag stats), and fail to nothing", async () => {
   const srv = await read("src/lib/communities-server.ts");
