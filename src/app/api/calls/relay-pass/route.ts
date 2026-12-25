@@ -38,15 +38,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, revoked: done }, { headers: H });
   }
 
-  const sw = await myChatSwitches(supabase, auth.user.id);
-  if (!sw.on.voice_calls || !sw.on.call_relay) return no("off", 503);
   const now = Date.now();
   const fresh = c.status === "ringing" ? now - new Date(c.started_at).getTime() < 90_000
     : c.status === "connected" ? Boolean(c.answered_at) && now - new Date(c.answered_at as string).getTime() < 120_000 : false;
   if (c.kind !== "voice" || !fresh) return no("not_active", 409);
-  const { data: allowed } = await supabase.rpc("call_permission", { p_conversation: c.conversation_id, p_kind: "voice" });
+  // 25 Dec 2026: the three checks below are asked of the database at the same time (they used to be one after the
+  // other). Our server is in the USA and the database in Asia, so each one costs a trip; one after the other the phone
+  // often gave up waiting, and calls on networks that need the helper failed. All three must still say yes.
+  const [sw, { data: allowed }, { data: cap }] = await Promise.all([
+    myChatSwitches(supabase, auth.user.id),
+    supabase.rpc("call_permission", { p_conversation: c.conversation_id, p_kind: "voice" }),
+    supabase.rpc("call_relay_state"),
+  ]);
+  if (!sw.on.voice_calls || !sw.on.call_relay) return no("off", 503);
   if (allowed !== "ok") return no("not_allowed", 403);
-  const { data: cap } = await supabase.rpc("call_relay_state");
   const state = (cap as { state?: string } | null)?.state;
   // Play safe: anything but ok / near (cap reached, or numbers missing) means no new helper pass.
   if (state !== "ok" && state !== "near") {
@@ -55,10 +60,10 @@ export async function POST(req: Request) {
   }
   if (state === "near") void relayNumbers().then(warnOwnerIfNeeded);
 
-  const iceServers = await fetchRelayPass(RELAY_PASS_SECONDS);
+  const wantsTest = new URL(req.url).searchParams.get("test") === "relay";
+  const [iceServers, s] = await Promise.all([fetchRelayPass(RELAY_PASS_SECONDS), wantsTest ? getSession() : Promise.resolve(null)]);
   if (!iceServers) return no("helper_unavailable", 502);
   // Admins may force their own call through the helper, to test it (counted against the cap like any other call).
-  const s = await getSession();
-  const forceRelay = Boolean(s && isAdminRole(s.roles)) && new URL(req.url).searchParams.get("test") === "relay";
+  const forceRelay = wantsTest && Boolean(s && isAdminRole(s.roles));
   return NextResponse.json({ ok: true, iceServers, ttl: RELAY_PASS_SECONDS, username: passUsername(iceServers), forceRelay }, { headers: H });
 }
