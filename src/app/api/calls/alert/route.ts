@@ -4,7 +4,7 @@ import { myChatSwitches } from "@/lib/chat-switches-server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { mergePrefs } from "@/lib/notification-prefs";
 import { sendPush } from "@/lib/push";
-import { CALL_ALERT_TEXT } from "@/lib/call-lines";
+import { CALL_ALERT_TEXT, CALL_ALERT_TTL } from "@/lib/call-lines";
 
 // FLAME PH Chat calls, Phase 7 Step 6: the phone alert for the person being called.
 // - The caller's page asks for it right after the call starts ("ring"), and again if the call ended before anyone
@@ -40,6 +40,10 @@ export async function POST(req: Request) {
   if (!mergePrefs(prefs).messages_push) return NextResponse.json({ ok: true, sent: 0 }, { headers: { "cache-control": "no-store" } });
   const text = CALL_ALERT_TEXT[b.kind];
   // The same tag for both alerts: "Missed call" replaces "Incoming call" on the phone.
-  const sent = await sendPush(c.callee_id, { title: text.title, body: text.body, url: `/messages/${c.conversation_id}`, tag: `call-${b.call}`, urgent: b.kind === "ring" });
+  // Step 12: tapping "Incoming call" opens the chat with ?answer=<call>, which checks again that the call is still
+  // ringing and still allowed (answer_call refuses otherwise) and shows "Missed call" when it is over. A ring alert is
+  // kept for 60 seconds only, so a phone that was off never shows an old "Incoming call" later.
+  const url = b.kind === "ring" ? `/messages/${c.conversation_id}?answer=${b.call}` : `/messages/${c.conversation_id}`;
+  const sent = await sendPush(c.callee_id, { title: text.title, body: text.body, url, tag: `call-${b.call}`, urgent: b.kind === "ring" }, { ttl: CALL_ALERT_TTL[b.kind] });
   return NextResponse.json({ ok: true, sent }, { headers: { "cache-control": "no-store" } });
 }

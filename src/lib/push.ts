@@ -14,7 +14,7 @@ if (pushEnabled) webpush.setVapidDetails(`mailto:${ORG.emailPrimary}`, PUBLIC!, 
  * Urgent alerts (applications, decisions, admin alerts) are sent with high urgency, so Android and iPhone deliver them
  * at once even when the phone is saving battery; the rest use normal urgency, as before.
  */
-export async function sendPush(userId: string, msg: PushMsg) {
+export async function sendPush(userId: string, msg: PushMsg, opt: { ttl?: number } = {}) {
   const admin = createAdminClient();
   if (!pushEnabled || !admin) return 0;
   const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
@@ -23,7 +23,7 @@ export async function sendPush(userId: string, msg: PushMsg) {
   await Promise.all((subs ?? []).map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload,
-        { TTL: msg.urgent ? 3 * 86400 : 86400, urgency: msg.urgent ? "high" : "normal", ...(msg.tag ? { topic: topicOf(msg.tag) } : {}) });
+        { TTL: opt.ttl ?? (msg.urgent ? 3 * 86400 : 86400), urgency: msg.urgent ? "high" : "normal", ...(msg.tag ? { topic: topicOf(msg.tag) } : {}) });
       sent++;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;

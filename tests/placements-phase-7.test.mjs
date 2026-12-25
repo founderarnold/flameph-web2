@@ -133,7 +133,9 @@ test("the shell is untouched: header, menus, drawer, footer, layout and bottom b
     // Owner ask 23 Dec 2026: unread counts stay current (header, phone menu and bottom bar follow live counts).
     "src/components/shell/LiveCount.tsx",
     // Owner ask 24 Dec 2026 (Phase 7 Step 11): "Open FLAME PH CHAT" on the Messages pages.
-    "src/app/(member)/messages/layout.tsx"];
+    "src/app/(member)/messages/layout.tsx",
+    // Owner ask 25 Dec 2026 (Phase 7 Step 12): the flameph.org burger menu in chat.flameph.org at every width.
+    "src/components/MobileMenu.tsx"];
   const all = `${changed}\n${untracked}`.split("\n").filter((f) => !LATER_OWNER_ASKS.includes(f.trim())).join("\n");
   for (const f of ["src/app/layout.tsx", "src/components/Header.tsx", "src/components/Footer.tsx", "src/components/EcosystemFooter.tsx", "src/components/MobileMenu.tsx",
     "src/components/MobileMenuBody.tsx", "src/components/DesktopNav.tsx", "src/components/MemberNav.tsx", "src/components/MemberTabs.tsx", "src/components/AccountMenu.tsx", "src/components/shell/",

@@ -58,6 +58,10 @@ function dayLabel(iso: string, t: (k: string) => string) {
   return new Date(iso).toLocaleDateString("en-PH", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }
 const draftKey = (id: string) => `flameph_draft_${id}`;
+/** Older versions kept drafts on the phone for good (localStorage): remove them once. */
+function clearOldDrafts() {
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k?.startsWith("flameph_draft_")) localStorage.removeItem(k); } } catch { /* private mode */ }
+}
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID()
   : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16)));
 
@@ -204,13 +208,15 @@ export function ChatRoom(props: {
     return () => watch.disconnect();
   }, []);
 
-  // The half-written message stays on this phone (a topic's starting text wins over an old draft).
+  // The half-written message is kept while this tab or app stays open (Phase 7 Step 12: never saved on the phone after
+  // it closes, since the installable app must not keep private messages). Drafts from older versions are removed.
   useEffect(() => {
+    clearOldDrafts();
     if (props.startText) return;
-    try { const d = localStorage.getItem(draftKey(conv)); if (d) setText(d); } catch { /* private mode */ }
+    try { const d = sessionStorage.getItem(draftKey(conv)); if (d) setText(d); } catch { /* private mode */ }
   }, [conv, props.startText]);
   useEffect(() => {
-    try { if (text.trim()) localStorage.setItem(draftKey(conv), text); else localStorage.removeItem(draftKey(conv)); } catch { /* private mode */ }
+    try { if (text.trim()) sessionStorage.setItem(draftKey(conv), text); else sessionStorage.removeItem(draftKey(conv)); } catch { /* private mode */ }
   }, [conv, text]);
 
   // Open at the first unread message, or at the newest.

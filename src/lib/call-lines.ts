@@ -78,3 +78,12 @@ export const CALL_ALERT_TEXT = {
   ring: { title: "Incoming call on FLAME PH", body: "Tap to open." },
   missed: { title: "Missed call on FLAME PH", body: "Tap to open." },
 } as const;
+
+/** Step 12: an alert tapped too late. The chat opens and says what happened (never answers an old call). */
+export const CALL_TAP_TEXT = {
+  ended: "Missed call. The call ended before you opened it. Tap Call to call back.",
+  gone: "This call can't be opened any more.",
+} as const;
+
+/** How long a call alert is kept for a phone that is off or offline. A ring older than this is useless. */
+export const CALL_ALERT_TTL = { ring: 60, missed: 86400 } as const;
