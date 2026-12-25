@@ -4,6 +4,8 @@ import { myChatSwitches } from "@/lib/chat-switches-server";
 import { getChatWords } from "@/lib/chat-words-server";
 import { ChatLangPicker, ChatWordsProvider } from "@/components/messages/ChatLanguage";
 import { ChatSoundToggle } from "@/components/messages/ChatSounds";
+import { PushToggle } from "@/components/PushToggle";
+import { ChatInstallOffer } from "@/components/chat-app/ChatInstallOffer";
 
 export const metadata = { title: "Chat settings" };
 
@@ -23,8 +25,10 @@ export default async function ChatSettingsPage() {
         <h1 className="font-heading text-2xl font-extrabold">Chat settings</h1>
         <div className={row}><span className="font-semibold">Message sounds</span><ChatSoundToggle /></div>
         {sw.on.languages && <ChatLangPicker />}
+        {sw.on.voice_calls && <div data-call-alerts><PushToggle userId={user.id} compact forCalls /></div>}
+        <div className="card p-4" data-install-settings><ChatInstallOffer always /></div>
         <Link href="/account/settings#notify-h" className={row}>
-          <span className="font-semibold">Phone alerts and email</span><span aria-hidden className="text-muted">›</span>
+          <span className="font-semibold">Which alerts and emails you get</span><span aria-hidden className="text-muted">›</span>
         </Link>
         {sw.on.voice_calls && (
           <Link href="/messages/calls" className={row}>

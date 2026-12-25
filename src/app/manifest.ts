@@ -1,28 +1,9 @@
 import type { MetadataRoute } from "next";
+import { headers } from "next/headers";
+import { isChatHost } from "@/lib/chat-app";
+import { chatAppManifest, mainManifest } from "@/lib/app-manifests";
 
-/** Installable app (Phase 11): "Add to Home screen" on Android and iPhone, opens full screen like an app. */
-export default function manifest(): MetadataRoute.Manifest {
-  return {
-    id: "/",
-    name: "FLAME PH",
-    short_name: "FLAME PH",
-    description: "Founders and Leaders Advancing MSME Ecosystem in the Philippines",
-    start_url: "/",
-    scope: "/",
-    display: "standalone",
-    lang: "en-PH",
-    categories: ["business", "social"],
-    background_color: "#ffffff",
-    theme_color: "#003289",
-    icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-    ],
-    shortcuts: [
-      { name: "Home feed", url: "/home", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "New post", url: "/new-post", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Messages", url: "/messages", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-    ],
-  };
+/** Installable app: "FLAME PH" on flameph.org, "FLAME PH CHAT" on chat.flameph.org (Phase 7 Step 12). */
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  return isChatHost((await headers()).get("host")) ? chatAppManifest() : mainManifest();
 }

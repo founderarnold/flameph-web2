@@ -7,9 +7,9 @@ import { CreateSheet } from "./CreateSheet";
  * Members' phone header, like Facebook's (owner, 16 Dec 2026): the menu button at the top left (it replaces the FLAME PH
  * mark; the phone menu used to open from the Menu tab), and Create (+) before Search. Phones only (below 768px).
  */
-export function HeaderMenuButton({ lang, labels, member }: { lang: Lang; labels: MenuLabels; member: MenuMember }) {
+export function HeaderMenuButton({ lang, labels, member, everyWidth = false }: { lang: Lang; labels: MenuLabels; member: MenuMember; everyWidth?: boolean }) {
   return (
-    <MobileMenu lang={lang} signedIn member={member} labels={labels}
+    <MobileMenu lang={lang} signedIn member={member} labels={labels} everyWidth={everyWidth}
       trigger={(open, isOpen) => (
         <button type="button" onClick={open} aria-expanded={isOpen} aria-controls="site-menu" aria-haspopup="dialog" data-shell="menu-button"
           aria-label="Menu: all pages, tools and programs" className="btn btn-ghost -ml-2 h-11 w-11 p-0">

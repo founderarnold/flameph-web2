@@ -21,7 +21,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 import { TAP_FOR_SOUND, showCallAlert, startRing, unlockCallSound } from "@/lib/call-sound";
 import { useCallSoundReady } from "@/components/messages/IncomingCalls";
-import { CALLS_CHANGED_EVENT } from "@/lib/call-lines";
+import { CALLS_CHANGED_EVENT, CALL_TAP_TEXT } from "@/lib/call-lines";
 import { CallHelpCard } from "@/components/messages/CallHelpCard";
 import { CallScreen } from "@/components/messages/CallScreen";
 import { sendMessageLive } from "@/app/account/message-actions";
@@ -551,9 +551,11 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     void (async () => {
       const { data } = await supabase.from("calls").select("id, caller_id, callee_id, status, end_reason, started_at")
         .eq("id", want).eq("conversation_id", conversationId).maybeSingle();
-      if (!data) return;
+      if (!data) { setFrom("bottom"); setNote(CALL_TAP_TEXT.gone); return; }
       await ring(data as CallRow);
       if (phaseRef.current === "incoming" && callRef.current === want) void answerRef.current();
+      // Step 12: the alert was tapped after the call ended (or it rang out): say so instead of showing nothing.
+      else if (phaseRef.current === "idle") { setFrom("bottom"); setNote(CALL_TAP_TEXT.ended); }
     })();
   }, [supabase, canCall, conversationId, ring]);
 

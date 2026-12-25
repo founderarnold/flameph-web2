@@ -200,3 +200,20 @@ has no rights on it. Undo: `supabase/rollback/0074_call_switches_undo.sql` (copi
   5. Admin > Chat launch: "Full chat app" to Pilot, test, then Everyone.
 - **Undo:** switch Off. To stop sharing the sign-in, remove `NEXT_PUBLIC_AUTH_COOKIE_DOMAIN` and redeploy (members sign
   in once more).
+
+## 12. Install FLAME PH CHAT and call alerts (Phase 7 Step 12, no database change)
+
+- **Install:** chat.flameph.org has its own app settings (`chatAppManifest` in `src/lib/app-manifests.ts`): name
+  "FLAME PH CHAT", the same icons, opens on the chat list. The install card shows on the chat list once per phone
+  (counted after 3 seconds on screen, or a tap), never when installed. Android/computer Chrome: Install button.
+  iPhone Safari: Share > Add to Home Screen. Other iPhone browsers / in-app browsers: open in Safari or Chrome first.
+  Settings keeps an install section.
+- **Call alerts:** Chat settings > Call alerts. The phone asks to allow alerts only after the button, which says the
+  alert reads only "Incoming call on FLAME PH". Tapping opens the chat with `?answer=<call>`: answered only if the call
+  is still ringing and allowed, else "Missed call". A ring alert lives 60 seconds (`CALL_ALERT_TTL`).
+- **One alert per phone:** the cookie `flame_push_ep` (shared by both addresses) remembers the phone's newest alert
+  sign-up; the older one is removed. iPhone home-screen apps keep separate cookies, so two installed apps there can
+  still both alert (not fixed).
+- **Nothing private on the phone:** unsent chat drafts are kept only while the tab/app is open (sessionStorage); old
+  saved drafts are removed. The app worker never saves pages.
+- **Logo and menu:** the official FLAME PH logo with a CHAT tag, and the flameph.org burger menu at every width.

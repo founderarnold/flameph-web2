@@ -22,7 +22,7 @@ export type { MenuMember };
  * its own. Sections open one at a time and go two levels deep at most. Uses the built-in menu list
  * (src/lib/mobile-menu.ts): no database call when it opens.
  */
-export function MobileMenu({ lang, signedIn, member, labels, trigger, sessionEnded = false }: { lang: Lang; signedIn: boolean; member?: MenuMember | null; labels: MenuLabels; trigger?: (open: () => void, isOpen: boolean) => React.ReactNode; sessionEnded?: boolean }) {
+export function MobileMenu({ lang, signedIn, member, labels, trigger, sessionEnded = false, everyWidth = false }: { lang: Lang; signedIn: boolean; member?: MenuMember | null; labels: MenuLabels; trigger?: (open: () => void, isOpen: boolean) => React.ReactNode; sessionEnded?: boolean; everyWidth?: boolean }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const { close, go, linkClick } = useDialog({ open, setOpen, panel, key: "flMenu" });
@@ -34,7 +34,8 @@ export function MobileMenu({ lang, signedIn, member, labels, trigger, sessionEnd
   }, []);
 
   return (
-    <div className="md:hidden">
+    // everyWidth: the chat app has no site menus on wide screens, so its burger shows at every width (Step 12).
+    <div className={everyWidth ? "" : "md:hidden"}>
       {trigger ? trigger(() => setOpen(true), open) : (
         <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="site-menu" aria-haspopup="dialog" className="btn btn-ghost h-12 w-12 p-0" aria-label="Open the menu">
           <svg aria-hidden width="24" height="24" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>

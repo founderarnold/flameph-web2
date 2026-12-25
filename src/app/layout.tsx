@@ -18,8 +18,9 @@ import { CHAT_APP_HEADER, mainSiteBase } from "@/lib/chat-app";
 import { myChatSwitches } from "@/lib/chat-switches-server";
 import { ChatAppFrame, ChatAppSoon } from "@/components/chat-app/ChatAppFrame";
 import { CallDock } from "@/components/messages/CallDock";
-import { getDict, getLang } from "@/lib/i18n";
+import { getDict, getLang, type Lang } from "@/lib/i18n";
 import { FOUNDERS, ORG, PURPOSE, TAGLINES } from "@/lib/site";
+import { HeaderMenuButton } from "@/components/shell/HeaderPhoneButtons";
 
 export const metadata: Metadata = {
   metadataBase: new URL(ORG.url),
@@ -65,7 +66,7 @@ const jsonLd = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [lang, t, c, head] = await Promise.all([getLang(), getDict(), cookies(), headers()]);
   // Step 11: chat.flameph.org (the middleware marks every request there). Same site, only the chat screens.
-  if (head.get(CHAT_APP_HEADER) === "1") return <ChatAppRoot lang={lang} signedInCookie={c.getAll().some((x) => x.name.startsWith("sb-") && x.name.includes("auth-token"))}>{children}</ChatAppRoot>;
+  if (head.get(CHAT_APP_HEADER) === "1") return <ChatAppRoot lang={lang} t={t} signedInCookie={c.getAll().some((x) => x.name.startsWith("sb-") && x.name.includes("auth-token"))}>{children}</ChatAppRoot>;
   const signedIn = c.getAll().some((x) => x.name.startsWith("sb-") && x.name.includes("auth-token"));
   // One header and one five-tab phone bar for everyone (owner, 22 Nov 2026). Members get their Home button, Messages,
   // Inbox and Account in the header. On phones the Menu tab opens the phone menu for everyone.
@@ -107,17 +108,26 @@ export default async function RootLayout({ children }: { children: React.ReactNo
  * bar). The "Full chat app" switch (Admin > Chat launch) decides who sees it; it starts Off, and then the address shows
  * a short "coming soon" page with a link to Messages. Signing in works the same (same sign-in page, same pass).
  */
-async function ChatAppRoot({ lang, signedInCookie, children }: { lang: string; signedInCookie: boolean; children: React.ReactNode }) {
+const EARLY_INSTALL_CATCH = "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__fpInstall=e;dispatchEvent(new Event('fp-install-ready'))})";
+
+async function ChatAppRoot({ lang, t, signedInCookie, children }: { lang: Lang; t: Awaited<ReturnType<typeof getDict>>; signedInCookie: boolean; children: React.ReactNode }) {
   const session = signedInCookie ? await shellSession() : null;
   const user = session?.user ?? null;
   const sw = await myChatSwitches(session?.supabase ?? null, user?.id ?? null);
   const allowed = user ? sw.on.full_chat_app : sw.modes.full_chat_app !== "off";
   const mainBase = mainSiteBase();
+  // Step 12 (owner, 25 Dec 2026): the same phone menu (burger) as flameph.org, so members can move across the ecosystem
+  // from the chat app. Its links open on flameph.org (the chat address sends other pages there).
+  const menu = user && allowed ? await menuMember() : null;
+  const labels = { menu: t.menu, close: t.close, login: t.login, account: t.account, joinFree: t.joinFree };
+  const burger = menu ? <HeaderMenuButton lang={lang} labels={labels} member={{ ...menu, unread: 0 }} everyWidth /> : null;
   return (
     <html lang={lang === "fil" ? "fil" : "en-PH"} style={{ ["--font-body" as string]: '"Trebuchet MS", "Segoe UI", Arial, sans-serif', ["--font-heading" as string]: '"Trebuchet MS", "Segoe UI", Arial, sans-serif' }}>
       <body className="min-h-screen font-sans antialiased">
+        {/* Step 12: Chrome offers installing only once, sometimes before the page has finished loading; keep it. */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_INSTALL_CATCH }} />
         <Suspense>
-          <ChatAppFrame mainBase={mainBase} signedIn={Boolean(user) && allowed}>
+          <ChatAppFrame mainBase={mainBase} signedIn={Boolean(user) && allowed} menu={burger}>
             {allowed ? children : <ChatAppSoon mainBase={mainBase} />}
           </ChatAppFrame>
         </Suspense>

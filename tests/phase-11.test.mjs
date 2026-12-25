@@ -10,7 +10,7 @@ const toUrl = (js) => `data:text/javascript;base64,${Buffer.from(js).toString("b
 const load = async (p) => import(toUrl(ts.transpileModule(await read(p), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText));
 
 test("installable app: manifest with id, scope, standalone, icons (incl. maskable) and shortcuts", async () => {
-  const m = (await load("src/app/manifest.ts")).default();
+  const m = (await load("src/lib/app-manifests.ts")).mainManifest();
   assert.equal(m.id, "/");
   assert.equal(m.start_url, "/");
   assert.equal(m.scope, "/");
