@@ -82,6 +82,8 @@ export type CallScreenProps = {
   status: string;
   /** One more line under the status (for example the call helper note), or null. */
   detail?: string | null;
+  /** How the call is going through ("direct" or "relay"), kept as a tag for the tests. */
+  route?: string | null;
   hint?: string | null;
   /** Shown while ringing on this phone before the first tap (the browser blocks sound until then). */
   tapForSound?: string | null;
@@ -162,7 +164,7 @@ function CallFull(p: CallScreenProps) {
         <p aria-live="polite" className="min-h-7 text-lg tabular-nums text-white/90" data-call-status>
           {dots ? p.status.replace(/…$/, "") : p.status}{dots && <span aria-hidden className="call-dots" />}
         </p>
-        {p.detail && <p className="max-w-[20rem] text-sm text-white/75" data-call-detail>{p.detail}</p>}
+        {p.detail && <p className="max-w-[20rem] text-sm text-white/75" data-call-detail data-call-route={p.route ?? undefined}>{p.detail}</p>}
         {p.phase === "incoming" && p.tapForSound && <p className="text-sm text-white/85" data-tap-for-sound>{p.tapForSound}</p>}
         {p.phase === "calling" && p.callingTip && <p className="max-w-[20rem] text-sm text-white/80" data-call-hint>{p.callingTip}</p>}
         {p.hint && <p role="status" className="max-w-xs rounded-xl bg-black/20 px-3 py-2 text-sm text-white/90">{p.hint}</p>}

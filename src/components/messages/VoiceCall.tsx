@@ -23,6 +23,8 @@ import { TAP_FOR_SOUND, showCallAlert, startRing, unlockCallSound } from "@/lib/
 import { useCallSoundReady } from "@/components/messages/IncomingCalls";
 import { CALLS_CHANGED_EVENT } from "@/lib/call-lines";
 import { CallHelpCard } from "@/components/messages/CallHelpCard";
+import { CallScreen } from "@/components/messages/CallScreen";
+import { sendMessageLive } from "@/app/account/message-actions";
 import { useChatT } from "@/components/messages/ChatLanguage";
 import { blockAfterMic, blockBefore, helpLang, isInAppBrowser, isNetworkError, readAbilities, type CallBlock } from "@/lib/call-help";
 import { RELAY_PASS_WAIT_MS, wentThroughHelper, type RelayPass } from "@/lib/call-relay";
@@ -563,7 +565,6 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   useEffect(() => () => setActiveCall(conversationId, false), [conversationId]);
   const canShrink = live && phase !== "incoming" && phase !== "mic";
   const status = phase === "connected" ? callClock(seconds) : phase === "ended" ? note ?? CALL_END_TEXT.hung_up : CALL_PHASE_TEXT[phase === "idle" ? "checking" : phase];
-  const round = "inline-flex flex-col items-center justify-center gap-1 rounded-full font-semibold";
 
   return (
     <>
@@ -588,80 +589,23 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
         <CallHelpCard block={help} conversationId={conversationId} lang={helpLang(lang)}
           onClose={() => setHelp(null)} onRetry={() => { setFrom("top"); void call(); }} />, document.body)}
       <audio ref={audioRef} autoPlay playsInline hidden />
-      {/* The call screen sits directly on the page body, above the site bars, so nothing can cover End or Mute. */}
-      {open && small && canShrink && typeof document !== "undefined" && createPortal(
-        <div role="status" data-call-bar data-call-phase={phase}
-          className="fixed inset-x-0 top-0 z-[60] flex items-center gap-2 bg-[#14213d] px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white shadow-lg">
-          <button type="button" onClick={() => setSmall(false)} data-call-restore className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left">
-            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ok"><PhoneIcon size={18} /></span>
-            <span className="min-w-0">
-              <span className="block truncate font-semibold">{otherName}</span>
-              <span className="block text-xs tabular-nums text-white/80" data-call-status>{status} · tap to open</span>
-            </span>
-          </button>
-          <button type="button" onClick={toggleMute} aria-pressed={muted} aria-label={muted ? "Unmute" : "Mute"}
-            className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${muted ? "bg-white text-[#14213d]" : "bg-white/15"}`}>
-            <span aria-hidden>{muted ? "🔇" : "🎙️"}</span>
-          </button>
-          <button type="button" onClick={hangUp} aria-label="End call" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-danger">
-            <span className="rotate-[135deg]"><PhoneIcon size={20} /></span>
-          </button>
-        </div>,
-        document.body,
-      )}
-      {open && !(small && canShrink) && typeof document !== "undefined" && createPortal(
-        <div role="dialog" aria-modal="true" aria-labelledby="call-name" data-call-phase={phase}
-          className="fixed inset-0 z-[60] flex flex-col items-center justify-between bg-[#14213d] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))] text-white">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-white/10 text-4xl font-bold" aria-hidden>
-              {otherName.trim().charAt(0).toUpperCase() || "?"}
-            </div>
-            <h2 id="call-name" className="max-w-[18rem] truncate text-2xl font-bold">{otherName}</h2>
-            <p aria-live="polite" className="min-h-6 text-lg tabular-nums text-white/85" data-call-status>{status}</p>
-            <p className="text-sm text-white/70" data-call-route={route ?? undefined}>
-              Voice call · the camera is never used{phase === "connected" && route === "relay" ? " · through the FLAME PH call helper" : ""}
-            </p>
-            {canShrink && (
-              <button type="button" onClick={() => setSmall(true)} data-call-minimize
-                className="min-h-11 rounded-full bg-white/15 px-4 text-sm font-semibold">Make small · keep talking while you look around</button>
-            )}
-            {phase === "incoming" && !soundReady && <p className="text-sm text-white/80" data-tap-for-sound>{TAP_FOR_SOUND}</p>}
-            {phase === "calling" && (
-              <p className="max-w-[20rem] text-sm text-white/80" data-call-hint>Their phone rings only while FLAME PH is open on it. If nothing happens, send a message: &quot;Open our chat, I&apos;m calling.&quot;</p>
-            )}
-          </div>
-
-          {hint && <p role="status" className="max-w-xs text-center text-sm text-white/85">{hint}</p>}
-
-          {phase === "incoming" ? (
-            <div className="flex w-full max-w-xs justify-between">
-              <button type="button" onClick={hangUp} className={`${round} h-20 w-20 bg-danger text-white`} aria-label={`Decline call from ${otherName}`}>
-                <span className="rotate-[135deg]"><PhoneIcon size={28} /></span><span className="text-xs">Decline</span>
-              </button>
-              <button type="button" onClick={() => void answer()} className={`${round} h-20 w-20 bg-ok text-white`} aria-label={`Answer call from ${otherName}`}>
-                <PhoneIcon size={28} /><span className="text-xs">Answer</span>
-              </button>
-            </div>
-          ) : phase === "ended" ? (
-            <button type="button" onClick={() => { go("idle"); callRef.current = null; roleRef.current = null; }}
-              className="min-h-12 w-full max-w-xs rounded-full bg-white/15 px-4 font-semibold">Back to chat</button>
-          ) : (
-            <div className="flex w-full max-w-xs items-end justify-between">
-              <button type="button" onClick={toggleMute} aria-pressed={muted} disabled={!streamRef.current && phase === "mic"}
-                className={`${round} h-16 w-16 ${muted ? "bg-white text-[#14213d]" : "bg-white/15"}`}>
-                <span aria-hidden className="text-xl">{muted ? "🔇" : "🎙️"}</span><span className="text-xs">{muted ? "Muted" : "Mute"}</span>
-              </button>
-              <button type="button" onClick={hangUp} className={`${round} h-20 w-20 bg-danger text-white`} aria-label="End call">
-                <span className="rotate-[135deg]"><PhoneIcon size={28} /></span><span className="text-xs">End</span>
-              </button>
-              <button type="button" onClick={() => void toggleSpeaker()} aria-pressed={speaker}
-                className={`${round} h-16 w-16 ${speaker ? "bg-white text-[#14213d]" : "bg-white/15"}`}>
-                <span aria-hidden className="text-xl">🔊</span><span className="text-xs">Speaker</span>
-              </button>
-            </div>
-          )}
-        </div>,
-        document.body,
+      {/* The call screen sits directly on the page body, above the site bars, so nothing can cover End or Mute.
+          Look (25 Dec 2026, like WhatsApp and Messenger): CallScreen.tsx. This file only tells it what to show. */}
+      {open && (
+        <CallScreen phase={phase} otherName={otherName} status={status} small={small} canShrink={canShrink}
+          detail={`Voice call · the camera is never used${phase === "connected" && route === "relay" ? " · through the FLAME PH call helper" : ""}`}
+          route={route} hint={hint} muted={muted} speaker={speaker} micReady={Boolean(streamRef.current)}
+          tapForSound={phase === "incoming" && !soundReady ? TAP_FOR_SOUND : null}
+          callingTip={"Their phone rings only while FLAME PH is open on it. If nothing happens, send a message: \"Open our chat, I'm calling.\""}
+          onMute={toggleMute} onSpeaker={() => void toggleSpeaker()} onEnd={hangUp} onDecline={hangUp} onAnswer={() => void answer()}
+          onShrink={() => setSmall(true)} onRestore={() => setSmall(false)}
+          onDone={() => { go("idle"); callRef.current = null; roleRef.current = null; }}
+          onMessageInstead={(line) => {
+            // "Message instead" (WhatsApp, Telegram): decline, then send the line in this chat as a normal message.
+            hangUp();
+            const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}`;
+            void sendMessageLive(conversationId, line, id, null, false).then(() => callsChanged(), () => {});
+          }} />
       )}
     </>
   );
