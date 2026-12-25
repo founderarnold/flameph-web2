@@ -27,8 +27,8 @@ import { useChatT } from "@/components/messages/ChatLanguage";
 import { blockAfterMic, blockBefore, helpLang, isInAppBrowser, isNetworkError, readAbilities, type CallBlock } from "@/lib/call-help";
 import { RELAY_PASS_WAIT_MS, wentThroughHelper, type RelayPass } from "@/lib/call-relay";
 import {
-  CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CONNECT_SECONDS, DIRECT_ICE_SERVERS, LOST_SECONDS, RING_SECONDS,
-  callClock, callDeniedText, callErrorText, micErrorEnd, START_CALL_EVENT, type CallEnd, type CallPhase, type StartCallDetail,
+  CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CONNECT_SECONDS, DIRECT_ICE_SERVERS, GATHER_MS, GATHER_WITH_HELPER_MS,
+  LOST_SECONDS, MIC_HINT_SECONDS, MIC_WAIT_HINT, OFFER_WAIT_SECONDS, RING_SECONDS, callClock, callDeniedText, callErrorText, micErrorEnd, START_CALL_EVENT, type CallEnd, type CallPhase, type StartCallDetail,
 } from "@/lib/calls";
 
 type Phase = CallPhase | "idle";
@@ -51,11 +51,12 @@ export function PhoneIcon({ size = 22 }: { size?: number }) {
   );
 }
 
-/** Wait until the phone has found its network routes (or 3 seconds), so one note carries them all. */
-function gathered(pc: RTCPeerConnection): Promise<void> {
+/** Wait until the phone has found its network routes (or a few seconds), so one note carries them all. With a helper
+ *  pass it waits longer, so the helper's routes are in the note too. */
+function gathered(pc: RTCPeerConnection, ms: number): Promise<void> {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return new Promise((done) => {
-    const t = window.setTimeout(finish, 3000);
+    const t = window.setTimeout(finish, ms);
     function finish() { window.clearTimeout(t); pc.removeEventListener("icegatheringstatechange", check); done(); }
     function check() { if (pc.iceGatheringState === "complete") finish(); }
     pc.addEventListener("icegatheringstatechange", check);
@@ -141,6 +142,14 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   const connectedAt = useRef(0);
   const passRef = useRef<RelayPass | null>(null);
   const passCode = useRef<string | null>(null);
+  // 25 Dec 2026 fixes:
+  // - "End" while the browser is still asking for the microphone used to do nothing (no call existed yet), so the
+  //   screen stayed on "Allow the microphone to call". cancelRef stops the call from going on once the question closes.
+  const cancelRef = useRef(false);
+  // - The answering phone asks for its helper pass while it rings, so the pass is ready when the person taps Answer.
+  const passingRef = useRef<Promise<void> | null>(null);
+  // - Did the two phones get as far as trying to reach each other? Then a failure means "no route between the phones".
+  const triedRef = useRef(false);
 
   const go = useCallback((p: Phase) => { phaseRef.current = p; setPhase(p); }, []);
   const later = useCallback((fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); }, []);
@@ -171,13 +180,17 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     const id = callRef.current;
     // The caller gave up (or nobody answered) before the other person picked up: their phone gets "Missed call".
     const unanswered = roleRef.current === "caller" && (phaseRef.current === "calling" || phaseRef.current === "ringing");
+    // The phones swapped notes and tried every way but found none, and no helper pass was used: say so plainly.
+    const noRoute = end === "failed" && triedRef.current && !passRef.current && !passCode.current?.startsWith("cap_");
+    if (end === "failed") console.warn("[FLAME PH call] couldn't connect", { tried: triedRef.current, helper: Boolean(passRef.current), helperCode: passCode.current, phase: phaseRef.current });
     // (A database request only runs when awaited or then-ed, so it is sent with .then().)
     if (tellDb && id && supabase) {
       supabase.rpc("end_call", { p_call: id, p_reason: reason }).then(() => { callsChanged(); if (unanswered) alertOther(id, "missed"); }, () => {});
     } else window.setTimeout(callsChanged, 800);
     release();
     setMuted(false); setSpeaker(false); setHint(null); setRoute(null);
-    setNote(endText(end === "failed" && passCode.current === "cap_reached" ? "helper_paused" : end === "failed" && passCode.current === "cap_unknown" ? "helper_safe" : end));
+    setNote(endText(end === "failed" && passCode.current === "cap_reached" ? "helper_paused" : end === "failed" && passCode.current === "cap_unknown" ? "helper_safe" : noRoute ? "no_route" : end));
+    triedRef.current = false; passingRef.current = null;
     go("ended");
     const was = id;
     window.setTimeout(() => { if (phaseRef.current === "ended" && callRef.current === was) { go("idle"); callRef.current = null; roleRef.current = null; } }, 4000);
@@ -285,6 +298,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
       }
     };
     pcRef.current = pc;
+    triedRef.current = true;
     return pc;
   }, [every, finish, go, later, supabase]);
 
@@ -297,6 +311,9 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     passRef.current = pass; passCode.current = code;
   };
 
+  const getPassRef = useRef(getPass);
+  getPassRef.current = getPass;
+
   const supported = () => typeof window !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof RTCPeerConnection !== "undefined";
 
   /** Caller: tap the phone icon. */
@@ -304,12 +321,17 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     if (!supabase || phaseRef.current !== "idle") return;
     setNote(null);
     setHelp(null);
+    cancelRef.current = false;
+    // Tapped End before the call really started: stop here, quietly.
+    const stopped = () => { if (!cancelRef.current) return false; go("idle"); return true; };
     go("checking");
     // Step 9: check what this browser can really do first (this never asks for the microphone).
     const able = helpOn ? await readAbilities() : null;
+    if (stopped()) return;
     if (able && !able.online) { setHelp("no_connection"); go("idle"); return; }
     const { data: answer, error: permError } = await supabase.rpc("call_permission", { p_conversation: conversationId, p_kind: "voice" });
     if (helpOn && permError && isNetworkError(permError.message)) { setHelp("no_connection"); go("idle"); return; }
+    if (stopped()) return;
     const denied = callDeniedText(answer);
     if (denied) { setNote(denied); go("idle"); return; }
     const before = able ? blockBefore(able) : null;
@@ -319,10 +341,13 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia(CALL_MEDIA); }
     catch (e) {
+      if (stopped()) return;
       const after = helpOn ? blockAfterMic(e, isInAppBrowser(navigator.userAgent)) : null;
       if (after) setHelp(after); else setNote(CALL_END_TEXT[micErrorEnd(e)]);
       go("idle"); return;
     }
+    // The microphone was allowed after the person tapped End: switch it straight off again, no call.
+    if (cancelRef.current) { stream.getTracks().forEach((t) => t.stop()); go("idle"); return; }
     streamRef.current = stream;
     const { data: id, error } = await supabase.rpc("start_call", { p_conversation: conversationId });
     if (error || typeof id !== "string") {
@@ -341,7 +366,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     try {
       const pc = connection(stream);
       await pc.setLocalDescription(await pc.createOffer());
-      await gathered(pc);
+      await gathered(pc, passRef.current ? GATHER_WITH_HELPER_MS : GATHER_MS);
       if (endedRef.current) return;
       const { error: e2 } = await supabase.rpc("send_call_signal", { p_call: id, p_kind: "offer", p_payload: { type: "offer", sdp: pc.localDescription?.sdp } });
       if (e2) { finish("failed", "failed", true); return; }
@@ -358,6 +383,8 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     setNote(null);
     go("incoming");
     supabase.rpc("send_call_signal", { p_call: row.id, p_kind: "ringing", p_payload: null }).then(() => {}, () => {});
+    // Ask for the helper pass now, while it rings, so Answer doesn't have to wait for it.
+    passingRef.current = getPassRef.current(row.id);
     await follow(row.id);
   }, [follow, go, me, supabase]);
 
@@ -385,9 +412,11 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     }
     go("connecting");
     later(() => { if (phaseRef.current === "connecting") finish("failed", "failed", true); }, CONNECT_SECONDS * 1000);
-    const passing = getPass(id);
-    // The offer is usually here already; wait up to 5 seconds for it.
-    for (let i = 0; i < 10 && !offerRef.current && !endedRef.current; i++) { await pull(); if (!offerRef.current) await new Promise((r) => setTimeout(r, 500)); }
+    // The pass asked for while it rang (or a new one if that didn't happen).
+    const passing = passingRef.current ?? getPass(id);
+    // The offer is usually here already. If the person answered very fast, the caller's phone may still be getting it
+    // ready: wait up to OFFER_WAIT_SECONDS for it (it was 5 s, and fast answers failed).
+    for (let i = 0; i < OFFER_WAIT_SECONDS * 2 && !offerRef.current && !endedRef.current; i++) { await pull(); if (!offerRef.current) await new Promise((r) => setTimeout(r, 500)); }
     if (!offerRef.current || endedRef.current) { finish("failed", "failed", true); return; }
     await passing;
     if (endedRef.current) return;
@@ -395,7 +424,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
       const pc = connection(stream);
       await pc.setRemoteDescription(offerRef.current);
       await pc.setLocalDescription(await pc.createAnswer());
-      await gathered(pc);
+      await gathered(pc, passRef.current ? GATHER_WITH_HELPER_MS : GATHER_MS);
       if (endedRef.current) return;
       const { error: e2 } = await supabase.rpc("send_call_signal", { p_call: id, p_kind: "answer", p_payload: { type: "answer", sdp: pc.localDescription?.sdp } });
       if (e2) finish("failed", "failed", true);
@@ -404,6 +433,8 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
 
   const hangUp = () => {
     const p = phaseRef.current;
+    // No call exists yet (still checking, or the browser is still asking for the microphone): just stop.
+    if (endedRef.current && (p === "checking" || p === "mic")) { cancelRef.current = true; setHint(null); go("idle"); return; }
     if (roleRef.current === "callee" && p === "incoming") finish("you_declined", null, true);
     else finish(p === "calling" || p === "ringing" ? "cancelled" : "hung_up", null, true);
   };
@@ -516,6 +547,13 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     const flip = window.setInterval(() => { document.title = document.title === title ? `📞 Incoming call · ${otherName}` : title; }, 1000);
     return () => { stop(); close(); window.clearInterval(flip); document.title = title; };
   }, [phase, otherName, conversationId]);
+
+  // Still on "Allow the microphone" after a few seconds: the browser's question may be small or hidden. Say where it is.
+  useEffect(() => {
+    if (phase !== "mic") return;
+    const t = window.setTimeout(() => setHint(MIC_WAIT_HINT), MIC_HINT_SECONDS * 1000);
+    return () => { window.clearTimeout(t); setHint((h) => (h === MIC_WAIT_HINT ? null : h)); };
+  }, [phase]);
 
   const open = phase !== "idle" && phase !== "checking";
   // Step 11: tell the site frame a call is going on, so the box stays while pages change (and links to the other

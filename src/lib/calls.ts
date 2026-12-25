@@ -54,8 +54,19 @@ export const START_CALL_EVENT = "flameph:start-call";
 export type StartCallDetail = { conversationId: string };
 
 export const RING_SECONDS = 45;
-/** How long the two phones may take to find each other after Answer before we say they could not connect. */
-export const CONNECT_SECONDS = 20;
+/** How long the two phones may take to find each other after Answer before we say they could not connect.
+ *  (25 Dec 2026: was 20 s. With the call helper the phones need a few more seconds to try every way.) */
+export const CONNECT_SECONDS = 30;
+/** After Answer, how long the answering phone waits for the caller's first handshake note (the "offer").
+ *  25 Dec 2026: was 5 s. Live records showed people answering before the caller's phone had sent it (the caller first
+ *  asks for a call helper pass and lists its network routes, which can take several seconds), so the call failed. */
+export const OFFER_WAIT_SECONDS = 15;
+/** How long a phone lists its network routes before sending its handshake note: longer when it has a helper pass. */
+export const GATHER_MS = 3000;
+export const GATHER_WITH_HELPER_MS = 6000;
+/** After this long on "Allow the microphone", the call screen says where to find the browser's question. */
+export const MIC_HINT_SECONDS = 6;
+export const MIC_WAIT_HINT = "Look for the microphone question near the top of your browser and tap Allow. To stop, tap End.";
 /** A connected call that loses the other phone for this long ends as "lost connection". */
 export const LOST_SECONDS = 10;
 
@@ -85,6 +96,7 @@ export const CALL_END_TEXT = {
   no_mic: "No microphone was found on this device.",
   no_support: "Calls don't work in this browser. Open FLAME PH in Chrome or Safari.",
   too_late: "The call has already ended.",
+  no_route: "The call couldn't connect: your two phones couldn't reach each other on these networks. Try again on Wi-Fi, or send a message. Your chat still works.",
 } as const;
 export type CallEnd = keyof typeof CALL_END_TEXT;
 

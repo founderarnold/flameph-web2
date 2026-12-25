@@ -16,8 +16,10 @@ export const RELAY_ENV = { keyId: "CLOUDFLARE_TURN_KEY_ID", token: "CLOUDFLARE_T
  *  every voice call. A call through the helper that runs past it may drop (not tested). */
 export const RELAY_PASS_SECONDS = 2 * 60 * 60;
 
-/** The phone waits at most this long for a helper pass, then tries phone to phone only. */
-export const RELAY_PASS_WAIT_MS = 2500;
+/** The phone waits at most this long for a helper pass, then tries phone to phone only.
+ *  25 Dec 2026: was 2.5 s. Our server (USA) checks the call with the database (Asia) before it asks Cloudflare, which
+ *  can take more than 2.5 s; the phone then gave up on the helper and the call failed on networks that need it. */
+export const RELAY_PASS_WAIT_MS = 8000;
 
 export type RelayState = "ok" | "near" | "reached" | "unknown";
 
