@@ -115,3 +115,33 @@ test("owner and owner-referral forms join the property list, with permission req
   assert.equal(admin.propertyRequestKind({}), "Needs a property");
   assert.equal(admin.propertyRequestKind(null), "Needs a property");
 });
+
+// Step 2 (owner, 28 Dec 2026)
+test("the property form asks for little first, and nothing required is hidden in Add more details", () => {
+  for (const type of ["real-estate-property", "real-estate-seller"]) {
+    const block = forms.slice(forms.indexOf(`"${type}": {`)).split("\n    ],")[0];
+    const more = block.split("\n").filter((l) => l.includes("more: true"));
+    assert.ok(more.length >= 4, type);
+    for (const line of more) assert.doesNotMatch(line, /required: true/);
+  }
+});
+
+test("every status the team can set has plain words for the member", async () => {
+  const { REAL_ESTATE_ADMIN_SECTIONS } = await load("src/lib/real-estate-admin.ts");
+  const r = await load("src/lib/property-requests.ts");
+  for (const [section, config] of Object.entries(REAL_ESTATE_ADMIN_SECTIONS)) for (const status of config.statuses) {
+    const kinds = section === "properties" ? ["find", "sell", "refer_seller"] : [undefined];
+    for (const request_kind of kinds) assert.notEqual(r.requestStatus(r.requestGroup(section, { request_kind }), status).text === "In progress", true, `${section} ${status}`);
+  }
+  const line = r.requestSummary("refer_seller", { owner_name: "Ana", owner_mobile: "0917", property_type: "Office", city: "Mabalacat" });
+  assert.equal(line, "Ana · Office · Mabalacat");
+});
+
+test("My property requests reads with the member's own login, and a status change tells the member once", async () => {
+  const [page, actions] = await Promise.all([read("src/app/account/property-requests/page.tsx"), read("src/app/admin/actions.ts")]);
+  assert.match(page, /requireUser\("\/account\/property-requests"\)/);
+  assert.match(page, /\.eq\("user_id", user\.id\)/);
+  assert.doesNotMatch(page, /createAdminClient/);
+  assert.match(actions, /row\.status !== status/);
+  assert.match(actions, /url: "\/account\/property-requests"/);
+});

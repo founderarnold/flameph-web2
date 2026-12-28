@@ -10,6 +10,7 @@ import { adminContext } from "@/lib/admin/guard";
 import { isTier, paidUntilFromForm } from "@/lib/paid-calls";
 import { pilotSettings } from "@/lib/workshops";
 import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
+import { REQUEST_TITLE, requestGroup, requestStatus } from "@/lib/property-requests";
 import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
 import { autoReviewWaiting } from "@/lib/listing-auto-review";
 import { APPROVALS, SIGNUP_DASHBOARDS, signupKeysOf } from "@/lib/role-signups";
@@ -154,8 +155,20 @@ export async function setRealEstateStatus(fd: FormData) {
   const status = String(fd.get("status") ?? "");
   const config = getRealEstateAdminSection(section);
   if (!id || !config || !config.statuses.includes(status as never)) return;
+  const { data: was } = await ctx.db.from(config.table).select(`status, user_id, reference_number, ${config.dataColumn}`).eq("id", id).maybeSingle();
   const result = await ctx.db.from(config.table).update({ status, updated_at: new Date().toISOString() }).eq("id", id);
   if (!result.error) await ctx.audit("real_estate_status", config.table, id, { status });
+  // Tell the member when their request moves (Admin > Settings > Phone alerts; a test copy to this admin while OFF).
+  const row = was as Record<string, unknown> | null;
+  if (!result.error && row?.user_id && row.status !== status) {
+    const group = requestGroup(section, row[config.dataColumn]);
+    const now = requestStatus(group, status).text;
+    const text = `${REQUEST_TITLE[group]} (${row.reference_number}) is now: ${now}.`;
+    await alertApplicant(String(row.user_id), {
+      title: `Property request: ${now}`, body: text, url: "/account/property-requests", tag: `real-estate-${id}`,
+      email: { subject: `Your FLAME PH property request: ${now}`, text },
+    }, ctx.user.id);
+  }
   revalidatePath("/admin");
   revalidatePath("/admin/real-estate");
   revalidatePath(`/admin/real-estate/${section}`);

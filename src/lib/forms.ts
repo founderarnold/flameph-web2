@@ -16,6 +16,10 @@ export type Field = {
   agreementVersion?: string;
   /** Show (and require) this field only when another field has this value, e.g. a checkbox ticked ("yes"). */
   showIf?: { field: string; equals: string };
+  /** Not needed to send the form: shown inside "Add more details", closed at first. Keep these fields next to each other. */
+  more?: boolean;
+  /** Sits beside the next `half` field on tablets and computers. */
+  half?: boolean;
   /** Starts a new numbered group ("Step 1 of 5 · About you") on long forms. Fields after it belong to it. */
   section?: string;
 };
@@ -262,22 +266,22 @@ export const FORMS: Record<string, FormDef> = {
   "real-estate-property": {
     type: "real-estate-property",
     title: "New Property Inquiry",
-    intro: "Tell us what kind of property or business location you need. A property specialist will review the requirement before suggesting any option.",
+    intro: "A few quick answers and how to reach you. A property specialist will review them before suggesting any option.",
     notificationAudience: "real-estate",
     submitLabel: "Submit Property Requirement",
     fields: [
-      { name: "property_type", label: "Property requirement", type: "select", required: true, options: PROPERTY_TYPES },
-      { name: "purpose", label: "How will you use the property?", type: "select", required: true, options: ["Start a business", "Operate an existing business", "Business expansion", "Branch location", "Warehouse / distribution", "Manufacturing / production", "Personal residence", "Investment", "Rental income", "Agriculture", "Other"] },
+      { name: "property_type", label: "What kind of property do you need?", type: "select", required: true, options: PROPERTY_TYPES },
       { name: "transaction_type", label: "Do you want to buy or lease?", type: "select", required: true, options: ["Buy", "Lease", "Not sure"] },
-      province, city,
-      { name: "preferred_area", label: "Preferred barangay or area" },
-      { name: "budget", label: "Approximate purchase or monthly lease budget", required: true, placeholder: "Example: ₱25,000 monthly lease budget or ₱3M purchase budget" },
-      { name: "size_requirement", label: "Approximate floor or lot area", placeholder: "Example: 80 sqm floor area" },
+      { ...province, half: true }, { ...city, half: true },
+      { name: "budget", label: "Budget to buy, or per month to lease", required: true, placeholder: "₱25,000 a month, or ₱3M" },
       { name: "timeline", label: "When do you need it?", type: "select", required: true, options: ["Immediately", "Within 30 days", "1–3 months", "3–6 months", "Researching only"] },
-      { name: "financing", label: "Financing preference", type: "select", options: ["Cash", "Bank financing", "Pag-IBIG where applicable", "Developer financing", "Need help understanding options", "Not decided"] },
-      name, email, { ...mobile, required: true },
-      { name: "preferred_contact", label: "Preferred contact method", type: "select", required: true, options: ["Email", "Phone call", "SMS", "Messenger / Viber"] },
-      { name: "additional_details", label: "Other requirements", type: "textarea", placeholder: "Tell us about parking, road access, power, loading area, preferred project, or other needs." },
+      name, { ...email, half: true }, { ...mobile, required: true, half: true },
+      { name: "purpose", label: "How will you use the property?", type: "select", options: ["Start a business", "Operate an existing business", "Business expansion", "Branch location", "Warehouse / distribution", "Manufacturing / production", "Personal residence", "Investment", "Rental income", "Agriculture", "Other"], more: true },
+      { name: "preferred_area", label: "Preferred barangay or area", more: true },
+      { name: "size_requirement", label: "Approximate floor or lot area", placeholder: "Example: 80 sqm floor area", more: true },
+      { name: "financing", label: "Financing preference", type: "select", options: ["Cash", "Bank financing", "Pag-IBIG where applicable", "Developer financing", "Need help understanding options", "Not decided"], more: true },
+      { name: "preferred_contact", label: "Preferred contact method", type: "select", options: ["Email", "Phone call", "SMS", "Messenger / Viber"], more: true },
+      { name: "additional_details", label: "Other requirements", type: "textarea", placeholder: "Tell us about parking, road access, power, loading area, preferred project, or other needs.", more: true },
       { name: "partner_forwarding_consent", label: "I agree that FLAME PH may forward this property inquiry to its designated real-estate/property partner for assistance.", type: "checkbox", required: true },
     ],
     success: "Your property requirement was received. FLAME PH or an authorized property specialist will contact you after reviewing the details.",
@@ -291,14 +295,14 @@ export const FORMS: Record<string, FormDef> = {
     fields: [
       { name: "property_type", label: "What kind of property is it?", type: "select", required: true, options: PROPERTY_TYPES },
       { name: "offer_type", label: "What do you want to do?", type: "select", required: true, options: ["Sell", "Lease out", "Either one"] },
-      province, city,
-      { name: "asking_price", label: "Asking price or monthly rent", required: true, placeholder: "Example: ₱3M, ₱25,000 a month, or not sure yet" },
+      { ...province, half: true }, { ...city, half: true },
+      { name: "asking_price", label: "Asking price or monthly rent", required: true, placeholder: "₱3M, ₱25,000 a month, or not sure" },
       { name: "ownership", label: "Whose property is it?", type: "select", required: true, options: ["I am the registered owner", "I co-own it", "I represent the owner with written authority", "Papers are still being settled"] },
-      { name: "property_size", label: "Floor or lot area", placeholder: "Example: 80 sqm floor area" },
-      { name: "photos_url", label: "Link to photos", type: "url", placeholder: "https://", help: "A Facebook album or Google Drive link is fine. Please do not send land titles or IDs here." },
-      { name: "additional_details", label: "Other details", type: "textarea", placeholder: "Road access, parking, current use, or anything a buyer or tenant should know." },
-      name, email, { ...mobile, required: true },
-      { name: "preferred_contact", label: "Preferred contact method", type: "select", required: true, options: ["Email", "Phone call", "SMS", "Messenger / Viber"] },
+      name, { ...email, half: true }, { ...mobile, required: true, half: true },
+      { name: "property_size", label: "Floor or lot area", placeholder: "Example: 80 sqm floor area", more: true },
+      { name: "photos_url", label: "Link to photos", type: "url", placeholder: "https://", help: "A Facebook album or Google Drive link is fine. Please do not send land titles or IDs here.", more: true },
+      { name: "preferred_contact", label: "Preferred contact method", type: "select", options: ["Email", "Phone call", "SMS", "Messenger / Viber"], more: true },
+      { name: "additional_details", label: "Other details", type: "textarea", placeholder: "Road access, parking, current use, or anything a buyer or tenant should know.", more: true },
       { name: "owner_authority", label: "I own this property or the owner allows me to offer it, and what I wrote is true as far as I know.", type: "checkbox", required: true },
       propertyForwarding,
     ],

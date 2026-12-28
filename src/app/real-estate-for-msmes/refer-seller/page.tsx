@@ -3,12 +3,14 @@ import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclai
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
+import { memberForm } from "@/lib/form-prefill";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 
 export const metadata = meta("Refer a Property Owner", "Introduce a property owner who agreed to be contacted by the FLAME PH real-estate partner.", "/real-estate-for-msmes/refer-seller");
 
-export default function ReferSellerPage() {
+export default async function ReferSellerPage() {
+  const member = await memberForm("/real-estate-for-msmes/refer-seller");
   return (
     <>
       <RealEstateNav />
@@ -25,7 +27,7 @@ export default function ReferSellerPage() {
       </Section>
       <Section id="form" className="scroll-mt-20 !pt-0">
         <div className="mx-auto max-w-3xl">
-          <SubmissionForm def={FORMS["real-estate-seller-referral"]} context={{ source: "Real Estate for MSMEs — Refer a seller" }} />
+          <SubmissionForm def={FORMS["real-estate-seller-referral"]} context={{ source: "Real Estate for MSMEs — Refer a seller" }} {...member} />
           <p className="mt-4 text-sm text-muted">The owner&apos;s details are private. They are used only for this referral and are not displayed publicly.</p>
         </div>
       </Section>

@@ -3,12 +3,14 @@ import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclai
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
+import { memberForm } from "@/lib/form-prefill";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 
 export const metadata = meta("Sell or Lease Out a Property", "Offer a lot, house, shop, warehouse or building for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/sell-property");
 
-export default function SellPropertyPage() {
+export default async function SellPropertyPage() {
+  const member = await memberForm("/real-estate-for-msmes/sell-property");
   return (
     <>
       <RealEstateNav />
@@ -25,7 +27,7 @@ export default function SellPropertyPage() {
       </Section>
       <Section id="form" className="scroll-mt-20 !pt-0">
         <div className="mx-auto max-w-3xl">
-          <SubmissionForm def={FORMS["real-estate-seller"]} context={{ source: "Real Estate for MSMEs — Sell" }} />
+          <SubmissionForm def={FORMS["real-estate-seller"]} context={{ source: "Real Estate for MSMEs — Sell" }} {...member} />
           <p className="mt-4 text-sm text-muted">Your details are private. They are used only to review your property and are not displayed publicly.</p>
         </div>
       </Section>
