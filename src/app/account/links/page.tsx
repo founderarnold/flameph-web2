@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { ShareAction } from "@/components/share/ShareAction";
+import { ThankYouButton } from "@/components/points/ThankYouButton";
 import { ShareEarnButton } from "@/components/points/ShareEarnButton";
 import { requireUser } from "@/lib/auth";
 import { isApprovedListing } from "@/lib/directory-feed";
 import { POINTS } from "@/lib/growth";
+import { FRIENDS_SHOWN, invitedFriends, thankedChats, type InvitedFriend } from "@/lib/invited-friends";
 import { linkTotals, offerResults, type EventRow, type LinkRow } from "@/lib/my-links";
 import { pts, SITE_NAMES, type ShareSite } from "@/lib/share-earn";
 import { liveOffers, loadShareConf } from "@/lib/share-earn-server";
-import { inviteCaptions, shareLinkFor } from "@/lib/share-kit";
+import { inviteCaptions, shareLinkFor, thankYouText } from "@/lib/share-kit";
 import { opensFor } from "@/lib/share-opens";
 import { myOpenTotals } from "@/lib/share-opens-server";
 import { ORG } from "@/lib/site";
@@ -19,12 +21,12 @@ type Campaign = { id: string; title: string; site: ShareSite };
 /**
  * My links: the member's invite link, their Share and earn links and their business pages in one place, each with one
  * Share button and what came of it. Read with the member's own login: the database only gives each member their own
- * links and numbers. Nobody's name is shown for an open or a visit. Phones: one column; two columns from 768px.
+ * links and numbers. Nobody's name is shown for an open or a visit; friends who joined show a first name only. Phones: one column; two columns from 768px.
  */
 export default async function MyLinks() {
   const { supabase, user } = await requireUser("/account/links");
   const conf = await loadShareConf();
-  const [{ data: prof }, refs, totals, linkRes, eventRes, live, bizRes] = await Promise.all([
+  const [{ data: prof }, refs, totals, linkRes, eventRes, live, bizRes, friends] = await Promise.all([
     supabase.from("profiles").select("member_code").eq("id", user.id).maybeSingle(),
     supabase.rpc("my_referrals"),
     myOpenTotals(supabase),
@@ -32,7 +34,9 @@ export default async function MyLinks() {
     supabase.from("ecosystem_point_events").select("event_type, status, points, campaign_id").eq("user_id", user.id).eq("client", "share").limit(1000),
     conf.on ? liveOffers() : Promise.resolve([]),
     supabase.from("businesses").select("name, slug, published, publication_status, lifecycle_status, risk_level").eq("owner_id", user.id).eq("published", true).order("created_at").limit(10),
+    invitedFriends(user.id),
   ]);
+  const thanked = await thankedChats(supabase, user.id, (friends ?? []).filter((f) => f.counted).map((f) => f.key));
   const links = (linkRes.data ?? []) as LinkRow[];
   const events = (eventRes.data ?? []) as EventRow[];
   const failed = Boolean(refs.error || linkRes.error || eventRes.error);
@@ -90,6 +94,7 @@ export default async function MyLinks() {
             <>
               <Address url={shareLinkFor(ORG.url, code)} />
               {!failed && <Results items={[["Opened", invite.opened, inviteOpen?.week], ["Joined", joined], ["Points", invite.points]]} />}
+              {joined > 0 && <a href="#friends" className="inline-flex min-h-11 items-center self-start font-semibold text-primary underline">See who joined</a>}
               <div className="mt-auto pt-3"><ShareAction url={shareLinkFor(ORG.url, code)} title="FLAME PH" captions={inviteCaptions(true)} heading="Invite a friend" /></div>
             </>
           ) : <p className="mt-3 text-muted">Your member code is not ready yet. Open <Link href="/account" className="font-semibold text-primary underline">My account</Link> once, then come back.</p>}
@@ -136,8 +141,49 @@ export default async function MyLinks() {
         ))}
       </div>
 
+      <Friends friends={friends} thanked={thanked} />
+
       <p className="text-sm text-muted">Share only with people or groups that welcome it. Points are not money. See <Link href="/account/rewards" className="inline-flex min-h-11 items-center font-semibold text-primary underline">all my points and rewards</Link>.</p>
     </div>
+  );
+}
+
+const FIRST = 10;
+
+/** History of the friends who joined with the invite link, newest first, each with one ready thank-you message. */
+function Friends({ friends, thanked }: { friends: InvitedFriend[] | null; thanked: Map<string, string> }) {
+  const row = (f: InvitedFriend) => (
+    <li key={f.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3" data-friend>
+      <div className="min-w-0">
+        <p className="font-semibold [overflow-wrap:anywhere]">{f.name}</p>
+        <p className="text-sm text-muted">Joined {new Date(f.joined).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" })} · {f.counted ? <b className="text-ok">+{POINTS.referral} points</b> : "waiting for them to confirm their email"}</p>
+      </div>
+      {f.counted && (f.active || thanked.has(f.key)) && <ThankYouButton id={f.key} name={f.name} chat={thanked.get(f.key) ?? null} />}
+    </li>
+  );
+  return (
+    <section id="friends" className="card scroll-mt-24 p-4 sm:p-5" data-friends-joined>
+      <h2 className="text-lg font-extrabold">Friends who joined with your link</h2>
+      {friends === null ? <p role="alert" className="mt-1 font-semibold">This list could not be loaded right now. Please open this page again in a minute.</p>
+        : friends.length === 0 ? <p className="mt-1 text-muted">No one yet. When a friend joins with your invite link, they show here and you can thank them.</p> : (
+          <>
+            <ul className="mt-1 divide-y divide-line">{friends.slice(0, FIRST).map(row)}</ul>
+            {friends.length > FIRST && (
+              <details className="border-t border-line">
+                <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary">Show {friends.length - FIRST} more</summary>
+                <ul className="divide-y divide-line">{friends.slice(FIRST).map(row)}</ul>
+              </details>
+            )}
+            {friends.length >= FRIENDS_SHOWN && <p className="mt-2 text-sm text-muted">Showing your newest {FRIENDS_SHOWN} friends.</p>}
+            {friends.some((f) => f.counted) && (
+              <details className="mt-2 rounded-xl bg-bg-soft px-3">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">What does the thank you message say?</summary>
+                <p className="whitespace-pre-line pb-3 text-sm [overflow-wrap:anywhere]" data-thanks-text>{thankYouText(POINTS.referral)}</p>
+              </details>
+            )}
+          </>
+        )}
+    </section>
   );
 }
 

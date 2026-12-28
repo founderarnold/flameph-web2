@@ -32,8 +32,21 @@ test("invite captions: two languages, honest about points only when the link ear
   assert.deepEqual(K.inviteCaptions(true).map((c) => c.lang), ["tl", "en"]);
   for (const c of K.inviteCaptions(true)) { assert.match(c.text, /points/); assert.doesNotMatch(c.text, /https?:/); }
   for (const c of K.inviteCaptions(false)) assert.doesNotMatch(c.text, /points/);
+  // The owner's Taglish wording, 28 Dec 2026.
+  assert.match(K.inviteCaptions(true)[0].text, /^Uy! Share ko lang—Ready ka na bang palakihin ang negosyo o i-level up ang career mo\? Join me sa FLAME PH—completely FREE!/);
+  assert.ok(K.inviteCaptions(true)[0].text.endsWith("(Note: I may earn FLAME PH points kapag sumali ka, at pwede ka rin mag-earn ng points by sharing your own link once member ka na! Points are not money.)"));
   assert.equal(K.shareLinkFor("https://x.ph", "fp-00012"), "https://x.ph/join?ref=FP-00012");
   assert.equal(K.shareLinkFor("https://x.ph", "bad code"), "https://x.ph/");
+});
+
+test("friends who joined: the owner's thank-you, only to the member's own confirmed invites, once each", async () => {
+  assert.equal(K.thankYouText(50), 'Hi! Thank you for the 50 points I earned by joining flameph.org! You can now earn 50 points too by sharing your own "Invite a friend" link.\n\nhttps://www.flameph.org/account/links');
+  const lib = await read("src/lib/invited-friends.ts"), act = (await read("src/app/account/message-actions.ts")).split("export async function sendThanks")[1], page = await read("src/app/account/links/page.tsx");
+  assert.equal(lib.match(/\.eq\("referred_by", uid\)/g).length, 2, "both reads are limited to this member's invites");
+  assert.match(act, /friendToThank\(user\.id, id\)/);
+  assert.match(act, /client_id: id/, "the same message ID every time, so the database refuses a second one");
+  assert.match(act, /"start_conversation"/, "the normal chat rules decide who can be messaged");
+  assert.doesNotMatch(page, /full_name/, "first names only");
 });
 
 test("opened links: only known kinds and codes; no numbers yet is never shown as zero", () => {

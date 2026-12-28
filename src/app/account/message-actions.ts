@@ -11,6 +11,9 @@ import { LIVE_COLS, LIVE_COLS_V3 as COLS_V3, MESSAGE_MAX, isTopic, msgErrorCode 
 import type { Attachment, AttachmentKind } from "@/lib/chat-media";
 import { storyCaption } from "@/lib/shared-stories";
 import { storyReplyText } from "@/lib/stories";
+import { friendToThank } from "@/lib/invited-friends";
+import { POINTS } from "@/lib/growth";
+import { thankYouText } from "@/lib/share-kit";
 
 // Member-to-member messages. Every rule is enforced by the database (0021); these only ask and send the member back.
 
@@ -206,4 +209,24 @@ export async function replyToStory(postId: string, text: string): Promise<{ ok: 
   // Next.js rebuild the whole page the member is on (Home: about 20 database reads) before the reply can say "Sent".
   // Messages pages are read fresh on every visit (signed-in, dynamic), so nothing there is stale.
   return { ok: true };
+}
+
+/**
+ * "Send thank you message" on My links (owner, 28 Dec 2026): one ready message to a friend who joined with the member's
+ * own link. The text is fixed here, so the button can't send anything else, and the database keeps it to one per friend
+ * (its message ID never changes). The usual chat rules apply: blocked members, limits, message requests.
+ */
+export async function sendThanks(key: string): Promise<{ ok: true; chat: string } | { ok: false; code: string }> {
+  const { supabase, user } = await requireUser("/account/links");
+  const id = uuid(String(key ?? "").slice(0, 40));
+  const friend = id ? await friendToThank(user.id, id) : null;
+  if (!id || !friend) return { ok: false, code: "not_available" };
+  const { data: conv, error } = await supabase.rpc("start_conversation", { p_other: friend });
+  if (error || typeof conv !== "string") return { ok: false, code: msgErrorCode(error?.message ?? "not_found") };
+  const body = thankYouText(POINTS.referral);
+  const { error: sent } = await supabase.from("direct_messages").insert({ conversation_id: conv, body, client_id: id });
+  if (sent?.code === "23505") return { ok: true, chat: conv };
+  if (sent) return { ok: false, code: msgErrorCode(sent.message) };
+  tellOther(supabase, user.id, conv, body);
+  return { ok: true, chat: conv };
 }

@@ -38,13 +38,20 @@ export function shareLinkFor(origin: string, code?: string | null) {
   return code && /^FP-\d{1,10}$/i.test(code) ? `${origin}/join?ref=${code.toUpperCase()}` : `${origin}/`;
 }
 
-/** Ready invite captions. With a member's code they also say, honestly, that the member may earn points. */
+/**
+ * Ready invite captions. The Taglish wording is the owner's (28 Dec 2026); English says the same. With a member's code
+ * they also say, honestly, that the member may earn points.
+ */
 export function inviteCaptions(earns: boolean): Caption[] {
   return [
-    { lang: "tl", text: `Sali ka sa FLAME PH, libre! Samahan ng mga negosyante at MSMEs: member ID, business listing, trainings at FLAME AI.${earns ? "\n\nPaalala: Maaari akong makakuha ng FLAME PH points kapag sumali ka. Hindi ito pera." : ""}` },
-    { lang: "en", text: `Join me on FLAME PH, it's free! A community of Filipino entrepreneurs and MSMEs: member ID, business listing, trainings and FLAME AI.${earns ? "\n\nNote: I may earn FLAME PH points when you join. Points are not money." : ""}` },
+    { lang: "tl", text: `Uy! Share ko lang—Ready ka na bang palakihin ang negosyo o i-level up ang career mo? Join me sa FLAME PH—completely FREE! Connect with fellow Filipino entrepreneurs, MSMEs and professionals, at i-unlock ang iyong Member IDs, may free micro-website ka na para sa negosyo mo or professional profile, access sa MarketplacePH & Negosyo Depot, free trainings, at FLAME Share & Earn opportunities. Malaking tulong para lumakas ang benta at career!${earns ? "\n\n(Note: I may earn FLAME PH points kapag sumali ka, at pwede ka rin mag-earn ng points by sharing your own link once member ka na! Points are not money.)" : ""}` },
+    { lang: "en", text: `Hey! Just sharing: are you ready to grow your business or level up your career? Join me on FLAME PH, it's completely FREE! Connect with fellow Filipino entrepreneurs, MSMEs and professionals, and unlock your Member IDs, a free micro-website for your business or professional profile, access to MarketplacePH & Negosyo Depot, free trainings, and FLAME Share & Earn opportunities. A big help for better sales and a stronger career!${earns ? "\n\n(Note: I may earn FLAME PH points when you join, and you can earn points too by sharing your own link once you're a member! Points are not money.)" : ""}` },
   ];
 }
+
+/** The ready thank-you to a friend who joined (owner's wording, 28 Dec 2026), with the address of their own links page. */
+export const thankYouText = (points: number) =>
+  `Hi! Thank you for the ${points} points I earned by joining flameph.org! You can now earn ${points} points too by sharing your own "Invite a friend" link.\n\nhttps://www.flameph.org/account/links`;
 
 /**
  * Copy text. True only when it really copied. Older in-app browsers (Facebook, Messenger) refuse the modern way, so the
