@@ -6,11 +6,16 @@ import { readFileSync } from "node:fs";
 import { CALL_ANSWERS, CALL_DENIED_TEXT, callDeniedText } from "../src/lib/calls.ts";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-const sql = read("supabase/migrations/0075_call_permissions.sql");
+const sql0075 = read("supabase/migrations/0075_call_permissions.sql");
+// From 0080 the rules live in call_permission_as() (same answers plus the paid ones); call_permission() calls it.
+const sql0080 = read("supabase/migrations/0080_paid_call_rules.sql");
+const sql = sql0080.slice(sql0080.indexOf("create or replace function public.call_permission_as"));
 const undo = read("supabase/rollback/0075_call_permissions_undo.sql");
 
 test("every answer the database can give has words, and the words match the database", () => {
-  const fn = sql.slice(sql.indexOf("create or replace function public.call_permission"), sql.indexOf("create or replace function public.can_call"));
+  const fn = sql.slice(0, sql.indexOf("create or replace function public.call_permission("));
+  const old = sql0075.slice(sql0075.indexOf("create or replace function public.call_permission"), sql0075.indexOf("create or replace function public.can_call"));
+  for (const m of old.matchAll(/return '([a-z_]+)'/g)) assert.ok(fn.includes(`return '${m[1]}'`), `0080 keeps ${m[1]}`);
   const returned = [...fn.matchAll(/return '([a-z_]+)'/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(returned)].sort(), [...CALL_ANSWERS].sort());
   for (const a of CALL_ANSWERS) if (a !== "ok") assert.ok(CALL_DENIED_TEXT[a]?.length > 5, a);
@@ -35,7 +40,7 @@ test("the rules reuse the chat rules, and only signed-in members may ask", () =>
   assert.match(sql, /revoke all on function public\.call_permission\(uuid, text\) from public, anon;\s+grant execute on function public\.call_permission\(uuid, text\) to authenticated;/);
   assert.doesNotMatch(sql, /\bdrop\s+(table|column|schema)\b|\bdelete\s+from\b|\btruncate\b/i);
   // The call history check now also uses the rules, and a call is always in the caller's own name.
-  assert.match(sql, /if new\.caller_id <> auth\.uid\(\) then raise exception 'call_not_yours'/);
+  assert.match(sql0075, /if new\.caller_id <> auth\.uid\(\) then raise exception 'call_not_yours'/);
 });
 
 test("the undo file puts the 0074 check back", () => {

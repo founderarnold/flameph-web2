@@ -5,6 +5,8 @@
 export const CALL_ANSWERS = [
   "ok", "not_signed_in", "calls_off", "not_in_pilot", "not_in_chat", "not_active_member", "moderator_mute",
   "unavailable", "blocked", "not_accepted",
+  // 0080 (Step 15): video and group calls are for paid members; the starter's monthly minutes and daily starts.
+  "not_paid", "minutes_used_up", "daily_limit",
 ] as const;
 export type CallAnswer = (typeof CALL_ANSWERS)[number];
 export const isCallAnswer = (v: unknown): v is CallAnswer => typeof v === "string" && (CALL_ANSWERS as readonly string[]).includes(v);
@@ -23,7 +25,16 @@ export const CALL_DENIED_TEXT: Record<Exclude<CallAnswer, "ok">, string> = {
   unavailable: "This person can't take calls right now.",
   blocked: "You can't call this person.",
   not_accepted: "You can call once both of you have accepted this chat.",
+  not_paid: "Video and group calls are for paid FLAME PH members. Voice calls stay free.",
+  minutes_used_up: "You've used this month's video and group call minutes. Voice calls still work. Your minutes reset on the 1st.",
+  daily_limit: "You've started 5 video or group calls today. Please try again tomorrow, or make a voice call.",
 };
+
+/**
+ * The only words a call screen may use about privacy (owner, 28 Dec 2026). Calls are scrambled while they travel; a
+ * group call passes through the provider's server, so they are NOT end-to-end encrypted and must never say so.
+ */
+export const CALL_PRIVACY_LABEL = "Encrypted in transit";
 
 /** The answer as words; anything unexpected reads as "not available", never as allowed. */
 export function callDeniedText(answer: unknown): string | null {

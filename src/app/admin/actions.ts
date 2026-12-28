@@ -7,6 +7,7 @@ import { runSeatJobs } from "@/lib/workshops-server";
 import { redirect } from "next/navigation";
 import { friendlyDbError } from "@/lib/db-errors";
 import { adminContext } from "@/lib/admin/guard";
+import { isTier, paidUntilFromForm } from "@/lib/paid-calls";
 import { pilotSettings } from "@/lib/workshops";
 import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
 import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
@@ -307,6 +308,31 @@ export async function setMemberStatus(fd: FormData) {
   revalidateTag("content"); revalidateTag("stats"); revalidateTag("directory");
   revalidatePath("/directory");
   revalidatePath("/admin/members");
+}
+
+/**
+ * Set a member's tier and paid end date (Step 15, 0080). Founder and admins only. Video and group calls turn on by
+ * themselves for a paid tier (when their switch is on "Paid members") and off again after the end date. A reason is
+ * required; the audit log keeps the before, the after and the reason.
+ */
+export async function setMemberTier(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const id = String(fd.get("id") ?? "");
+  const tier = fd.get("tier");
+  const until = paidUntilFromForm(fd.get("paid_until"));
+  const why = String(fd.get("why") ?? "").trim().slice(0, 300);
+  const back = (r: string) => redirect(`/admin/members?tier=${r}`);
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !isTier(tier)) return back("bad");
+  if (until === undefined) return back("date");
+  if (why.length < 3) return back("why");
+  const { data: before } = await ctx.db.from("profiles").select("tier, paid_until").eq("id", id).maybeSingle();
+  if (!before) return back("bad");
+  const after = { tier, paid_until: tier === "free" ? null : until };
+  const { error } = await ctx.db.from("profiles").update(after).eq("id", id);
+  if (error) return back("failed");
+  await ctx.audit("member_tier", "profiles", id, { before, after, why });
+  revalidatePath("/admin/members");
+  return back("ok");
 }
 
 export async function deleteMember(fd: FormData) {

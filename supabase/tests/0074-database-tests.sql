@@ -7,6 +7,9 @@
 --   d1 caller   d2 the person called (d1 and d2 chat)   d3 a stranger   d4 admin   d5 pilot member
 
 begin;
+
+-- True once 0080 (paid video and group call rules) is in this copy; a few lock checks read differently after it.
+create or replace function pg_temp.has0080() returns boolean language sql security definer as $$ select exists (select 1 from public.settings where key = 'paid_call_rules') $$;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, created_at)
 select ('00000000-0000-0000-0000-0000000074' || x)::uuid, x || '74@x.test', now(), '{}', now() - interval '30 days'
 from unnest(array['d1','d2','d3','d4','d5']) x;
@@ -69,7 +72,11 @@ select pg_temp.ok(public.chat_switch_mode('voice_calls') = 'off', 'a missing cal
 select pg_temp.set_switch('voice_calls', 'maybe');
 select pg_temp.ok(public.chat_switch_mode('voice_calls') = 'off', 'an odd call switch value counts as off');
 select pg_temp.set_switch('video_calls', 'everyone'); select pg_temp.set_switch('group_calls', 'pilot');
-select pg_temp.ok(public.chat_switch_mode('video_calls') = 'off' and public.chat_switch_mode('group_calls') = 'off', 'video and group calls stay off even if the row says otherwise (locked)');
+-- Before 0080 both are locked off. From 0080 (paid members, Step 15) "everyone" reads as "paid" and "pilot" stays "pilot".
+select pg_temp.ok(case when pg_temp.has0080()
+    then public.chat_switch_mode('video_calls') = 'paid' and public.chat_switch_mode('group_calls') = 'pilot'
+    else public.chat_switch_mode('video_calls') = 'off' and public.chat_switch_mode('group_calls') = 'off' end,
+  'video and group calls stay off even if the row says otherwise (locked; from 0080: only paid members, never everyone)');
 select pg_temp.set_switch('voice_calls', 'pilot');
 set local role authenticated;
 select pg_temp.as_user('d5');
@@ -92,7 +99,7 @@ select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, c
   (current_setting('t.c12')::uuid, '00000000-0000-0000-0000-0000000074d1', '00000000-0000-0000-0000-0000000074d2')$$, 'feature_paused'), 'a call is refused while voice calls are off');
 select pg_temp.set_switch('voice_calls', 'everyone');
 select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id, kind) values
-  (current_setting('t.c12')::uuid, '00000000-0000-0000-0000-0000000074d1', '00000000-0000-0000-0000-0000000074d2', 'video')$$, 'feature_paused'), 'a video call is refused (locked)');
+  (current_setting('t.c12')::uuid, '00000000-0000-0000-0000-0000000074d1', '00000000-0000-0000-0000-0000000074d2', 'video')$$, case when pg_temp.has0080() then 'call_not_paid' else 'feature_paused' end), 'a video call is refused (locked; from 0080: refused for a Free member)');
 select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id) values
   (current_setting('t.c12')::uuid, '00000000-0000-0000-0000-0000000074d1', '00000000-0000-0000-0000-0000000074d3')$$, 'call_not_in_chat'), 'a call to someone outside that chat is refused');
 select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id) values
