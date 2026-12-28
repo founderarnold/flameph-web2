@@ -123,6 +123,14 @@ export function shareMessage(o: { title: string; business: string; blurb: string
   return `${o.title} ng ${o.business} sa ${SITE_NAMES[o.site]}. ${o.blurb}\n\nPaalala: Maaari akong makakuha ng FLAME PH points kapag binisita mo ito. Hindi ito pera.${link ? `\n${link}` : ""}`;
 }
 
+/** The same honest caption in Taglish and in English, for the share sheet (which adds the link itself). */
+export function shareCaptions(o: { title: string; business: string; blurb: string; site: ShareSite }): { lang: "tl" | "en"; text: string }[] {
+  return [
+    { lang: "tl", text: shareMessage(o) },
+    { lang: "en", text: `${o.title} by ${o.business} on ${SITE_NAMES[o.site]}. ${o.blurb}\n\nNote: I may earn FLAME PH points when you visit. Points are not money.` },
+  ];
+}
+
 /** "Reserved" wording for a pending reward (coordinator UX, owner approved). */
 export function pendingLine(e: { event_type: string; ready_at: string | null }) {
   const day = shortDate(e.ready_at);
@@ -133,6 +141,12 @@ export function pendingLine(e: { event_type: string; ready_at: string | null }) 
 
 export const EVENT_LABEL: Record<string, string> = { share_visit: "Verified na bisita", share_sale: "Nabili (completed order)" };
 export const STATUS_LABEL: Record<string, string> = { pending: "Nakareserba", counted: "Bayad na, kumpirmado", voided: "Hindi natuloy" };
+
+/** This calendar month in the Philippines, "2026-12": the same as share_period() in 0063. */
+export const manilaMonth = (now = new Date()) => new Date(now.getTime() + 8 * 3600_000).toISOString().slice(0, 7);
+
+/** A link whose offer is over: ended or paused by the sponsor, or from an earlier month (campaigns run one month). */
+export const offerEnded = (c: { status: string; period: string }, now = new Date()) => c.status !== "active" || c.period !== manilaMonth(now);
 
 /** Week starts Monday, Philippine time (the "once per person per week" rule). */
 export function manilaWeek(now = new Date()) {

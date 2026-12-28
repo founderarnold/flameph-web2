@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { destinationFor, isToken } from "@/lib/share-earn";
 import { deviceHash } from "@/lib/share-earn-server";
+import { recordOpen } from "@/lib/share-opens-server";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,8 @@ export const dynamic = "force-dynamic";
  *     not the business, not the same device) and the sharer's points start reserved; then straight to the offer.
  *   Signed out: a short page with the offer and a choice to sign in first (so the friend who shared it can earn) or to
  *     open the offer right away. Chat apps' link previews land there too, and see only the offer.
- *   Ended, paused or unknown links just open the offer (or the home page). Nothing about the sharer or visitor is shown.
+ *   Ended or paused offers: the same short page says the offer is over and shows similar ones. Unknown links open the home page.
+ *   Nothing about the sharer or visitor is shown. Opens are counted here for members, and by the short page for visitors (0082).
  */
 export async function GET(req: Request, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
@@ -28,14 +30,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
     const { data } = await admin.rpc("share_visit", { p_token: token, p_visitor: user.id, p_device: await deviceHash(false) });
     const row = (Array.isArray(data) ? data[0] : data) as { result?: string; dest_url?: string | null; site?: string | null } | null;
     if (!row?.dest_url) return NextResponse.redirect(home);
+    await recordOpen(req.headers, { kind: "offer", ref: token }, user.id).catch(() => false);
+    if (row.result === "inactive") return noStore(NextResponse.redirect(new URL(`/s/${token}/open`, req.url)));
     return noStore(NextResponse.redirect(destinationFor(row.dest_url, String(row.site), token)));
   }
 
   const { data: link } = await admin.from("share_links").select("campaign_id").eq("token", token).maybeSingle();
   if (!link) return NextResponse.redirect(home);
-  const { data: c } = await admin.from("share_campaigns").select("dest_url, site, status").eq("id", link.campaign_id).maybeSingle();
-  if (!c) return NextResponse.redirect(home);
-  if (c.status !== "active") return noStore(NextResponse.redirect(destinationFor(c.dest_url, c.site, token)));
   return noStore(NextResponse.redirect(new URL(`/s/${token}/open`, req.url)));
 }
 

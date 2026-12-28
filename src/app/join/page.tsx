@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CountOpen } from "@/components/share/CountOpen";
 import { AuthForm } from "@/components/AuthForm";
 import { meta } from "@/lib/meta";
 import { safeNext } from "@/lib/safe-next";
@@ -10,6 +11,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const referral = ref && /^FP-\d{1,10}$/i.test(ref) ? ref.toUpperCase() : undefined;
   return (
     <section className="container-x py-10">
+      {/* My links: counts the invite link as opened. Someone who came from an offer link was already counted there. */}
+      {referral && !next?.startsWith("/s/") && <CountOpen kind="invite" code={referral} />}
       <div className="mx-auto max-w-md">
         <p className="font-display font-bold text-flame-strong">Libre ang pagsali</p>
         <h1 className="text-3xl font-extrabold text-primary">Join FLAME PH</h1>

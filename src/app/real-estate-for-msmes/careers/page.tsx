@@ -8,7 +8,7 @@ import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 import { careerDefaults } from "@/lib/real-estate-links";
 
-export const metadata = meta("Corporate H Real Estate Careers", "Explore property marketing, professional sales, leadership, training and appropriate accreditation pathways with Mapiles Realty Corporate H.", "/real-estate-for-msmes/careers");
+export const metadata = meta("Corporate H Real Estate Careers", "Explore property marketing, professional sales, leadership, training and appropriate accreditation pathways with Mapiles Realty Corporate H.", "/real-estate-for-msmes/careers", "/real-estate/share/property-career.jpg");
 
 const ROLES = [
   ["Marketing Associate", "Develop property marketing, lead-generation and communication skills within approved guidelines."],

@@ -106,7 +106,7 @@ test("earning is visible: +N points pop-up, unlock card, this week's points", as
   const digest = await read("src/app/api/cron/digest/route.ts");
   assert.match(pop, /\+\{pop\.n\} point/);
   assert.match(pop, /You unlocked \{card\.u\.name\}/);
-  assert.match(pop, /navigator\.share/);
+  assert.match(pop, /<ShareAction path=\{`\/join/);
   // The first visit only remembers what is already unlocked.
   assert.match(pop, /if \(!Array\.isArray\(shown\)\)/);
   assert.match(act, /10 \* 60 \* 1000/);

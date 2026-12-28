@@ -8,7 +8,7 @@ import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 import { propertyDefaults } from "@/lib/real-estate-links";
 
-export const metadata = meta("Find Business Property", "Submit an MSME property or business-location requirement for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/find-property");
+export const metadata = meta("Find Business Property", "Submit an MSME property or business-location requirement for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/find-property", "/real-estate/share/need-property.jpg");
 
 export default async function FindPropertyPage({ searchParams }: { searchParams: Promise<{ property?: string }> }) {
   const [sp, member] = await Promise.all([searchParams, memberForm("/real-estate-for-msmes/find-property")]);

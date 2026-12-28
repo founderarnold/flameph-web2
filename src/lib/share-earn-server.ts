@@ -1,9 +1,10 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/server";
-import { shareConf, type ShareConf, type ShareSite } from "@/lib/share-earn";
+import { isToken, offerEnded, shareConf, type ShareConf, type ShareSite } from "@/lib/share-earn";
 
 // Share and earn on the server (0063). Every write goes through the database functions with the server key, after the
 // website has checked who is signed in; the browser never writes points, links or campaigns.
@@ -72,3 +73,29 @@ export async function campaignTitles(supabase: SupabaseClient, ids: string[]) {
   const { data } = await supabase.from("share_campaigns").select("id, title").in("id", uniq);
   return new Map(((data ?? []) as { id: string; title: string }[]).map((c) => [c.id, c.title]));
 }
+
+export type SharedOffer = {
+  title: string; blurb: string; dest_url: string; site: ShareSite; business: string; ended: boolean;
+  /** The business's own photo or logo, for the link preview when the offer's page has no photo. */
+  photo: string | null;
+  /** The sharer's member code, only to credit them if the visitor joins from this link. Never shown on the page. */
+  invite: string | null;
+};
+/** What a Share and earn link shows to a visitor who is not signed in. Null for an unknown link. */
+export const sharedOffer = cache(async (token: string): Promise<SharedOffer | null> => {
+  if (!isToken(token)) return null;
+  const admin = createAdminClient();
+  if (!admin) return null;
+  const { data: link } = await admin.from("share_links").select("campaign_id, member_id").eq("token", token).maybeSingle();
+  if (!link) return null;
+  const [{ data: c }, { data: sharer }] = await Promise.all([
+    admin.from("share_campaigns").select("title, blurb, dest_url, site, status, period, business_id").eq("id", link.campaign_id).maybeSingle(),
+    admin.from("profiles").select("member_code").eq("id", link.member_id).maybeSingle(),
+  ]);
+  if (!c) return null;
+  const { data: b } = await admin.from("businesses").select("name, logo_url, photos").eq("id", c.business_id).maybeSingle();
+  return {
+    title: c.title, blurb: c.blurb, dest_url: c.dest_url, site: c.site, ended: offerEnded(c),
+    business: b?.name ?? "A FLAME PH business", photo: (b?.photos as string[] | null)?.[0] ?? b?.logo_url ?? null, invite: sharer?.member_code ?? null,
+  };
+});

@@ -31,6 +31,7 @@ export default async function ShareAndEarn() {
         <Link href="/account/rewards" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">← Rewards</Link>
         <h1 className="text-3xl font-extrabold text-primary">Ibahagi at kumita</h1>
         <p className="mt-1 text-muted">I-share ang alok ng kapwa negosyante. Kumita ng FLAME PH points kapag may verified na bumisita o bumili.</p>
+        <Link href="/account/links" className="inline-flex min-h-11 items-center font-semibold text-primary underline">Tingnan ang mga link ko at resulta</Link>
       </div>
 
       <section className="grid grid-cols-2 gap-3" aria-label="Points mo">

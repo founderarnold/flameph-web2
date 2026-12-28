@@ -28,10 +28,12 @@ test("install: Chrome's own box when offered, steps for iPhone Safari, other iPh
 });
 
 test("share: member link carries their code, visitors get the site; SMS and Messenger", () => {
-  assert.match(comp, /\/join\?ref=\$\{code\.toUpperCase\(\)\}/);
-  assert.match(comp, /sms:\?&body=/);
-  assert.match(comp, /fb-messenger:\/\/share\/\?link=/);
-  assert.match(comp, /navigator\.clipboard\.writeText\(link\)/);
+  const kit = read("src/lib/share-kit.ts");
+  assert.match(kit, /\/join\?ref=\$\{code\.toUpperCase\(\)\}/);
+  assert.match(kit, /sms:\?&body=/);
+  assert.match(kit, /fb-messenger:\/\/share\/\?link=/);
+  assert.match(comp, /\["sms", "messenger", "facebook"\]/);
+  assert.match(comp, /copyText\(link\)/);
 });
 
 test("points: the existing 50-per-friend rule, explained in plain words; no new database change", () => {

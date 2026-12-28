@@ -137,10 +137,11 @@ test("the warning survives every rendering path", async () => {
   // The share sheet and the copied link say it is a FLAME PH post, its kind and who posted it; an investor post adds the short warning and the reminder link.
   assert.match(card, /const sig = mine && previewAllowed\(post\) \? shareSig\(post\.id, post\.author_id\) : "";/);
   assert.match(card, /<ShareButton path=\{sharePath\(post\.id, investor \? "investor" : sharedKind\(post\.kind\), sig\)\} title=\{share\.title\} text=\{share\.text\} rich=\{Boolean\(sig\)\} postId=\{post\.id\} \/>/);
-  const share = await read("src/components/feed/ShareButton.tsx");
+  const share = await read("src/components/share/ShareSheet.tsx");
+  assert.match(await read("src/components/feed/ShareButton.tsx"), /captions: text \? \[\{ lang: "own", text \}\] : \[\]/);
   assert.match(share, /navigator\.share\(text \? \{ title, text, url \} : \{ title, url \}\)/);
-  assert.match(share, /const full = text \? `\$\{text\}\\n\\n\$\{url\}` : url;/);
-  assert.match(share, /navigator\.clipboard\.writeText\(full\)/);
+  assert.match(share, /copyText\(withLink\(text, url\)\)/, "the note is always copied with the link");
+  assert.match(await read("src/lib/share-kit.ts"), /text \? `\$\{text\}\\n\\n\$\{url\}` : url/);
   // Emails: the weekly digest adds the full warning under an investor post's excerpt. Push never carries post text.
   const digest = await read("src/app/api/cron/digest/route.ts");
   assert.match(digest, /withWarning\(`- \$\{g\.author_name/);

@@ -33,3 +33,14 @@ FLAME Earn plan v3.0, owner approved 22 Dec 2026. Database update `supabase/migr
 Apply 0063 (backup first), then merge, then turn the switch on in Admin. Set the allowances. The site PRs
 (marketplaceph, negosyodepot, managerspizza) show "coming soon" until the switch is on, so they can merge in any order.
 Tests: `npm test` (tests/share-earn.test.mjs) and, on a local copy only, `supabase/tests/0063-database-tests.sql`.
+
+## One share sheet and My links (step 3 of the share links review, 28 Dec 2026)
+- **Every Share button opens the same sheet** (`src/components/share/ShareSheet.tsx`, rules in `src/lib/share-kit.ts`): Share now,
+  Copy, Messenger, Facebook, Viber, SMS, more apps and a QR picture. New share buttons use `ShareAction`; don't build others.
+  Not moved yet: the business calculators, RideSafe and call links, which only use the phone's own share list.
+- **`/account/links` (My links):** the member's invite link, their offer links and their business pages, with Opened, Joined,
+  Visited, Bought and points. Read with the member's own login.
+- **Opened** needs database update `0082_share_link_opens.sql`. Before it is applied the page says "Soon" and nothing is counted.
+  Numbers only, once per person per link per Manila day, no robots or chat previews, never the owner. Opens give no points.
+- **Offer links:** the chat preview shows the product's photo (or the business's). A friend who joins from the offer page is
+  credited to the sharer like an invite. Ended, paused or last month's offers say so and show up to three live ones.

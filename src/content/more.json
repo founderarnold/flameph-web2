@@ -45,6 +45,7 @@
         { "label": "Micro Fulfillment waitlist", "href": "/fulfillment/waitlist" },
         { "label": "Growth path", "href": "/account/growth" },
         { "label": "Rewards", "href": "/account/rewards" },
+        { "label": "My links and results", "href": "/account/links" },
         { "label": "Ibahagi at kumita (Share and earn)", "href": "/account/rewards/share" },
         { "label": "Share and earn campaigns", "href": "/account/rewards/sponsor" },
         { "label": "Real Estate for MSMEs", "href": "/real-estate-for-msmes" },
