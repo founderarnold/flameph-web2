@@ -8,7 +8,7 @@ import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 import { partnerDefaults } from "@/lib/real-estate-links";
 
-export const metadata = meta("Property Referral Partner", "Apply for orientation about approved property referral opportunities through Mapiles Realty Corporate H.", "/real-estate-for-msmes/referral-partner");
+export const metadata = meta("Property Referral Partner", "Apply for orientation about approved property referral opportunities through Mapiles Realty Corporate H.", "/real-estate-for-msmes/referral-partner", "/real-estate/share/refer-buyer.jpg");
 
 export default async function ReferralPartnerPage({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
   const [sp, member] = await Promise.all([searchParams, memberForm("/real-estate-for-msmes/referral-partner", true)]);

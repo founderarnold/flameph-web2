@@ -152,6 +152,7 @@ export const WORKSPACE_LINKS: MenuLink[] = [
   { label: "My Property Requests", href: "/account/property-requests", keywords: "real estate property lupa bahay pwesto status" },
   { label: "Transaction Records", href: "/records", keywords: "deals records" },
   { label: "My Rewards & Referrals", href: "/account/rewards", keywords: "referral invite points kita" },
+  { label: "My Links & Results", href: "/account/links", keywords: "share link links invite affiliate referral qr ibahagi" },
   { label: "My Membership & Member ID", href: "/account#member-id", keywords: "member id tier membership" },
   { label: "Growth Path", href: "/account/growth", keywords: "milestones" },
   { label: "Settings & Privacy", href: "/account/settings", keywords: "settings privacy password" },

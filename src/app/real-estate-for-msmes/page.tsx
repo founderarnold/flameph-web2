@@ -10,6 +10,7 @@ export const metadata = meta(
   "Real Estate for MSMEs",
   "Find property and location solutions for an MSME through Mapiles Realty Corporate H in the FLAME PH ecosystem.",
   "/real-estate-for-msmes",
+  "/real-estate/share/need-property.jpg",
 );
 
 const WHY = [
@@ -48,7 +49,7 @@ export default function RealEstateForMsmesPage() {
   return (
     <>
       <RealEstateNav />
-      <section className="overflow-hidden bg-gradient-to-br from-primary via-[#174f9a] to-[#0f7a61] text-white">
+      <section data-page-share="true" data-share-path="/real-estate-for-msmes" data-share-title="Real Estate for MSMEs" className="overflow-hidden bg-gradient-to-br from-primary via-[#174f9a] to-[#0f7a61] text-white">
         <div className="container-x grid items-center gap-6 py-8 sm:gap-10 sm:py-16 lg:grid-cols-[1.25fr_.75fr] lg:py-24">
           <div>
             <span className="inline-flex rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold uppercase tracking-[.16em]">Real Estate for MSMEs · PLACE</span>

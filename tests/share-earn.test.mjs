@@ -61,7 +61,10 @@ test("honest share text: what, where, and a points disclosure; never money", () 
 
 test("the phone's share menu gets the link once: beside the text, not inside it", async () => {
   assert.doesNotMatch(S.shareMessage({ title: "Pizza Package", business: "Manager's Pizza", blurb: "Start this month.", site: "managerspizza" }), /https?:|undefined/);
-  assert.match(await read("src/components/points/ShareEarnButton.tsx"), /navigator\.share\(\{ title: offer\.title, text: shareMessage\(about\), url: link \}\)/);
+  assert.match(await read("src/components/share/ShareSheet.tsx"), /navigator\.share\(text \? \{ title, text, url \} : \{ title, url \}\)/);
+  const caps = S.shareCaptions({ title: "Pizza Package", business: "Manager's Pizza", blurb: "Start this month.", site: "managerspizza" });
+  assert.deepEqual(caps.map((c) => c.lang), ["tl", "en"]);
+  for (const c of caps) { assert.match(c.text, /FLAME PH points/); assert.match(c.text, /Hindi ito pera|Points are not money/); assert.doesNotMatch(c.text, /https?:/); }
 });
 
 test("reserved, not broken: pending rewards say when they are ready", () => {

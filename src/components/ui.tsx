@@ -3,11 +3,12 @@ import { cloneElement, isValidElement } from "react";
 import { StatusBadge, type Status } from "./StatusBadge";
 import { HeroArtwork } from "./HeroArtwork";
 
-export function PageHero({ title, fil, intro, status, children, path }: {
+/** `path`: the page's address. It picks the picture and shows "Share this page" above the footer (PageShareBar) unless `share` is false. */
+export function PageHero({ title, fil, intro, status, children, path, share = true }: {
   title: string; fil?: string; intro?: React.ReactNode; status?: Status; children?: React.ReactNode; share?: boolean; path?: string;
 }) {
   return (
-    <section className="border-b border-line bg-bg-warm">
+    <section className="border-b border-line bg-bg-warm" {...(path && share ? { "data-page-share": "true", "data-share-path": path, "data-share-title": title } : {})}>
       <div className="container-x grid items-center gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(300px,430px)] lg:gap-12 lg:py-14">
         <div>
           {status && <StatusBadge status={status} className="mb-3" />}

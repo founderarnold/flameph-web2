@@ -36,6 +36,8 @@ const PARTS: Q[] = [
   { label: "group_orders_joined", table: "deal_participants", column: "user_id" },
   { label: "event_registrations", table: "event_registrations", column: "user_id" },
   { label: "rewards_redeemed", table: "reward_redemptions", column: "user_id" },
+  { label: "share_links", table: "share_links", column: "member_id", select: "token, campaign_id, created_at" },
+  { label: "share_link_opens", table: "share_link_opens", column: "member_id", select: "kind, ref, day, opens" },
   { label: "milestones", table: "member_milestones", column: "user_id" },
   { label: "notifications", table: "member_notifications", column: "user_id" },
   { label: "ai_conversations", table: "ai_conversations", column: "user_id" },

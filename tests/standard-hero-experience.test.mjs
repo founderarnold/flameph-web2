@@ -24,6 +24,7 @@ test("hero page sharing is rendered before the footer instead of inside the hero
   const layout = read("src/app/layout.tsx");
   const footerShare = read("src/components/PageShareBar.tsx");
   assert.doesNotMatch(hero, /ShareButtons/);
+  assert.match(hero, /"data-page-share": "true", "data-share-path": path, "data-share-title": title/, "the bar only shows when the hero marks the page");
   assert.match(layout, /<PageShareBar \/>\s*<Footer \/>/);
   assert.match(footerShare, /section\[data-page-share="true"\]/);
   assert.match(footerShare, /<ShareButtons path=\{page\.path\}/);

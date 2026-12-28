@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ORG } from "@/lib/site";
 import { POINTS } from "@/lib/growth";
+import { copyText, inviteCaptions, isPhone, shareLinkFor, shareTargets } from "@/lib/share-kit";
+import { ShareAction } from "@/components/share/ShareAction";
 import {
   INSTALL_READY, clearInstallPrompt, deviceKind, isStandalone, justInstalled, savedInstallPrompt, type Device, type InstallEvent,
 } from "@/lib/install-prompt";
@@ -97,36 +99,23 @@ function InstallPanel() {
   );
 }
 
-/** The link to share: a member's own invite link, or the plain site for visitors. */
-export function shareLinkFor(origin: string, code?: string | null) {
-  return code && /^FP-\d{1,10}$/i.test(code) ? `${origin}/join?ref=${code.toUpperCase()}` : `${origin}/`;
-}
-
-/** Copy, SMS, Messenger and "more apps". Also used on the Rewards page. */
+/** Copy the link, send it by SMS or Messenger, or open the one share sheet. Also used on the Rewards page. */
 export function ShareInvite({ code, signedIn }: { code?: string | null; signedIn: boolean }) {
   const [origin, setOrigin] = useState(ORG.url);
   const [copied, setCopied] = useState(false);
-  const [canShare, setCanShare] = useState(false);
-  const [mobile, setMobile] = useState(true);
+  const [phone, setPhone] = useState(true);
   useEffect(() => {
     setOrigin(window.location.origin);
-    setCanShare(typeof navigator.share === "function");
-    setMobile(/android|iphone|ipad|ipod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1);
+    setPhone(isPhone(navigator.userAgent, navigator.maxTouchPoints));
   }, []);
   const link = shareLinkFor(origin, code);
-  const message = `Sali ka sa FLAME PH, libre! Samahan ng mga negosyante at MSMEs: member ID, business listing, trainings at FLAME AI. Join here: ${link}`;
-  const enc = encodeURIComponent(link);
-  const fbAppId = process.env.NEXT_PUBLIC_FB_APP_ID;
-  // Phones open the Messenger app straight away. On a computer Messenger needs an app id; without one, Facebook's share box.
-  const messenger = mobile ? `fb-messenger://share/?link=${enc}`
-    : fbAppId ? `https://www.facebook.com/dialog/send?app_id=${fbAppId}&link=${enc}&redirect_uri=${enc}`
-    : `https://www.facebook.com/sharer/sharer.php?u=${enc}`;
-  // "sms:?&body=" works on both Android and iPhone.
-  const sms = `sms:?&body=${encodeURIComponent(message)}`;
+  const captions = inviteCaptions(Boolean(code));
+  const targets = shareTargets({ url: link, text: captions[0].text, title: "FLAME PH", phone, fbAppId: process.env.NEXT_PUBLIC_FB_APP_ID });
+  // Phones: SMS and Messenger, as the owner asked. On a computer those may not work, so Facebook takes their place.
+  const quick = ["sms", "messenger", "facebook"].flatMap((k) => targets.filter((t) => t.key === k)).slice(0, 2);
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); }
-    catch { setCopied(false); }
+    if (await copyText(link)) { setCopied(true); setTimeout(() => setCopied(false), 2500); } else setCopied(false);
   };
 
   return (
@@ -137,16 +126,15 @@ export function ShareInvite({ code, signedIn }: { code?: string | null; signedIn
         <button type="button" onClick={copy} data-share-copy className="btn btn-primary min-h-12 shrink-0 px-4">{copied ? "Copied ✓" : "Copy"}</button>
       </div>
       <p role="status" className="sr-only">{copied ? "Link copied" : ""}</p>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <a href={sms} data-share-sms className="btn btn-outline min-h-12 px-2 text-sm">Send by SMS</a>
-        <a href={messenger} target="_blank" rel="noopener" data-share-messenger className="btn btn-outline min-h-12 px-2 text-sm">Send by Messenger</a>
+      <div className={`mt-2 grid gap-2 ${quick.length > 1 ? "grid-cols-2" : ""}`}>
+        {quick.map((t) => (
+          <a key={t.key} href={t.href} {...{ [`data-share-${t.key}`]: true }} target={t.href.startsWith("http") ? "_blank" : undefined} rel="noopener" className="btn btn-outline min-h-12 px-2 text-sm">Send by {t.label}</a>
+        ))}
       </div>
-      {canShare && (
-        <button type="button" data-share-more className="btn btn-ghost mt-2 min-h-11 w-full text-sm"
-          onClick={() => navigator.share({ title: "FLAME PH", text: message.replace(` ${link}`, ""), url: link }).catch(() => {})}>
-          More apps (Viber, WhatsApp, Telegram…)
-        </button>
-      )}
+      <div className="mt-2">
+        <ShareAction url={link} title="FLAME PH" captions={captions} label="More ways to share (Viber, QR code…)" heading="Invite a friend" className="btn btn-ghost min-h-11 w-full text-sm" />
+      </div>
+      {signedIn && <p className="mt-1 text-center text-sm"><Link href="/account/links" className="inline-flex min-h-11 items-center font-semibold text-primary underline">See my links and results</Link></p>}
       <PointsTip signedIn={signedIn} />
     </div>
   );

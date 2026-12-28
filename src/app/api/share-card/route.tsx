@@ -3,6 +3,7 @@ import { POST_KINDS } from "@/lib/feed-rules";
 import { INVESTOR_SHORT_EN } from "@/lib/legal-text";
 import { SITE_HOST, sharedKind } from "@/lib/share-message";
 import { loadSharedPeek } from "@/lib/share-link-server";
+import { photoData } from "@/lib/og-photo";
 
 export const runtime = "nodejs";
 
@@ -17,20 +18,6 @@ const FLAME = "#e8501a";
 const WARN = "#8a4b00";
 // The card font has no emoji or rare symbols: leave them out rather than show empty boxes.
 const plain = (s: string) => s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim();
-
-/** The post's photo as a data address, fetched first so a slow or missing photo never breaks the card. JPEG or PNG only. */
-async function photoData(src: string | null | undefined): Promise<string | null> {
-  if (!src) return null;
-  try {
-    const res = await fetch(src, { signal: AbortSignal.timeout(4000) });
-    const type = res.headers.get("content-type") ?? "";
-    if (!res.ok || !/^image\/(jpeg|png)/.test(type)) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    return buf.length > 4_000_000 ? null : `data:${type.split(";")[0]};base64,${buf.toString("base64")}`;
-  } catch {
-    return null;
-  }
-}
 
 export async function GET(req: Request) {
   const url = new URL(req.url);

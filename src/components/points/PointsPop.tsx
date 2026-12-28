@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { pointsSince } from "@/app/account/points-actions";
+import { ShareAction } from "@/components/share/ShareAction";
 import { POINT_UNLOCKS, pointUnlocks } from "@/lib/ecosystem-points";
 
 const SEEN = "flame_points_seen";
@@ -22,7 +23,6 @@ type Unlock = (typeof POINT_UNLOCKS)[number];
 export function PointsPop() {
   const [pop, setPop] = useState<{ n: number; id: number; reserved?: boolean } | null>(null);
   const [card, setCard] = useState<{ u: Unlock; code: string | null } | null>(null);
-  const [msg, setMsg] = useState("");
   const busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -70,19 +70,6 @@ export function PointsPop() {
     return () => clearTimeout(t);
   }, [pop]);
 
-  const share = async () => {
-    if (!card) return;
-    const url = `${window.location.origin}/join${card.code ? `?ref=${card.code}` : ""}`;
-    const text = `I just unlocked ${card.u.name} on FLAME PH by being active in the community: ${card.u.extras.toLowerCase()}. Join FLAME PH free and start earning points too.`;
-    try {
-      if (typeof navigator.share === "function") { await navigator.share({ title: `I unlocked ${card.u.name}`, text, url }); return; }
-      await navigator.clipboard.writeText(`${text}\n\n${url}`);
-      setMsg("Copied. Paste it in any chat.");
-    } catch (e) {
-      if ((e as Error)?.name !== "AbortError") setMsg("Could not share just now.");
-    }
-  };
-
   return (
     <>
       {pop && (
@@ -97,11 +84,11 @@ export function PointsPop() {
           <h2 className="mt-1 text-xl font-extrabold text-primary">You unlocked {card.u.name}!</h2>
           <p className="mt-1 text-[15px] text-muted">{card.u.tool}: {card.u.extras}.</p>
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <button type="button" onClick={share} className="btn btn-primary min-h-11">Share</button>
+            <ShareAction path={`/join${card.code ? `?ref=${card.code}` : ""}`} title={`I unlocked ${card.u.name}`} className="btn btn-primary min-h-11"
+              captions={[{ lang: "own", text: `I just unlocked ${card.u.name} on FLAME PH by being active in the community: ${card.u.extras.toLowerCase()}. Join FLAME PH free and start earning points too.` }]} />
             <Link href="/account/rewards" onClick={() => setCard(null)} className="btn btn-outline min-h-11">See Rewards</Link>
           </div>
           <button type="button" onClick={() => setCard(null)} className="mt-2 min-h-11 text-sm text-muted underline">Close</button>
-          <p role="status" aria-live="polite" className="text-sm text-muted empty:hidden">{msg}</p>
         </div>
       )}
     </>

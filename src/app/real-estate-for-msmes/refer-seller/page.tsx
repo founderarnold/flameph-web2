@@ -7,7 +7,7 @@ import { memberForm } from "@/lib/form-prefill";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 
-export const metadata = meta("Refer a Property Owner", "Introduce a property owner who agreed to be contacted by the FLAME PH real-estate partner.", "/real-estate-for-msmes/refer-seller");
+export const metadata = meta("Refer a Property Owner", "Introduce a property owner who agreed to be contacted by the FLAME PH real-estate partner.", "/real-estate-for-msmes/refer-seller", "/real-estate/share/refer-seller.jpg");
 
 export default async function ReferSellerPage() {
   const member = await memberForm("/real-estate-for-msmes/refer-seller");
