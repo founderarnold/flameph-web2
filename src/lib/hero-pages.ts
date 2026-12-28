@@ -42,6 +42,8 @@ const EXACT_SCENES: Record<string, HeroScene> = {
   "/real-estate-for-msmes/find-property": { sheet: 8, quadrant: "bottom-left", alt: "A family and entrepreneur exploring suitable properties" },
   "/real-estate-for-msmes/careers": { sheet: 8, quadrant: "bottom-right", alt: "A young professional beginning a real-estate career" },
   "/real-estate-for-msmes/referral-partner": { sheet: 9, quadrant: "top-left", alt: "A professional ethically referring a property client" },
+  "/real-estate-for-msmes/sell-property": { sheet: 9, quadrant: "top-left", alt: "Property owners shaking hands with a property specialist in front of their house" },
+  "/real-estate-for-msmes/refer-seller": { sheet: 6, quadrant: "bottom-right", alt: "A helper receiving a contact shared by a smiling neighbor" },
   "/programs-ecosystem": { sheet: 9, quadrant: "top-right", alt: "A connected micro-business website and ecosystem" },
   "/get-involved/mentor": { sheet: 10, quadrant: "top-left", alt: "An experienced entrepreneur mentoring a Filipino small-business owner" },
   "/get-involved/partner": { sheet: 10, quadrant: "top-right", alt: "Organizations forming a trusted partnership for Filipino MSMEs" },

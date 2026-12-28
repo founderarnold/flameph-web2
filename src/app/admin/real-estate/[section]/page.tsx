@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
-import { getRealEstateAdminSection, humanizeRealEstateField } from "@/lib/real-estate-admin";
+import { getRealEstateAdminSection, humanizeRealEstateField, propertyRequestKind } from "@/lib/real-estate-admin";
 import { setRealEstateStatus } from "../../actions";
 
 type AdminRow = Record<string, unknown> & {
@@ -71,6 +71,7 @@ export default async function RealEstateAdminList({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-bold uppercase text-primary">{humanizeRealEstateField(row.status)}</span>
+                  {section === "properties" && <span className="ml-2 rounded-full bg-ok-soft px-2.5 py-1 text-xs font-bold text-ok">{propertyRequestKind(details)}</span>}
                   <span className="ml-2 font-extrabold text-primary">{row.name || "Unnamed applicant"}</span>
                   <span className="ml-2 font-mono text-xs text-muted">{row.reference_number}</span>
                 </div>

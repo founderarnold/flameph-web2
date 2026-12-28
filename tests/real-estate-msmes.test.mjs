@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
@@ -58,7 +58,7 @@ test("every property tile and career card fills in an option its form really has
   const { FORMS } = await load("src/lib/forms.ts").catch(() => ({}));
   const optionsOf = (type, field) => {
     if (FORMS) return FORMS[type].fields.find((f) => f.name === field)?.options ?? [];
-    const block = forms.slice(forms.indexOf(`"${type}":`));
+    const block = forms.slice(forms.indexOf(`"${type}":`)).replaceAll("options: PROPERTY_TYPES", `options: ${forms.match(/const PROPERTY_TYPES = (\[[^\]]*\])/)[1]}`);
     return JSON.parse(block.match(new RegExp(`name: "${field}"[^\\n]*options: (\\[[^\\]]*\\])`))[1]);
   };
   const needs = landing.slice(landing.indexOf("const NEEDS"), landing.indexOf("export default"));
@@ -86,4 +86,32 @@ test("the sender gets the reference number the database made", async () => {
   assert.match(submit, /select\("reference_number"\)\.eq\("submission_id", saved\.id\)/);
   assert.match(submit, /Reference number: \$\{reference\}/);
   assert.match(form, /Your reference number/);
+});
+
+// Six journeys (owner, 28 Dec 2026)
+test("each of the six journey cards has its picture and opens a page that exists", async () => {
+  const block = landing.slice(landing.indexOf("const JOURNEYS"), landing.indexOf("export default"));
+  const images = [...block.matchAll(/image: "([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(images).size, 6);
+  for (const image of images) await access(new URL(`../public/real-estate/${image}.webp`, import.meta.url));
+  for (const [, href] of block.matchAll(/href: "([^"]+)"/g)) await access(new URL(`../src/app${href}/page.tsx`, import.meta.url));
+  const links = await load("src/lib/real-estate-links.ts");
+  for (const [, as] of block.matchAll(/partnerHref\("([^"]+)"\)/g)) assert.ok(forms.includes(`"${links.partnerDefaults(as).participation}"`));
+});
+
+test("owner and owner-referral forms join the property list, with permission required", async () => {
+  for (const [type, kind, consent] of [["real-estate-seller", "sell", "owner_authority"], ["real-estate-seller-referral", "refer_seller", "owner_permission"]]) {
+    const block = forms.slice(forms.indexOf(`"${type}": {`)).split("\n  },")[0];
+    assert.match(block, new RegExp(`saveAs: "real-estate-property", kind: "${kind}"`));
+    assert.match(block, new RegExp(`name: "${consent}"[^\\n]*type: "checkbox", required: true`));
+    assert.match(block, /propertyForwarding/);
+    assert.match(block, /notificationAudience: "real-estate"/);
+  }
+  const submit = await read("src/app/api/submit/route.ts");
+  assert.match(submit, /const savedType = def\.saveAs \?\? def\.type/);
+  assert.match(submit, /REAL_ESTATE_REFERENCE_TABLES\[savedType\]/);
+  const admin = await load("src/lib/real-estate-admin.ts");
+  assert.equal(admin.propertyRequestKind({ request_kind: "sell" }), "Selling or leasing out");
+  assert.equal(admin.propertyRequestKind({}), "Needs a property");
+  assert.equal(admin.propertyRequestKind(null), "Needs a property");
 });

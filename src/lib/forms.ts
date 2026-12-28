@@ -22,6 +22,10 @@ export type Field = {
 
 export type FormDef = {
   type: string;
+  /** Save under another form's type, so it uses that type's list, reference number and status (e.g. all property requests). */
+  saveAs?: string;
+  /** Saved as `request_kind`, to tell apart forms that share a type through `saveAs`. */
+  kind?: string;
   title: string;
   intro?: string;
   fields: Field[];
@@ -43,6 +47,8 @@ const email: Field = { name: "email", label: "Email", type: "email", required: t
 const mobile: Field = { name: "mobile", label: "Mobile number", type: "tel", placeholder: "09XX XXX XXXX" };
 const city: Field = { name: "city", label: "City / Municipality", required: true };
 const province: Field = { name: "province", label: "Province", required: true };
+const PROPERTY_TYPES = ["Commercial space", "Commercial lot", "Office", "Warehouse", "Commissary", "Production facility", "Raw land", "Residential property", "Agricultural property", "Investment property", "Micro-fulfillment location", "Other"];
+const propertyForwarding: Field = { name: "partner_forwarding_consent", label: "I agree that FLAME PH may forward this to its designated real-estate/property partner for assistance.", type: "checkbox", required: true };
 const org: Field = { name: "organization", label: "Organization / Business (if any)" };
 const message = (label = "Message", required = true): Field => ({ name: "message", label, type: "textarea", required });
 
@@ -260,7 +266,7 @@ export const FORMS: Record<string, FormDef> = {
     notificationAudience: "real-estate",
     submitLabel: "Submit Property Requirement",
     fields: [
-      { name: "property_type", label: "Property requirement", type: "select", required: true, options: ["Commercial space", "Commercial lot", "Office", "Warehouse", "Commissary", "Production facility", "Raw land", "Residential property", "Agricultural property", "Investment property", "Micro-fulfillment location", "Other"] },
+      { name: "property_type", label: "Property requirement", type: "select", required: true, options: PROPERTY_TYPES },
       { name: "purpose", label: "How will you use the property?", type: "select", required: true, options: ["Start a business", "Operate an existing business", "Business expansion", "Branch location", "Warehouse / distribution", "Manufacturing / production", "Personal residence", "Investment", "Rental income", "Agriculture", "Other"] },
       { name: "transaction_type", label: "Do you want to buy or lease?", type: "select", required: true, options: ["Buy", "Lease", "Not sure"] },
       province, city,
@@ -276,6 +282,48 @@ export const FORMS: Record<string, FormDef> = {
     ],
     success: "Your property requirement was received. FLAME PH or an authorized property specialist will contact you after reviewing the details.",
   },
+  "real-estate-seller": {
+    type: "real-estate-seller", saveAs: "real-estate-property", kind: "sell",
+    title: "Sell or Lease Out a Property",
+    intro: "Tell us about the property. A property specialist will review it and contact you before anything is offered to buyers or tenants.",
+    notificationAudience: "real-estate", markOptional: true,
+    submitLabel: "Send My Property Details",
+    fields: [
+      { name: "property_type", label: "What kind of property is it?", type: "select", required: true, options: PROPERTY_TYPES },
+      { name: "offer_type", label: "What do you want to do?", type: "select", required: true, options: ["Sell", "Lease out", "Either one"] },
+      province, city,
+      { name: "asking_price", label: "Asking price or monthly rent", required: true, placeholder: "Example: ₱3M, ₱25,000 a month, or not sure yet" },
+      { name: "ownership", label: "Whose property is it?", type: "select", required: true, options: ["I am the registered owner", "I co-own it", "I represent the owner with written authority", "Papers are still being settled"] },
+      { name: "property_size", label: "Floor or lot area", placeholder: "Example: 80 sqm floor area" },
+      { name: "photos_url", label: "Link to photos", type: "url", placeholder: "https://", help: "A Facebook album or Google Drive link is fine. Please do not send land titles or IDs here." },
+      { name: "additional_details", label: "Other details", type: "textarea", placeholder: "Road access, parking, current use, or anything a buyer or tenant should know." },
+      name, email, { ...mobile, required: true },
+      { name: "preferred_contact", label: "Preferred contact method", type: "select", required: true, options: ["Email", "Phone call", "SMS", "Messenger / Viber"] },
+      { name: "owner_authority", label: "I own this property or the owner allows me to offer it, and what I wrote is true as far as I know.", type: "checkbox", required: true },
+      propertyForwarding,
+    ],
+    success: "Your property details were received. FLAME PH or an authorized property specialist will contact you after reviewing them. Nothing is published yet.",
+  },
+  "real-estate-seller-referral": {
+    type: "real-estate-seller-referral", saveAs: "real-estate-property", kind: "refer_seller",
+    title: "Refer a Property Owner",
+    intro: "Introduce someone who wants to sell or lease out a property. Ask for their permission first, because a specialist will contact them.",
+    notificationAudience: "real-estate", markOptional: true,
+    submitLabel: "Send This Referral",
+    fields: [
+      { name: "owner_name", label: "Owner's name", required: true },
+      { name: "owner_mobile", label: "Owner's mobile number", type: "tel", required: true, placeholder: "09XX XXX XXXX" },
+      { name: "property_type", label: "What kind of property is it?", type: "select", required: true, options: PROPERTY_TYPES },
+      { name: "offer_type", label: "What does the owner want to do?", type: "select", required: true, options: ["Sell", "Lease out", "Not sure"] },
+      province, city,
+      { name: "additional_details", label: "Other details", type: "textarea", placeholder: "Best time to call the owner, or anything helpful about the property." },
+      { ...name, label: "Your full name" }, { ...email, label: "Your email" }, { ...mobile, label: "Your mobile number", required: true },
+      { name: "owner_permission", label: "The owner agreed that I may share their name and number with FLAME PH and its property partner, and that a specialist may contact them.", type: "checkbox", required: true },
+      { name: "referral_terms", label: "I understand that this referral does not make me a broker or salesperson and does not promise any payment.", type: "checkbox", required: true },
+      propertyForwarding,
+    ],
+    success: "Your referral was received. A property specialist will contact the owner after reviewing it.",
+  },
   "real-estate-referral-partner": {
     type: "real-estate-referral-partner",
     title: "New Referral Partner Application",
@@ -284,6 +332,7 @@ export const FORMS: Record<string, FormDef> = {
     submitLabel: "Submit Referral Partner Application",
     fields: [
       name, email, { ...mobile, required: true }, province, city,
+      { name: "participation", label: "How do you want to take part?", type: "select", required: true, options: ["Part-time or freelance referral partner only", "Referral partner now, maybe a career later", "Not sure yet"] },
       { name: "current_work_business", label: "Current work or business" },
       { name: "source", label: "How did you hear about this?", type: "select", required: true, options: ["FLAME PH", "Corporate H member", "Facebook", "Mapiles Realty", "Mapiles AI", "MarketplacePH", "Event / seminar", "Friend / family", "Other"] },
       { name: "referred_by", label: "Referred by (if applicable)" },
