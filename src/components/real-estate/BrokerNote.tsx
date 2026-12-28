@@ -1,0 +1,24 @@
+import Image from "next/image";
+import { RE_PARTNER } from "@/lib/real-estate-partner";
+import type { Partner } from "@/lib/properties";
+
+/** Who is responsible for a property. The same on every property, set once by an admin and never typed per listing. */
+export function BrokerNote({ partner }: { partner: Partner }) {
+  return (
+    <section aria-label="Who handles this property" className="rounded-2xl border border-line bg-bg-soft p-4" data-broker>
+      <div className="flex items-center gap-4">
+        <Image src="/partners/mapiles-realty-corporate-h.png" alt="" width={112} height={112} className="h-14 w-14 shrink-0 rounded-lg bg-white object-contain" />
+        <div className="min-w-0">
+          <p className="text-sm text-muted">Handled by</p>
+          <p className="font-extrabold">{RE_PARTNER}</p>
+        </div>
+      </div>
+      <dl className="mt-3 space-y-1 text-[15px]">
+        <div><dt className="inline text-muted">Licensed broker: </dt><dd className="inline font-bold">{partner.broker_name}</dd></div>
+        <div><dt className="inline text-muted">PRC license no.: </dt><dd className="inline font-bold">{partner.prc_no}</dd></div>
+        {partner.dhsud_no && <div><dt className="inline text-muted">DHSUD registration no.: </dt><dd className="inline font-bold">{partner.dhsud_no}</dd></div>}
+      </dl>
+      <p className="mt-3 text-sm text-muted">Never pay a reservation or deposit before you visit and see the papers. FLAME PH does not collect payments for properties.</p>
+    </section>
+  );
+}

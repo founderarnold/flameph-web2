@@ -3,7 +3,10 @@ import Link from "next/link";
 import { EcosystemJourney } from "@/components/real-estate/EcosystemJourney";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
+import { PropertyCard } from "@/components/real-estate/PropertyCard";
 import { meta } from "@/lib/meta";
+import { PROPERTIES_PATH } from "@/lib/properties";
+import { liveProperties } from "@/lib/properties-server";
 import { RE_PARTNER_LINE } from "@/lib/real-estate-partner";
 import { careerHref, partnerHref, propertyHref } from "@/lib/real-estate-links";
 
@@ -46,7 +49,8 @@ const JOURNEYS = [
   { tag: "PROFESSIONAL PATH", tone: "bg-flame-soft text-flame-strong", title: "I want a real-estate career", text: "Explore property marketing, professional sales, leadership, training and the appropriate accreditation pathway.", href: "/real-estate-for-msmes/careers", cta: "Explore Careers", image: "property-career", alt: "Two real estate professionals reviewing a property development model" },
 ];
 
-export default function RealEstateForMsmesPage() {
+export default async function RealEstateForMsmesPage() {
+  const live = await liveProperties();
   return (
     <>
       <RealEstateNav />
@@ -71,6 +75,15 @@ export default function RealEstateForMsmesPage() {
           </aside>
         </div>
       </section>
+
+      {live.length > 0 && (
+        <section className="container-x pt-8 lg:pt-16" aria-labelledby="properties-now-title" data-properties-now>
+          <h2 id="properties-now-title" className="text-3xl font-extrabold text-primary sm:text-4xl">Properties you can ask about now</h2>
+          <p className="mt-3 max-w-3xl text-muted">Posted by Mapiles Realty Corporate H. Open one to see the photos and ask in chat.</p>
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{live.slice(0, 3).map((p) => <li key={p.code}><PropertyCard p={p} /></li>)}</ul>
+          {live.length > 3 && <p className="mt-5"><Link href={PROPERTIES_PATH} className="btn btn-outline min-h-12 w-full sm:w-auto">See all {live.length} properties</Link></p>}
+        </section>
+      )}
 
       <section className="container-x py-8 lg:py-16" aria-labelledby="property-needs-title">
         <p className="font-bold text-ok">Property needs directory</p>

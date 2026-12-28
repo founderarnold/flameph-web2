@@ -8,12 +8,16 @@ import { memberForm } from "@/lib/form-prefill";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 import { propertyDefaults } from "@/lib/real-estate-links";
+import { PROPERTIES_PATH } from "@/lib/properties";
+import { liveProperties } from "@/lib/properties-server";
 
 export const metadata = meta("Find Business Property", "Submit an MSME property or business-location requirement for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/find-property", "/real-estate/share/need-property.jpg");
 
-export default async function FindPropertyPage({ searchParams }: { searchParams: Promise<{ property?: string }> }) {
-  const [sp, member] = await Promise.all([searchParams, memberForm("/real-estate-for-msmes/find-property")]);
-  const defaults = propertyDefaults(sp.property);
+export default async function FindPropertyPage({ searchParams }: { searchParams: Promise<{ property?: string; listing?: string }> }) {
+  const [sp, member, live] = await Promise.all([searchParams, memberForm("/real-estate-for-msmes/find-property"), liveProperties()]);
+  // ?listing=RE-0001: asking about one posted property, when its chat is not open yet.
+  const listing = live.find((p) => p.code === sp.listing);
+  const defaults = listing ? { property_type: listing.property_type, transaction_type: listing.offer === "lease" ? "Lease" : "Buy" } : propertyDefaults(sp.property);
   return (
     <>
       <RealEstateNav />
@@ -28,7 +32,10 @@ export default async function FindPropertyPage({ searchParams }: { searchParams:
       </Section>
       <Section id="property-form" className="scroll-mt-20 !pt-0">
         <div className="mx-auto max-w-3xl">
-          <RealEstatePartnerNote who="client" /><SubmissionForm def={FORMS["real-estate-property"]} context={{ source: "Real Estate for MSMEs" }} defaults={defaults} {...member} />
+          <RealEstatePartnerNote who="client" />
+          {listing && <p className="mb-5 rounded-2xl bg-ok-soft p-4" data-about-listing>You are asking about <b>{listing.code}, {listing.title}</b>. We will send that with your answers.</p>}
+          {!listing && live.length > 0 && <p className="mb-5"><Link className="btn btn-outline min-h-12 w-full sm:w-auto" href={PROPERTIES_PATH}>See the {live.length === 1 ? "property" : `${live.length} properties`} posted now</Link></p>}
+          <SubmissionForm def={FORMS["real-estate-property"]} context={{ source: "Real Estate for MSMEs", ...(listing ? { property: listing.code } : {}) }} defaults={defaults} {...member} />
           <p className="mt-4 text-sm text-muted">Your contact details and budget are private. They are used only to review and respond to this inquiry and are not displayed publicly.</p>
         </div>
       </Section>

@@ -1,0 +1,10 @@
+import { PROPERTY_PROBLEMS } from "@/lib/properties";
+
+const DONE: Record<string, string> = {
+  added: "Saved as a draft. Visitors can't see it yet.", saved: "Saved.", live: "It is on the website now.", closed: "Marked as no longer available.",
+  hidden: "Hidden from the website.", checked: "Marked as checked today.", partner: "Broker details saved.",
+};
+export function Notice({ done, err }: { done?: string; err?: string }) {
+  if (err) return <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 font-semibold">{PROPERTY_PROBLEMS[err] ?? PROPERTY_PROBLEMS.failed}</p>;
+  return done && DONE[done] ? <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">{DONE[done]}</p> : null;
+}

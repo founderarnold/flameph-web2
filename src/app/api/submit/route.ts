@@ -7,6 +7,7 @@ import { clientIpHash } from "@/lib/request";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { REAL_ESTATE_REFERENCE_TABLES } from "@/lib/real-estate-admin";
+import { PROPERTY_CODE } from "@/lib/properties";
 import { RE_PARTNER } from "@/lib/real-estate-partner";
 import { refreshMemberShell } from "@/lib/member-shell-cache";
 
@@ -43,6 +44,8 @@ export async function POST(req: Request) {
     if (v && f.options && !f.options.includes(v)) return NextResponse.json({ error: `Please choose a valid option for ${f.label}` }, { status: 400 });
     if (v) clean[f.name] = v;
   }
+  // A question about one posted property (0083) keeps the property's number.
+  const property = def.type === "real-estate-property" && PROPERTY_CODE.test(String(body.context?.property ?? "")) ? String(body.context?.property) : undefined;
   const eventId = typeof body.context?.event_id === "string" ? body.context.event_id : undefined;
 
   const admin = createAdminClient();
@@ -67,7 +70,7 @@ export async function POST(req: Request) {
   const savedType = def.saveAs ?? def.type;
   const { data: saved, error } = await admin.from("submissions").insert({
     type: savedType, name: name ?? null, email: email ?? null, mobile: mobile ?? null,
-    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...(def.notificationAudience === "real-estate" ? { handled_by: RE_PARTNER } : {}), ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
+    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...(def.notificationAudience === "real-estate" ? { handled_by: RE_PARTNER } : {}), ...(property ? { property } : {}), ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
   }).select("id").single();
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page
@@ -83,7 +86,7 @@ export async function POST(req: Request) {
     await supabase.rpc("event_take_seat", { p_event: eventId });
   }
 
-  const lines = Object.entries(clean).map(([k, v]) => `${k}: ${v}`).join("\n");
+  const lines = Object.entries({ ...clean, ...(property ? { property } : {}) }).map(([k, v]) => `${k}: ${v}`).join("\n");
   await sendEmail({
     to: def.notificationAudience === "real-estate" ? REAL_ESTATE_NOTIFY_TO : NOTIFY_TO,
     cc: def.partnership ? [PARTNER_CC] : undefined,
