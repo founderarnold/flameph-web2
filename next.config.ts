@@ -50,8 +50,9 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           // Microphone: our own pages only, for voice notes in chat (owner, 23 Dec 2026). Embedded sites from elsewhere still get
-          // none. "microphone=()" here had blocked voice notes on every page. Camera stays off until calls are built.
-          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self)" },
+          // none. "microphone=()" here had blocked voice notes on every page. Camera: our own pages only too (Step 15, 28 Dec 2026),
+          // for paid video calls. A page still asks only when the person taps Camera during a video call.
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(self)" },
         ],
       },
       // The old flameph.org saved itself in visitors' browsers (a service worker). Browsers re-fetch the worker file

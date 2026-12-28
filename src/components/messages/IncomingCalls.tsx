@@ -15,7 +15,7 @@ import { RING_SECONDS } from "@/lib/calls";
 import { CALLS_CHANGED_EVENT, isMissedFor, type CallLog } from "@/lib/call-lines";
 import { CALL_SOUND_READY, TAP_FOR_SOUND, canPlaySound, showCallAlert, startRing, unlockCallSound } from "@/lib/call-sound";
 
-type Ringing = { id: string; conversation_id: string; caller_id: string; started_at: string; name: string };
+type Ringing = { id: string; conversation_id: string; caller_id: string; started_at: string; name: string; kind?: "voice" | "video" };
 const SEEN_KEY = "flame_calls_seen";
 const WEEK = 7 * 86400_000;
 
@@ -64,12 +64,12 @@ export function IncomingCalls() {
 
   const inThatChat = (conv: string) => pathRef.current === `/messages/${conv}`;
 
-  const consider = useCallback(async (row: Partial<CallLog>) => {
+  const consider = useCallback(async (row: Partial<CallLog> & { kind?: string }) => {
     if (!row.id || row.status !== "ringing" || !row.conversation_id || !row.caller_id || !row.started_at) return;
     if (Date.now() - new Date(row.started_at).getTime() > RING_SECONDS * 1000) return;
     if (inThatChat(row.conversation_id) || callRef.current?.id === row.id) return;
     const name = await nameOf(row.caller_id);
-    setCall({ id: row.id, conversation_id: row.conversation_id, caller_id: row.caller_id, started_at: row.started_at, name });
+    setCall({ id: row.id, conversation_id: row.conversation_id, caller_id: row.caller_id, started_at: row.started_at, name, kind: row.kind === "video" ? "video" : "voice" });
   }, [nameOf]);
 
   const checkMissed = useCallback(async (who: string) => {
@@ -103,9 +103,9 @@ export function IncomingCalls() {
       const look = async () => {
         if (document.visibilityState !== "visible") return;
         const since = new Date(Date.now() - RING_SECONDS * 1000).toISOString();
-        const { data: rows } = await supabase.from("calls").select("id, conversation_id, caller_id, status, started_at")
+        const { data: rows } = await supabase.from("calls").select("id, conversation_id, caller_id, status, started_at, kind")
           .eq("callee_id", id).eq("status", "ringing").gt("started_at", since).order("started_at", { ascending: false }).limit(1);
-        const row = (rows ?? [])[0] as CallLog | undefined;
+        const row = (rows ?? [])[0] as (Partial<CallLog> & { kind?: string }) | undefined;
         const shown = callRef.current;
         if (shown && shown.id !== row?.id) { setCall(null); void checkMissed(id); }
         if (row) void consider(row);
@@ -165,7 +165,7 @@ export function IncomingCalls() {
             <div aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-white/10 text-xl font-bold">{call.name.charAt(0).toUpperCase()}</div>
             <div className="min-w-0 flex-1">
               <p id="incoming-call-name" className="truncate text-lg font-bold">{call.name}</p>
-              <p id="incoming-call-what" className="text-sm text-white/80">📞 Incoming voice call</p>
+              <p id="incoming-call-what" className="text-sm text-white/80">{call.kind === "video" ? "🎥 Incoming video call · camera starts off" : "📞 Incoming voice call"}</p>
               {!soundReady && <p className="text-xs text-white/70" data-tap-for-sound>{TAP_FOR_SOUND}</p>}
             </div>
           </div>

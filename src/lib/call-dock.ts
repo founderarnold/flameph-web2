@@ -7,6 +7,8 @@ import { useSyncExternalStore } from "react";
 
 export type CallSlot = {
   conversationId: string; me: string; otherName: string; permission: string; relayOn: boolean; helpOn: boolean;
+  /** Step 15: the Video calls switch is on for this member (paid members only). The database checks again. */
+  videoOn?: boolean;
 };
 
 type State = { slots: Record<string, CallSlot>; open: Record<string, number>; active: string | null };
