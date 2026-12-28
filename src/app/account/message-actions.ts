@@ -14,6 +14,9 @@ import { storyReplyText } from "@/lib/stories";
 import { friendToThank } from "@/lib/invited-friends";
 import { POINTS } from "@/lib/growth";
 import { thankYouText } from "@/lib/share-kit";
+import { ORG } from "@/lib/site";
+import { PROPERTIES_PATH, QUESTION_MAX, inquiryText, propertyPath } from "@/lib/properties";
+import { getPartner, propertyByCode } from "@/lib/properties-server";
 
 // Member-to-member messages. Every rule is enforced by the database (0021); these only ask and send the member back.
 
@@ -225,6 +228,36 @@ export async function sendThanks(key: string): Promise<{ ok: true; chat: string 
   if (error || typeof conv !== "string") return { ok: false, code: msgErrorCode(error?.message ?? "not_found") };
   const body = thankYouText(POINTS.referral);
   const { error: sent } = await supabase.from("direct_messages").insert({ conversation_id: conv, body, client_id: id });
+  if (sent?.code === "23505") return { ok: true, chat: conv };
+  if (sent) return { ok: false, code: msgErrorCode(sent.message) };
+  tellOther(supabase, user.id, conv, body);
+  return { ok: true, chat: conv };
+}
+
+/**
+ * "Inquire in chat" on a property page (0083): opens the member's chat with the Mapiles Realty business and sends their
+ * question with the property's number and link. `clientId` is made once per message, so a double tap sends it once.
+ * New accounts can't send links on their first day; their question goes without the link, and still names the property.
+ */
+export async function askAboutProperty(code: string, question: string, clientId: string): Promise<{ ok: true; chat: string } | { ok: false; code: string }> {
+  const p = await propertyByCode(String(code ?? "").slice(0, 12));
+  const { supabase, user } = await requireUser(p ? `${propertyPath(p.code)}#ask` : PROPERTIES_PATH);
+  const cid = uuid(String(clientId ?? "").slice(0, 40));
+  const text = String(question ?? "").trim().slice(0, QUESTION_MAX);
+  const { business_id } = await getPartner();
+  if (!p || p.status !== "live" || !cid || !business_id) return { ok: false, code: "not_found" };
+  if (!text) return { ok: false, code: "empty" };
+  const { data: conv, error } = await supabase.rpc("start_business_chat", { p_business: business_id });
+  if (error || typeof conv !== "string") {
+    return { ok: false, code: /own_business/.test(error?.message ?? "") ? "own_business" : msgErrorCode(error?.message ?? "not_found") };
+  }
+  const send = (body: string) => supabase.from("direct_messages").insert({ conversation_id: conv, body, client_id: cid });
+  let body = inquiryText(text, p, `${ORG.url}${propertyPath(p.code)}`);
+  let { error: sent } = await send(body);
+  if (sent?.message.includes("new_account_links")) {
+    body = inquiryText(text, p);
+    ({ error: sent } = await send(body));
+  }
   if (sent?.code === "23505") return { ok: true, chat: conv };
   if (sent) return { ok: false, code: msgErrorCode(sent.message) };
   tellOther(supabase, user.id, conv, body);

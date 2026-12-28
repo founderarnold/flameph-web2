@@ -1,0 +1,171 @@
+// The property pilot (0083): Mapiles Realty Corporate H properties on /real-estate-for-msmes/properties.
+// No imports, so the browser, the server and the tests share the same rules. The database checks the important ones again.
+
+export const PROPERTIES_PATH = "/real-estate-for-msmes/properties";
+export const propertyPath = (code: string) => `${PROPERTIES_PATH}/${code}`;
+export const PROPERTY_CODE = /^RE-\d{4,6}$/;
+
+export type Offer = "lease" | "sale";
+export const OFFERS: Record<Offer, string> = { lease: "For lease", sale: "For sale" };
+export type PropertyStatus = "draft" | "live" | "closed" | "hidden";
+export const PROPERTY_STATUS: Record<PropertyStatus, string> = { draft: "Draft", live: "On the website", closed: "No longer available", hidden: "Hidden" };
+
+export type Property = {
+  id: string; code: string; title: string; property_type: string; offer: Offer; price: number | null; price_on: string | null;
+  province: string; city: string; area: string | null; floor_sqm: number | null; lot_sqm: number | null; description: string;
+  facts: Record<string, string>; photos: string[]; status: PropertyStatus; checked_on: string | null; published_at: string | null;
+};
+/** The columns a visitor may read. The office note and who edited the row are not among them. */
+export const PROPERTY_COLS = "id, code, title, property_type, offer, price, price_on, province, city, area, floor_sqm, lot_sqm, description, facts, photos, status, checked_on, published_at";
+
+/** What a small business asks before it visits. Empty ones are not shown. */
+export const PROPERTY_FACTS: { key: string; label: string; example: string }[] = [
+  { key: "move_in", label: "Cost to move in", example: "2 months deposit + 1 month advance" },
+  { key: "min_term", label: "Shortest lease", example: "1 year" },
+  { key: "dues", label: "Monthly dues", example: "₱2,000 association dues" },
+  { key: "available", label: "Available from", example: "Right away" },
+  { key: "power", label: "Electricity", example: "Own meter, 3-phase possible" },
+  { key: "water", label: "Water, drainage and exhaust", example: "Own water meter, grease trap allowed" },
+  { key: "access", label: "Truck access and parking", example: "Elf truck can enter, 2 parking slots" },
+  { key: "ceiling", label: "Ceiling height", example: "4 meters" },
+  { key: "zoning", label: "Allowed use (zoning)", example: "Commercial, to be confirmed with the city" },
+  { key: "nearby", label: "What is nearby", example: "Beside the public market, near two schools" },
+];
+export const FACT_MAX = 200;
+export const PHOTOS_MAX = 8;
+
+/** Today's date in the Philippines, as 2026-12-28. */
+export const manilaToday = (now = new Date()) => new Date(now.getTime() + 8 * 3600e3).toISOString().slice(0, 10);
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const isDate = (v: unknown): v is string => typeof v === "string" && DATE.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "28 Dec 2026" */
+export const dayText = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+
+/** After this many days without a check, the page says so and stops offering Share. */
+export const CHECK_DAYS = 30;
+export const needsCheck = (checkedOn: string | null, today = manilaToday()) =>
+  !checkedOn || Date.parse(today) - Date.parse(checkedOn) > CHECK_DAYS * 864e5;
+
+export const pesos = (n: number) => `₱${n.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
+export const priceText = (p: Pick<Property, "price" | "offer">) =>
+  p.price ? `${pesos(Number(p.price))}${p.offer === "lease" ? " a month" : ""}` : "Ask for the price";
+export const sqm = (n: number) => `${Number(n).toLocaleString("en-PH", { maximumFractionDigits: 2 })} sqm`;
+export const placeText = (p: Pick<Property, "area" | "city" | "province">) => [p.area, p.city, p.province].filter(Boolean).join(", ");
+
+// ---- Looking for a property -------------------------------------------------------------------------------------
+
+export type PropertyFilter = { type: string; offer: Offer | ""; province: string; max: number | null };
+export function readFilter(sp: Record<string, string | string[] | undefined>): PropertyFilter {
+  const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim().slice(0, 80) : "");
+  const max = Number(s("max").replace(/[₱,\s]/g, ""));
+  const offer = s("offer");
+  return { type: s("type"), offer: offer === "lease" || offer === "sale" ? offer : "", province: s("province"), max: Number.isFinite(max) && max > 0 ? max : null };
+}
+/** A property without a posted price stays in the list: the person can still ask. */
+export const matches = (p: Property, f: PropertyFilter) =>
+  (!f.type || p.property_type === f.type) && (!f.offer || p.offer === f.offer) && (!f.province || p.province === f.province)
+  && (!f.max || p.price == null || Number(p.price) <= f.max);
+
+// ---- Inquire in chat --------------------------------------------------------------------------------------------
+
+export const QUESTION_MAX = 1000;
+/** Quick questions fill the box. Nothing is sent until the person presses Send. */
+export const quickQuestions = (offer: Offer): string[] => [
+  "Is this still available?",
+  offer === "lease" ? "How much do I need to move in?" : "What payment terms are possible?",
+  "Can I visit this week?",
+  "Is my kind of business allowed here? My business is ",
+];
+export const REPORT_START = "I think something here is wrong or outdated: ";
+
+/** The first chat message: which property, the question in the person's own words, and the link (left out for accounts that can't send links yet). */
+export const inquiryText = (question: string, p: Pick<Property, "code" | "title">, url?: string) =>
+  `About ${p.code}, ${p.title}\n\n${question.trim()}${url ? `\n\n${url}` : ""}`;
+
+export const propertyCaptions = (p: Property) => [
+  { lang: "tl" as const, text: `Baka ito na ang hinahanap mong pwesto: ${p.title}, ${p.city}. ${OFFERS[p.offer]}, ${priceText(p)}. Tingnan ang photos at magtanong sa Mapiles Realty Corporate H:` },
+  { lang: "en" as const, text: `This might be the place you are looking for: ${p.title}, ${p.city}. ${OFFERS[p.offer]}, ${priceText(p)}. See the photos and ask Mapiles Realty Corporate H:` },
+];
+
+// ---- Broker details (settings row "real_estate_partner") ----------------------------------------------------------
+
+export type Partner = {
+  /** The Mapiles business page on flameph.org that answers the chats. */
+  business_id: string | null; business_name: string;
+  broker_name: string; prc_no: string; dhsud_no: string;
+  /** Who at Mapiles confirmed these details, and when. Never shown to visitors. */
+  confirmed_by: string; confirmed_on: string; valid_until: string;
+};
+export function readPartner(v: unknown): Partner {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const s = (k: string) => (typeof o[k] === "string" ? (o[k] as string).trim().slice(0, 160) : "");
+  const id = s("business_id");
+  return {
+    business_id: /^[0-9a-f-]{36}$/i.test(id) ? id : null, business_name: s("business_name"),
+    broker_name: s("broker_name"), prc_no: s("prc_no"), dhsud_no: s("dhsud_no"),
+    confirmed_by: s("confirmed_by"), confirmed_on: s("confirmed_on"), valid_until: s("valid_until"),
+  };
+}
+/** Properties show only while the broker's details are complete, confirmed and not expired. The database uses the same rule to publish. */
+export const partnerReady = (p: Partner, today = manilaToday()) =>
+  Boolean(p.broker_name && p.prc_no && isDate(p.confirmed_on) && isDate(p.valid_until) && p.valid_until >= today);
+
+// ---- Admin form -------------------------------------------------------------------------------------------------
+
+export type PropertyInput = Pick<Property, "title" | "property_type" | "offer" | "price" | "price_on" | "province" | "city" | "area" | "floor_sqm" | "lot_sqm" | "description" | "facts" | "checked_on"> & { admin_note: string | null };
+export const PROPERTY_PROBLEMS: Record<string, string> = {
+  title: "Please write a title of 5 to 120 letters.",
+  type: "Please choose the kind of property.",
+  offer: "Please choose for lease or for sale.",
+  place: "Please choose the province and the city.",
+  number: "Price and sizes must be plain numbers above zero, like 25000.",
+  date_in_future: "The dates can't be in the future.",
+  upload: "A photo didn't upload. Use JPG, PNG or WebP photos, and add a few at a time.",
+  too_many_photos: `A property can have up to ${PHOTOS_MAX} photos. Remove some first.`,
+  needs_photo: "Add at least one photo before putting it on the website.",
+  needs_description: "Write a short description (at least 20 letters) before putting it on the website.",
+  needs_check: "Fill in the date Mapiles last checked this property before putting it on the website.",
+  needs_price_date: "A price needs the date it was given.",
+  needs_broker: "Fill in the broker details first. Mapiles must confirm them, and they must not be expired.",
+  partner: "Please fill in the broker's name, PRC number, who confirmed, the date confirmed and the valid-until date.",
+  business: "That business isn't on the public directory of flameph.org yet, so it can't answer chats.",
+  not_found: "We couldn't find that property.",
+  unavailable: "Properties open after the next database update. Nothing was saved.",
+  failed: "That didn't save. Please try again.",
+};
+/** Database message to one of the problems above. */
+export const propertyProblem = (message?: string | null): string => {
+  const m = message ?? "";
+  return Object.keys(PROPERTY_PROBLEMS).find((k) => k.includes("_") && m.includes(k))
+    ?? (/schema cache|does not exist|Could not find/.test(m) ? "unavailable" : "failed");
+};
+
+export function cleanProperty(raw: Record<string, unknown>, types: readonly string[], today = manilaToday()): { ok: true; value: PropertyInput } | { ok: false; problem: string } {
+  const s = (k: string, max: number) => (typeof raw[k] === "string" ? (raw[k] as string).replace(/[^\S\n]+/g, " ").trim().slice(0, max) : "");
+  const bad = (problem: string) => ({ ok: false as const, problem });
+  let numberProblem = false;
+  const n = (k: string) => {
+    const t = s(k, 20).replace(/[₱,\s]/g, "");
+    if (!t) return null;
+    const v = Number(t);
+    if (!Number.isFinite(v) || v <= 0 || v >= 1e10) { numberProblem = true; return null; }
+    return Math.round(v * 100) / 100;
+  };
+  const title = s("title", 121);
+  if (title.length < 5 || title.length > 120) return bad("title");
+  const property_type = s("property_type", 60);
+  if (!types.includes(property_type)) return bad("type");
+  const offer = s("offer", 10);
+  if (offer !== "lease" && offer !== "sale") return bad("offer");
+  const province = s("province", 80), city = s("city", 80);
+  if (province.length < 2 || city.length < 2) return bad("place");
+  const price = n("price"), floor_sqm = n("floor_sqm"), lot_sqm = n("lot_sqm");
+  if (numberProblem) return bad("number");
+  const date = (k: string) => { const v = s(k, 10); return isDate(v) ? v : null; };
+  const price_on = price ? date("price_on") : null, checked_on = date("checked_on");
+  if ((price_on && price_on > today) || (checked_on && checked_on > today)) return bad("date_in_future");
+  const facts: Record<string, string> = {};
+  for (const f of PROPERTY_FACTS) { const v = s(`fact_${f.key}`, FACT_MAX); if (v) facts[f.key] = v; }
+  return { ok: true, value: { title, property_type, offer, price, price_on, province, city, area: s("area", 120) || null, floor_sqm, lot_sqm, description: s("description", 4000), facts, checked_on, admin_note: s("admin_note", 1000) || null } };
+}

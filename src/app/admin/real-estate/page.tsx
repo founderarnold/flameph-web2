@@ -22,6 +22,7 @@ export default async function RealEstateAdminHome() {
         <h1 className="mt-1 text-3xl font-extrabold text-primary">Real Estate for MSMEs</h1>
         <p className="mt-2 max-w-3xl text-muted">Review property requests, referral-partner applications and career applications. Every record shown here is stored in the secure production Supabase database.</p>
       </div>
+      <p><Link href="/admin/real-estate/listings" className="btn btn-primary min-h-12 w-full sm:w-auto">Properties on the website</Link></p>
       <div className="grid gap-4 md:grid-cols-3">
         {sections.map(([section, config], index) => (
           <Link key={section} href={`/admin/real-estate/${section}`} className="card p-5 transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md">
