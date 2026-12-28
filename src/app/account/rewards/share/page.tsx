@@ -56,7 +56,10 @@ export default async function ShareAndEarn() {
         <>
           <p className="text-[15px]" data-share-today>Na-share ngayong araw: <b className="tabular-nums">{today} sa {conf.daily_campaigns}</b> alok. <span className="text-muted">Bukas ulit ang bilang pagdating ng hatinggabi.</span></p>
           {offers.length === 0 ? (
-            <p className="card p-5 text-muted">Wala pang alok ngayon. Balikan mo kami bukas.</p>
+            <div className="card space-y-3 p-5" data-share-empty>
+              <p className="text-muted">Bukas na ang Ibahagi at kumita, pero wala pang alok ngayon. Habang naghihintay, puwede mong imbitahan ang mga kaibigan mo sa FLAME PH.</p>
+              <Link href="/account/rewards" className="btn btn-primary min-h-12 w-full sm:w-auto">Mag-imbita ng kaibigan</Link>
+            </div>
           ) : (
             <ul className="grid gap-3 min-[600px]:grid-cols-2 xl:grid-cols-3" data-share-offers>
               {offers.map((o) => (

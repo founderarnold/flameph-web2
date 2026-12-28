@@ -25,6 +25,13 @@ export const REAL_ESTATE_ADMIN_SECTIONS = {
   },
 } as const;
 
+/** Real estate form type -> the table where its reference number is made (trigger in 0013). */
+export const REAL_ESTATE_REFERENCE_TABLES: Record<string, string> = {
+  "real-estate-property": REAL_ESTATE_ADMIN_SECTIONS.properties.table,
+  "real-estate-referral-partner": REAL_ESTATE_ADMIN_SECTIONS.referrals.table,
+  "real-estate-career": REAL_ESTATE_ADMIN_SECTIONS.careers.table,
+};
+
 export type RealEstateAdminSection = keyof typeof REAL_ESTATE_ADMIN_SECTIONS;
 
 export function getRealEstateAdminSection(section: string) {

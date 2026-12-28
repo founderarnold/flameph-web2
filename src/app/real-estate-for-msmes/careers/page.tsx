@@ -5,6 +5,7 @@ import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
+import { careerDefaults } from "@/lib/real-estate-links";
 
 export const metadata = meta("Corporate H Real Estate Careers", "Explore property marketing, professional sales, leadership, training and appropriate accreditation pathways with Mapiles Realty Corporate H.", "/real-estate-for-msmes/careers");
 
@@ -16,7 +17,8 @@ const ROLES = [
   ["Licensed Broker Opportunity", "For verified PRC-licensed real estate brokers exploring an appropriate professional opportunity."],
 ];
 
-export default function CareersPage() {
+export default async function CareersPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
+  const defaults = careerDefaults((await searchParams).role);
   return (
     <>
       <RealEstateNav />
@@ -30,8 +32,8 @@ export default function CareersPage() {
           {["Initial screening", "Interview or orientation if required", "Training and document verification", "Appropriate agreement and accreditation before activation"].map((step, index) => <li key={step} className="card p-4"><span className="font-extrabold text-flame-strong">Step {index + 1}</span><p className="mt-2 font-bold">{step}</p></li>)}
         </ol>
       </Section>
-      <Section id="apply" className="!pt-0"><div className="mx-auto max-w-3xl"><SubmissionForm def={FORMS["real-estate-career"]} context={{ source: "Real Estate for MSMEs — Careers" }} /></div></Section>
-      <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><span className="text-muted">Need property instead? </span><Link className="font-bold text-primary underline" href="/real-estate-for-msmes/find-property">Submit a property requirement</Link></p></Section>
+      <Section id="apply" className="scroll-mt-20 !pt-0"><div className="mx-auto max-w-3xl"><SubmissionForm def={FORMS["real-estate-career"]} context={{ source: "Real Estate for MSMEs — Careers" }} defaults={defaults} /></div></Section>
+      <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><span className="text-muted">Need property instead? </span><Link className="inline-flex min-h-11 items-center font-bold text-primary underline" href="/real-estate-for-msmes/find-property">Submit a property requirement</Link></p></Section>
     </>
   );
 }

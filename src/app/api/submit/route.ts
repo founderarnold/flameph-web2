@@ -6,6 +6,7 @@ import { sendEmail, NOTIFY_TO, PARTNER_CC, REAL_ESTATE_NOTIFY_TO } from "@/lib/e
 import { clientIpHash } from "@/lib/request";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
+import { REAL_ESTATE_REFERENCE_TABLES } from "@/lib/real-estate-admin";
 import { refreshMemberShell } from "@/lib/member-shell-cache";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -62,12 +63,18 @@ export async function POST(req: Request) {
   }
 
   const { name, email, mobile, ...rest } = clean;
-  const { error } = await admin.from("submissions").insert({
+  const { data: saved, error } = await admin.from("submissions").insert({
     type: def.type, name: name ?? null, email: email ?? null, mobile: mobile ?? null,
     data: { ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
-  });
+  }).select("id").single();
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page
+
+  // Real estate forms get a reference number from the database. The form is already saved, so a failed read only leaves it out.
+  const refTable = REAL_ESTATE_REFERENCE_TABLES[def.type];
+  const reference: string | null = refTable
+    ? (await admin.from(refTable).select("reference_number").eq("submission_id", saved.id).maybeSingle()).data?.reference_number ?? null
+    : null;
 
   if (def.type === "event-registration" && eventId && supabase) {
     // Same seat rules as the event cards: verified account, no double booking, waitlist when full (0045).
@@ -79,7 +86,7 @@ export async function POST(req: Request) {
     to: def.notificationAudience === "real-estate" ? REAL_ESTATE_NOTIFY_TO : NOTIFY_TO,
     cc: def.partnership ? [PARTNER_CC] : undefined,
     subject: `[flameph.org] ${def.title}${name ? ` — ${name}` : ""}`,
-    text: `New submission: ${def.title}\n\n${lines}${eventId ? `\nevent_id: ${eventId}` : ""}\n\nManage it at /admin/submissions`,
+    text: `New submission: ${def.title}\n\n${lines}${reference ? `\nreference: ${reference}` : ""}${eventId ? `\nevent_id: ${eventId}` : ""}\n\nManage it at /admin/submissions`,
     replyTo: email,
   });
   // Phone alert for the founder and admins (Admin > Settings > Phone alerts; off until the owner turns it on).
@@ -88,8 +95,8 @@ export async function POST(req: Request) {
     await sendEmail({
       to: email,
       subject: "Natanggap namin ang iyong form — FLAME PH",
-      text: `Hi ${name ?? ""},\n\n${def.success}\n\nForm: ${def.title}\n\nSalamat,\nFLAME PH\nflameph.org.`,
+      text: `Hi ${name ?? ""},\n\n${def.success}\n\nForm: ${def.title}${reference ? `\nReference number: ${reference} (keep this for follow-up)` : ""}\n\nSalamat,\nFLAME PH\nflameph.org.`,
     });
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...(reference ? { reference } : {}) });
 }

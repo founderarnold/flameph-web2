@@ -5,10 +5,12 @@ import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
+import { propertyDefaults } from "@/lib/real-estate-links";
 
 export const metadata = meta("Find Business Property", "Submit an MSME property or business-location requirement for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/find-property");
 
-export default function FindPropertyPage() {
+export default async function FindPropertyPage({ searchParams }: { searchParams: Promise<{ property?: string }> }) {
+  const defaults = propertyDefaults((await searchParams).property);
   return (
     <>
       <RealEstateNav />
@@ -21,13 +23,13 @@ export default function FindPropertyPage() {
           ))}
         </ol>
       </Section>
-      <Section id="property-form" className="!pt-0">
+      <Section id="property-form" className="scroll-mt-20 !pt-0">
         <div className="mx-auto max-w-3xl">
-          <SubmissionForm def={FORMS["real-estate-property"]} context={{ source: "Real Estate for MSMEs" }} />
+          <SubmissionForm def={FORMS["real-estate-property"]} context={{ source: "Real Estate for MSMEs" }} defaults={defaults} />
           <p className="mt-4 text-sm text-muted">Your contact details and budget are private. They are used only to review and respond to this inquiry and are not displayed publicly.</p>
         </div>
       </Section>
-      <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><Link className="font-bold text-primary underline" href="/real-estate-for-msmes">Return to Real Estate for MSMEs</Link></p></Section>
+      <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><Link className="inline-flex min-h-11 items-center font-bold text-primary underline" href="/real-estate-for-msmes">Return to Real Estate for MSMEs</Link></p></Section>
     </>
   );
 }

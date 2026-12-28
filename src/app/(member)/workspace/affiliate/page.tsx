@@ -7,6 +7,7 @@ import { mySignups } from "@/lib/role-signups-server";
 import { ORG } from "@/lib/site";
 import { POINTS } from "@/lib/growth";
 import { goHref } from "@/lib/ecosystem";
+import { loadShareConf } from "@/lib/share-earn-server";
 
 export const metadata = { title: "Affiliate dashboard", robots: { index: false } };
 
@@ -18,10 +19,11 @@ export const metadata = { title: "Affiliate dashboard", robots: { index: false }
  */
 export default async function AffiliateDashboard() {
   const { supabase, user } = await requireUser("/workspace/affiliate");
-  const [signups, { data: p }, refs] = await Promise.all([
+  const [signups, { data: p }, refs, share] = await Promise.all([
     mySignups(user.id, user.email ?? null, !!user.email_confirmed_at),
     supabase.from("profiles").select("member_code").eq("id", user.id).maybeSingle(),
     supabase.rpc("my_referrals"),
+    loadShareConf(),
   ]);
   const invited = refs.error ? 0 : Number(refs.data ?? 0);
   const link = p?.member_code ? `${ORG.url}/join?ref=${p.member_code}` : null;
@@ -55,7 +57,7 @@ export default async function AffiliateDashboard() {
 
       <LinkList id="earn-h" title="Other ways to earn today" links={[
         { href: "/account/rewards", label: "My Rewards & Referrals", text: "Your points, badges and rewards you can claim." },
-        { href: "/account/rewards/share", label: "Ibahagi at kumita (Share and earn)", text: "Share offers from fellow members and earn points for verified visits and completed sales, when it opens." },
+        { href: "/account/rewards/share", label: "Ibahagi at kumita (Share and earn)", text: share.on ? "Open now. Share offers from fellow members and earn points for verified visits and completed sales." : "Share offers from fellow members and earn points for verified visits and completed sales, when it opens." },
         { href: "/real-estate-for-msmes/referral-partner", label: "Real estate referral partners", text: "Refer property buyers and sellers for MSMEs." },
         { href: goHref("marketplaceph", "/jobs", "Jobs on MarketplacePH"), label: "Jobs on MarketplacePH", text: "Find paid work, including commission-based selling." },
         { href: "/get-involved/affiliate", label: "Update your affiliate details", text: "Send an updated sign-up if your channels or audience changed." },
