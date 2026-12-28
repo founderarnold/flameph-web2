@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
+import { mapilesLink } from "@/lib/mapiles-link";
 import { PROPERTY_COLS, PROPERTY_STATUS, propertyPath, type Property } from "@/lib/properties";
 import { setPropertyStatus } from "../actions";
 import { Notice } from "../Notice";
@@ -17,15 +18,26 @@ export default async function EditProperty({ params, searchParams }: { params: P
   if (!data) notFound();
   const p = data as unknown as Property & { admin_note: string | null };
   const onSite = p.status === "live" || p.status === "closed";
+  const source = mapilesLink(p.facts?.source);
+  const checks = source && p.status === "draft" ? (p.admin_note ?? "").split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2)) : [];
   return (
     <div className="max-w-3xl space-y-4">
       <Link href="/admin/real-estate/listings" className="inline-flex min-h-11 items-center text-sm font-bold text-mph underline">All properties</Link>
       <h1 className="text-3xl font-extrabold text-primary [overflow-wrap:anywhere]">{p.title}</h1>
       <Notice {...sp} />
+      {source && (
+        <section className={`card p-4 ${checks.length ? "bg-warn-soft" : ""}`} data-mapiles-source>
+          <h2 className="font-bold">{checks.length ? "Please check before it goes on the website" : "Copied from mapiles.ai"}</h2>
+          {checks.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
+          <a href={source} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-bold text-primary underline">Open the page on mapiles.ai</a>
+        </section>
+      )}
       <section className="card p-4" data-property-status={p.status}>
         <p>{p.code} · <b>{PROPERTY_STATUS[p.status]}</b>{onSite && <> · <Link href={propertyPath(p.code)} target="_blank" className="inline-flex min-h-11 items-center font-bold text-primary underline">See it on the website</Link></>}</p>
         <div className="mt-2 grid gap-2 sm:flex sm:flex-wrap">
-          {p.status !== "live" && <Button id={p.id} to="publish" main>Put on the website</Button>}
+          {p.status !== "live" && (p.checked_on
+            ? <Button id={p.id} to="publish" main>Put on the website</Button>
+            : <Button id={p.id} to="publish_checked" main>Mapiles confirmed it today, put on the website</Button>)}
           {p.status === "live" && <Button id={p.id} to="close">No longer available</Button>}
           {onSite && <Button id={p.id} to="hide">Hide from the website</Button>}
         </div>

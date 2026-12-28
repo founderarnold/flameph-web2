@@ -116,7 +116,7 @@ export const ADMIN_MENU: AdminMenuGroup[] = [
     items: [
       { label: "Real Estate overview", href: "/admin/real-estate", hint: "All real estate records at a glance", keywords: "real estate property mapiles corporate h bahay lupa", roles: ADMIN },
       { label: "Properties on the website", href: "/admin/real-estate/listings", hint: "Add, publish and check Mapiles Realty properties, and the broker details", keywords: "property properties listing listings post publish photos price broker license prc bahay lupa pwesto", roles: ADMIN },
-      { label: "Add a property", href: "/admin/real-estate/listings/new", hint: "Post a Mapiles Realty property (saved as a draft first)", keywords: "add new property listing post", roles: ADMIN, searchOnly: true },
+      { label: "Add a property", href: "/admin/real-estate/listings/new", hint: "Paste a mapiles.ai link or type it in (saved as a draft first)", keywords: "add new property listing post copy paste link mapiles.ai", roles: ADMIN, searchOnly: true },
       { label: "Broker details", href: "/admin/real-estate/listings/partner", hint: "The licensed broker shown on every property, and who answers the chats", keywords: "broker license prc dhsud mapiles partner", roles: ADMIN, searchOnly: true },
       { label: "Property inquiries", href: "/admin/real-estate/properties", hint: "People asking about a property", keywords: "property inquiry inquiries house lot bahay lupa tanong", roles: ADMIN },
       { label: "Referral partners", href: "/admin/real-estate/referrals", hint: "Referral partner applications", keywords: "referral partner agent", roles: ADMIN },

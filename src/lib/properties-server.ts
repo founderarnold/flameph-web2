@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
 import { createAdminClient, createPublicClient } from "@/lib/supabase/server";
 import { PROPERTY_CODE, PROPERTY_COLS, manilaToday, partnerReady, readPartner, type Partner, type Property } from "@/lib/properties";
@@ -37,4 +38,19 @@ export const liveProperties = async () => (await shown()).filter((p) => p.status
 export async function propertyByCode(code: string): Promise<Property | null> {
   const c = code.toUpperCase();
   return PROPERTY_CODE.test(c) ? (await shown()).find((p) => p.code === c) ?? null : null;
+}
+
+/**
+ * May this member copy properties (owner, 28 Dec 2026: approved Mapiles partners only)? An approved or active referral
+ * partner, someone Corporate H approved or onboarded, or an admin. A suspended referral partner may not.
+ */
+export async function isPropertyPartner(db: SupabaseClient, userId: string): Promise<boolean> {
+  const [admin, referral, career] = await Promise.all([
+    db.from("roles").select("role").eq("user_id", userId).in("role", ["super_admin", "admin"]).limit(1),
+    db.from("corporate_h_referral_partners").select("status").eq("user_id", userId).in("status", ["approved", "active", "suspended"]).limit(20),
+    db.from("corporate_h_applications").select("status").eq("user_id", userId).in("status", ["company_approved", "onboarded"]).limit(1),
+  ]);
+  if (admin.data?.length) return true;
+  if (referral.error || career.error || referral.data.some((r) => r.status === "suspended")) return false;
+  return referral.data.length > 0 || career.data.length > 0;
 }

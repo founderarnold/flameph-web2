@@ -96,6 +96,8 @@ export type Partner = {
   broker_name: string; prc_no: string; dhsud_no: string;
   /** Who at Mapiles confirmed these details, and when. Never shown to visitors. */
   confirmed_by: string; confirmed_on: string; valid_until: string;
+  /** Who at Mapiles allowed copying its properties and photos from mapiles.ai, and when that was recorded. Never shown to visitors. */
+  copy_by: string; copy_on: string;
 };
 export function readPartner(v: unknown): Partner {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
@@ -105,11 +107,32 @@ export function readPartner(v: unknown): Partner {
     business_id: /^[0-9a-f-]{36}$/i.test(id) ? id : null, business_name: s("business_name"),
     broker_name: s("broker_name"), prc_no: s("prc_no"), dhsud_no: s("dhsud_no"),
     confirmed_by: s("confirmed_by"), confirmed_on: s("confirmed_on"), valid_until: s("valid_until"),
+    copy_by: s("copy_by"), copy_on: s("copy_on"),
   };
 }
 /** Properties show only while the broker's details are complete, confirmed and not expired. The database uses the same rule to publish. */
 export const partnerReady = (p: Partner, today = manilaToday()) =>
   Boolean(p.broker_name && p.prc_no && isDate(p.confirmed_on) && isDate(p.valid_until) && p.valid_until >= today);
+
+/** mapiles.ai's own rules say its pages can't be copied without permission, so copying waits until someone records it. */
+export const copyAllowed = (p: Partner) => Boolean(p.copy_by && isDate(p.copy_on));
+
+// ---- MarketplacePH ----------------------------------------------------------------------------------------------
+
+/** The description used when an approved partner copies a live property to a MarketplacePH storefront (at most 5,000 letters there). */
+export function storefrontText(p: Omit<Property, "id" | "photos" | "status" | "checked_on" | "published_at">, partner: Pick<Partner, "broker_name" | "prc_no" | "dhsud_no">): string {
+  const facts = [
+    p.floor_sqm ? `Floor area: ${sqm(p.floor_sqm)}` : "", p.lot_sqm ? `Lot area: ${sqm(p.lot_sqm)}` : "",
+    p.price && p.price_on ? `Price as of ${dayText(p.price_on)}. It may change.` : "",
+    ...PROPERTY_FACTS.filter((f) => p.facts?.[f.key]).map((f) => `${f.label}: ${p.facts[f.key]}`),
+  ].filter(Boolean).join("\n");
+  const end = [
+    `Handled by Mapiles Realty Corporate H. Licensed broker: ${partner.broker_name}, PRC license no. ${partner.prc_no}${partner.dhsud_no ? `, DHSUD registration no. ${partner.dhsud_no}` : ""}.`,
+    "Never pay a reservation or deposit before you visit and see the papers.",
+    `Full details: https://www.flameph.org${propertyPath(p.code)}`,
+  ].join("\n");
+  return [p.description.slice(0, Math.max(0, 5000 - facts.length - end.length - 4)).trim(), facts, end].filter(Boolean).join("\n\n");
+}
 
 // ---- Admin form -------------------------------------------------------------------------------------------------
 
@@ -130,6 +153,15 @@ export const PROPERTY_PROBLEMS: Record<string, string> = {
   needs_broker: "Fill in the broker details first. Mapiles must confirm them, and they must not be expired.",
   partner: "Please fill in the broker's name, PRC number, who confirmed, the date confirmed and the valid-until date.",
   business: "That business isn't on the public directory of flameph.org yet, so it can't answer chats.",
+  mapiles_permission: "Mapiles Realty must allow copying from mapiles.ai first. Tick the box and write who allowed it.",
+  mapiles_link: "That isn't a mapiles.ai property link. Open the property on mapiles.ai, copy its address, and paste it here.",
+  mapiles_twice: "That mapiles.ai property was already copied. This is it.",
+  mapiles_down: "mapiles.ai didn't answer. Please try again in a few minutes.",
+  mapiles_missing: "mapiles.ai says that property is not there. Check the link.",
+  mapiles_sold: "mapiles.ai says this property is already sold, so it was not copied.",
+  mapiles_incomplete: "That page has no title, place, or for sale or rent. Please add the property by hand.",
+  mapiles_limit: "You copied 10 properties today, the most for one day. Please continue tomorrow.",
+  mapiles_partner: "Only approved Mapiles partners can copy properties.",
   not_found: "We couldn't find that property.",
   unavailable: "Properties open after the next database update. Nothing was saved.",
   failed: "That didn't save. Please try again.",

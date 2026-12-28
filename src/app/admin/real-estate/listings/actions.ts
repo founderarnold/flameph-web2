@@ -3,8 +3,11 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { PROPERTY_TYPES } from "@/lib/forms";
-import { PHOTOS_MAX, PROPERTIES_PATH, cleanProperty, isDate, manilaToday, propertyProblem, readPartner, type PropertyStatus } from "@/lib/properties";
+import { copyMapilesProperty } from "@/lib/mapiles-copy-server";
+import { mapilesLink } from "@/lib/mapiles-link";
+import { PHOTOS_MAX, PROPERTIES_PATH, cleanProperty, copyAllowed, isDate, manilaToday, propertyProblem, readPartner, type PropertyStatus } from "@/lib/properties";
 import { PARTNER_KEY } from "@/lib/properties-server";
+import { savePropertyPhoto } from "@/lib/property-photo-server";
 
 // Admin > Real estate > Properties on the website (0083). Super admins and admins only. The database checks again that a
 // property is complete and that the broker's details are confirmed before it can go live. Every change is in the audit log.
@@ -18,15 +21,28 @@ const go = (to: string, q: string): never => {
   return redirect(`${to}?${q}`);
 };
 
-/** Saves one photo again as a JPG of at most 1600 pixels. That checks it really is a photo and drops its hidden location. */
 async function savePhoto(ctx: Awaited<ReturnType<typeof adminContext>>, f: File): Promise<string> {
   if (f.size > 8 * 1024 * 1024) throw new Error("upload");
-  const sharp = (await import("sharp")).default;
-  const jpg = await sharp(Buffer.from(await f.arrayBuffer())).rotate().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#fff" }).jpeg({ quality: 82 }).toBuffer();
-  const path = `property-photos/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.jpg`;
-  const { error } = await ctx.db.storage.from("media").upload(path, jpg, { contentType: "image/jpeg", upsert: false });
-  if (error) throw new Error("upload");
-  return path;
+  return savePropertyPhoto(ctx.db, new Uint8Array(await f.arrayBuffer()));
+}
+
+/** "Copy from mapiles.ai": one property page becomes a draft. The first time, it also records who at Mapiles allowed it. */
+export async function copyFromMapiles(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const here = `${BASE}/new`, link = s(fd.get("link"), 2000), by = s(fd.get("copy_by"), 120);
+  if (fd.get("copy_ok") === "on" && by.length >= 3) {
+    const { data } = await ctx.db.from("settings").select("value").eq("key", PARTNER_KEY).maybeSingle();
+    const before = readPartner(data?.value);
+    if (!copyAllowed(before)) {
+      const { error } = await ctx.db.from("settings").upsert({ key: PARTNER_KEY, value: { ...before, copy_by: by, copy_on: manilaToday() }, is_public: false, updated_at: new Date().toISOString() });
+      if (error) return go(here, "err=failed");
+      await ctx.audit("mapiles_copy_allowed", "settings", PARTNER_KEY, { copy_by: by, copy_on: manilaToday() });
+    }
+  }
+  const r = await copyMapilesProperty(ctx.db, link, ctx.user.id);
+  if (!r.ok) return go(r.id ? `${BASE}/${r.id}` : here, new URLSearchParams({ err: r.problem, ...(mapilesLink(link) && !r.id ? { link: mapilesLink(link)! } : {}) }).toString());
+  await ctx.audit("property_copy", "property_listings", r.id, { code: r.code, title: r.title, photos: r.photos, from: mapilesLink(link) });
+  return go(`${BASE}/${r.id}`, "done=copied");
 }
 
 export async function saveProperty(fd: FormData) {
@@ -37,8 +53,11 @@ export async function saveProperty(fd: FormData) {
   if (!input.ok) return go(here, `err=${input.problem}`);
   let photos: string[] = [];
   if (id) {
-    const { data, error } = await ctx.db.from("property_listings").select("photos").eq("id", id).maybeSingle();
+    const { data, error } = await ctx.db.from("property_listings").select("photos, facts").eq("id", id).maybeSingle();
     if (error || !data) return go(BASE, `err=${error ? propertyProblem(error.message) : "not_found"}`);
+    // The mapiles.ai page it was copied from stays with the property.
+    const source = mapilesLink((data.facts as Record<string, unknown> | null)?.source);
+    if (source) input.value.facts.source = source;
     const remove = fd.getAll("remove_photo").map(String);
     photos = (data.photos as string[]).filter((p) => !remove.includes(p));
     const first = s(fd.get("first_photo"), 200);
@@ -56,15 +75,15 @@ export async function saveProperty(fd: FormData) {
   return go(`${BASE}/${data.id}`, `done=${id ? "saved" : "added"}`);
 }
 
-const TO: Record<string, PropertyStatus> = { publish: "live", close: "closed", hide: "hidden" };
+const TO: Record<string, PropertyStatus> = { publish: "live", publish_checked: "live", close: "closed", hide: "hidden" };
 
 /** Put on the website, mark as no longer available, or hide. */
 export async function setPropertyStatus(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
   const id = uuid(s(fd.get("property_id"), 40));
-  const status = TO[s(fd.get("to"), 10)];
+  const to = s(fd.get("to"), 20), status = TO[to];
   if (!id || !status) return go(BASE, "err=not_found");
-  const { data, error } = await ctx.db.from("property_listings").update({ status, updated_by: ctx.user.id }).eq("id", id).select("code").maybeSingle();
+  const { data, error } = await ctx.db.from("property_listings").update({ status, updated_by: ctx.user.id, ...(to === "publish_checked" ? { checked_on: manilaToday() } : {}) }).eq("id", id).select("code").maybeSingle();
   if (error || !data) return go(`${BASE}/${id}`, `err=${error ? propertyProblem(error.message) : "not_found"}`);
   await ctx.audit("property_status", "property_listings", id, { code: data.code, status });
   return go(`${BASE}/${id}`, `done=${status}`);
@@ -96,6 +115,8 @@ export async function savePartner(fd: FormData) {
     v.business_name = b.name;
   }
   const { data: before } = await ctx.db.from("settings").select("value").eq("key", PARTNER_KEY).maybeSingle();
+  // This form doesn't show the permission to copy from mapiles.ai, so it is kept as it was.
+  ({ copy_by: v.copy_by, copy_on: v.copy_on } = readPartner(before?.value));
   // Not public: it says who confirmed the details. Pages show only the broker's name and numbers.
   const { error } = await ctx.db.from("settings").upsert({ key: PARTNER_KEY, value: v, is_public: false, updated_at: new Date().toISOString() });
   if (error) return go(here, "err=failed");

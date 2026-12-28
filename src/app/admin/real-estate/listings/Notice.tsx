@@ -1,7 +1,7 @@
 import { PROPERTY_PROBLEMS } from "@/lib/properties";
 
 const DONE: Record<string, string> = {
-  added: "Saved as a draft. Visitors can't see it yet.", saved: "Saved.", live: "It is on the website now.", closed: "Marked as no longer available.",
+  copied: "Copied. This is a draft, so visitors can't see it yet. Check the details below, then put it on the website.", added: "Saved as a draft. Visitors can't see it yet.", saved: "Saved.", live: "It is on the website now.", closed: "Marked as no longer available.",
   hidden: "Hidden from the website.", checked: "Marked as checked today.", partner: "Broker details saved.",
 };
 export function Notice({ done, err }: { done?: string; err?: string }) {
