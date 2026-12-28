@@ -1,5 +1,7 @@
 import "server-only";
 
+import { allowedTurnstileHosts } from "@/lib/turnstile-hosts";
+
 export type TurnstileAction = "business_submit" | "inquiry" | "newsletter" | "public_form";
 
 type SiteverifyResponse = {
@@ -21,14 +23,7 @@ function requestIp(req: Request) {
 }
 
 function allowedHostnames() {
-  const explicit = (process.env.TURNSTILE_ALLOWED_HOSTNAMES ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-  if (explicit.length) return explicit;
-  try {
-    const hostname = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "").hostname.toLowerCase();
-    return hostname ? [hostname] : [];
-  } catch {
-    return [];
-  }
+  return allowedTurnstileHosts(process.env.TURNSTILE_ALLOWED_HOSTNAMES, process.env.NEXT_PUBLIC_SITE_URL);
 }
 
 /** Validate a single-use Turnstile token on the server before any protected write. */
@@ -66,6 +61,7 @@ export async function verifyTurnstile(req: Request, token: unknown, expectedActi
     const hosts = allowedHostnames();
     const usingCloudflareTestSecret = process.env.NODE_ENV !== "production" && /^[123]x0+AA$/.test(secret);
     if (hosts.length && !usingCloudflareTestSecret && (!result.hostname || !hosts.includes(result.hostname.toLowerCase()))) {
+      console.error(`[turnstile] refused host "${result.hostname ?? "(none)"}" for ${expectedAction}; allowed: ${hosts.join(", ")}`);
       return { ok: false, status: 400, error: "Security check could not be validated for this site." };
     }
     return { ok: true };
