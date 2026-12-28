@@ -14,11 +14,16 @@ const undo = read("supabase/rollback/0076_call_steps_undo.sql");
 const ui = read("src/components/messages/VoiceCall.tsx");
 const page = read("src/app/(member)/messages/[id]/page.tsx");
 
-test("voice only: the camera is never asked for", () => {
+test("a call starts with the microphone only: the camera is asked for only when Camera is tapped in a video call", () => {
   assert.equal(CALL_MEDIA.video, false);
   assert.ok(CALL_MEDIA.audio);
   assert.doesNotMatch(ui, /video:\s*true|getDisplayMedia/);
-  assert.match(read("next.config.ts"), /camera=\(\)/);
+  // Step 15: the camera may be used on our own pages only, and only by the Camera button of a video call.
+  assert.match(read("next.config.ts"), /camera=\(self\)/);
+  const asks = [...ui.matchAll(/getUserMedia\(\{ video: VIDEO_CAMERA/g)].length;
+  assert.equal(asks, 1);
+  const cam = ui.slice(ui.indexOf("const toggleCamera = async"), ui.indexOf("const toggleMute"));
+  assert.match(cam, /kindRef\.current !== "video"/);
 });
 
 test("the microphone is asked for only on Call or Answer, and always fully stopped", () => {

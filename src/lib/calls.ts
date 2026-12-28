@@ -53,7 +53,7 @@ export function callDeniedText(answer: unknown): string | null {
  */
 export const DIRECT_ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.cloudflare.com:3478" }];
 
-/** Microphone only. The camera is never asked for (and the site's Permissions-Policy keeps it blocked anyway). */
+/** Microphone only. A voice call never asks for the camera; a video call asks for it only when the person taps Camera. */
 export const CALL_MEDIA: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
 
 /** How long the phone rings before the caller's screen gives up ("No answer"). The database closes it after 90 s. */
@@ -62,7 +62,24 @@ export const CALL_MEDIA: MediaStreamConstraints = { audio: { echoCancellation: t
  * with this browser event. There is still only one call box per chat page, so a call can't start twice.
  */
 export const START_CALL_EVENT = "flameph:start-call";
-export type StartCallDetail = { conversationId: string };
+export type StartCallDetail = { conversationId: string; kind?: CallKind };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Step 15 piece 2b: one-to-one VIDEO calls for paid members (0080 rules, 0081 start_video_call).
+export type CallKind = "voice" | "video";
+/**
+ * The camera when the person turns it on. Small and smooth (360p, at most 24 pictures a second) so it works on
+ * ordinary mobile data and costs little through the call helper. The camera ALWAYS starts off: a video call begins
+ * with the microphone only, and the camera is asked for only when the person taps "Camera".
+ */
+export const VIDEO_CAMERA: MediaTrackConstraints = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 20, max: 24 }, facingMode: "user" };
+/** Warn this many seconds before a video call's time limit. */
+export const TIME_WARN_SECONDS = 120;
+/** "25:00 left" (or "0:59 left"). */
+export function timeLeftText(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left`;
+}
 
 export const RING_SECONDS = 45;
 /** How long the two phones may take to find each other after Answer before we say they could not connect.
@@ -108,6 +125,8 @@ export const CALL_END_TEXT = {
   no_support: "Calls don't work in this browser. Open FLAME PH in Chrome or Safari.",
   too_late: "The call has already ended.",
   no_route: "The call couldn't connect: your two phones couldn't reach each other on these networks. Try again on Wi-Fi, or send a message. Your chat still works.",
+  time_up: "Time's up. This video call reached its time limit. You can call again, or make a voice call.",
+  no_camera: "The camera is off for this site, or no camera was found. The call goes on with voice only.",
 } as const;
 export type CallEnd = keyof typeof CALL_END_TEXT;
 

@@ -20,9 +20,9 @@ const M = await load("src/lib/messages.ts");
 const L = await load("src/lib/linked-threads.ts");
 const C = await load("src/lib/live-counts.ts");
 
-test("the microphone is allowed on our own pages only; the camera stays off", async () => {
+test("the microphone and camera are allowed on our own pages only (camera: paid video calls, Step 15)", async () => {
   const cfg = await read("next.config.ts");
-  assert.match(cfg, /"Permissions-Policy", value: "camera=\(\), microphone=\(self\), geolocation=\(self\)"/);
+  assert.match(cfg, /"Permissions-Policy", value: "camera=\(self\), microphone=\(self\), geolocation=\(self\)"/);
   assert.doesNotMatch(cfg, /value: "[^"]*microphone=\(\)/);
 });
 

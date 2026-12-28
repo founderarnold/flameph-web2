@@ -20,7 +20,9 @@ test("End works while the browser is still asking for the microphone, and a late
   assert.match(call, /cancelRef\.current = false/);
   assert.match(call, /if \(cancelRef\.current\) \{ stream\.getTracks\(\)\.forEach\(\(t\) => t\.stop\(\)\)/);
   // The stop check comes before start_call, so no call is made and nobody rings.
-  assert.ok(call.indexOf("if (cancelRef.current)") < call.indexOf('rpc("start_call"'));
+  // (Step 15: video calls start with start_video_call through the same line.)
+  assert.ok(call.indexOf('"start_call"') > 0);
+  assert.ok(call.indexOf("if (cancelRef.current)") < call.indexOf('"start_call"'));
   assert.match(MIC_WAIT_HINT, /Allow/);
   assert.match(ui, /setHint\(MIC_WAIT_HINT\)/);
 });

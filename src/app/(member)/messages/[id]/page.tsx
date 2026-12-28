@@ -116,6 +116,9 @@ export default async function ConversationPage({ params, searchParams }: { param
     ? await supabase.rpc("call_permission", { p_conversation: id, p_kind: "voice" })
     : { data: null };
   const showCall = showCallButton(callAnswer);
+  // Step 15 (0080/0081): the camera icon too, only for paid members while the Video calls switch is on for them. The
+  // database checks the paid rules, minutes and daily starts again when the call starts.
+  const videoOn = showCall && sw.on.video_calls;
   // Step 6: this chat's calls, shown as lines between the messages (the member's own calls only: row level security).
   const { data: callRows } = sw.on.voice_calls
     ? await supabase.from("calls").select(CALL_LOG_COLS).eq("conversation_id", id).order("started_at", { ascending: false }).limit(50)
@@ -151,7 +154,7 @@ export default async function ConversationPage({ params, searchParams }: { param
           );
         })()}
         {/* Step 11: the call box itself lives in the site frame (CallDock), so moving to another page keeps the call. */}
-        {showCall && <CallSlotButton conversationId={id} me={user.id} otherName={name} permission={String(callAnswer)} relayOn={sw.on.call_relay} helpOn={sw.on.call_browser_help} />}
+        {showCall && <CallSlotButton conversationId={id} me={user.id} otherName={name} permission={String(callAnswer)} relayOn={sw.on.call_relay} helpOn={sw.on.call_browser_help} videoOn={videoOn} />}
       </header>
       {investor && <InvestorWarning compact />}
 

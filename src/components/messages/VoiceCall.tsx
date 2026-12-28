@@ -12,6 +12,12 @@
 // - Every step goes through the database (0076: start_call, send_call_signal, answer_call, end_call), which checks the
 //   0075 rules each time. The handshake notes arrive live, with a check every second as a safety net.
 // - A second, labelled Call button sits next to Send (CallNearSend below). It only asks this call box to start a call.
+// - Step 15 piece 2b (0081): the same box also makes one-to-one VIDEO calls for paid members (camera icon, only while the
+//   Video calls switch is on for them). The camera ALWAYS starts off: the call starts with the microphone only, and the
+//   camera is asked for only when the person taps Camera. Its picture goes into a video slot that was made empty at the
+//   start, so turning the camera on or off never re-does the handshake. The caller's time limit (30 or 60 minutes) is
+//   shown, with a warning 2 minutes before, and the call ends by itself at the limit (the database also ends it as
+//   "time_limit"). One-to-one video goes phone to phone, with the call helper only when needed.
 // - Step 5 rings only while the other person has this chat open. Ringing anywhere on the site, the ring sound, missed
 //   call lines and call history come in Step 6.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,12 +36,12 @@ import { blockAfterMic, blockBefore, helpLang, isInAppBrowser, isNetworkError, r
 import { RELAY_PASS_WAIT_MS, wentThroughHelper, type RelayPass } from "@/lib/call-relay";
 import { chatLinkFor, lastReminder, markReminder, mayAutoSend, needsReminder, reminderText, type ReminderState } from "@/lib/call-reminder";
 import {
-  CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CONNECT_SECONDS, DIRECT_ICE_SERVERS, GATHER_MS, GATHER_WITH_HELPER_MS,
+  CALL_END_TEXT, CALL_MEDIA, CALL_PHASE_TEXT, CALL_PRIVACY_LABEL, TIME_WARN_SECONDS, VIDEO_CAMERA, timeLeftText, type CallKind, CONNECT_SECONDS, DIRECT_ICE_SERVERS, GATHER_MS, GATHER_WITH_HELPER_MS,
   LOST_SECONDS, MIC_HINT_SECONDS, MIC_WAIT_HINT, OFFER_WAIT_SECONDS, RING_SECONDS, callClock, callDeniedText, callErrorText, micErrorEnd, START_CALL_EVENT, type CallEnd, type CallPhase, type StartCallDetail,
 } from "@/lib/calls";
 
 type Phase = CallPhase | "idle";
-type CallRow = { id: string; caller_id: string; callee_id: string; status: "ringing" | "connected" | "ended"; end_reason: string | null; started_at: string };
+type CallRow = { id: string; caller_id: string; callee_id: string; status: "ringing" | "connected" | "ended"; end_reason: string | null; started_at: string; kind?: CallKind };
 type Signal = { id: number; sender_id: string; kind: "ringing" | "offer" | "answer" | "ice"; payload: { type?: RTCSdpType; sdp?: string } | null };
 
 const END_EXTRA = {
@@ -102,7 +108,7 @@ function alertOther(callId: string, kind: "ring" | "missed") {
   void fetch("/api/calls/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: callId, kind }) }).catch(() => {});
 }
 
-export function VoiceCall({ conversationId, me, otherName, permission, relayOn = false, helpOn = false, docked = false }: {
+export function VoiceCall({ conversationId, me, otherName, permission, relayOn = false, helpOn = false, docked = false, videoOn = false }: {
   conversationId: string; me: string; otherName: string;
   /** Step 11: this box lives in the site frame (CallDock), so the call goes on while pages change. The phone icon at
    *  the top of the chat is drawn by the chat page (CallSlotButton); notes float at the top of the screen. */
@@ -113,6 +119,8 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   relayOn?: boolean;
   /** call_permission() for this chat, checked when the page loaded (0075). */
   permission: string;
+  /** Step 15: the Video calls switch is on for this member (paid). The database checks again when a call starts. */
+  videoOn?: boolean;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -129,6 +137,19 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   // Step 11: the call screen can be made small (a bar at the top) to look at other chats or pages during the call.
   const [small, setSmall] = useState(false);
   const soundReady = useCallSoundReady();
+  // Step 15: video calls. The camera always starts off.
+  const [kind, setKind] = useState<CallKind>("voice");
+  const kindRef = useRef<CallKind>("voice");
+  const [cameraOn, setCameraOn] = useState(false);
+  const [theirVideo, setTheirVideo] = useState(false);
+  const [limitLeft, setLimitLeft] = useState<number | null>(null);
+  const limitRef = useRef<number | null>(null);
+  const camRef = useRef<MediaStreamTrack | null>(null);
+  const camSender = useRef<RTCRtpSender | null>(null);
+  const remoteVideo = useRef<HTMLVideoElement | null>(null);
+  const localVideo = useRef<HTMLVideoElement | null>(null);
+  const remoteStream = useRef<MediaStream | null>(null);
+  const camLine = useRef<RTCDataChannel | null>(null);
 
   const phaseRef = useRef<Phase>("idle");
   const callRef = useRef<string | null>(null);
@@ -167,6 +188,13 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   const release = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    camRef.current?.stop();
+    camRef.current = null;
+    camSender.current = null;
+    camLine.current = null;
+    remoteStream.current = null;
+    if (remoteVideo.current) remoteVideo.current.srcObject = null;
+    if (localVideo.current) localVideo.current.srcObject = null;
     if (pcRef.current) { pcRef.current.ontrack = null; pcRef.current.onconnectionstatechange = null; pcRef.current.close(); }
     pcRef.current = null;
     if (audioRef.current) { audioRef.current.pause(); audioRef.current.srcObject = null; }
@@ -210,7 +238,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
       supabase.rpc("end_call", { p_call: id, p_reason: reason }).then(() => { callsChanged(); if (unanswered) alertOther(id, "missed"); }, () => {});
     } else window.setTimeout(callsChanged, 800);
     release();
-    setMuted(false); setSpeaker(false); setHint(null); setRoute(null);
+    setMuted(false); setSpeaker(false); setHint(null); setRoute(null); setCameraOn(false); setTheirVideo(false); setLimitLeft(null);
     setNote(endText(end === "failed" && passCode.current === "cap_reached" ? "helper_paused" : end === "failed" && passCode.current === "cap_unknown" ? "helper_safe" : noRoute ? "no_route" : end));
     triedRef.current = false; passingRef.current = null;
     go("ended");
@@ -262,7 +290,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     const id = callRef.current;
     if (!supabase || !id || endedRef.current) return;
     const [{ data: row }, { data: sigs }] = await Promise.all([
-      supabase.from("calls").select("id, caller_id, callee_id, status, end_reason, started_at").eq("id", id).maybeSingle(),
+      supabase.from("calls").select("id, caller_id, callee_id, status, end_reason, started_at, kind").eq("id", id).maybeSingle(),
       supabase.from("call_signals").select("id, sender_id, kind, payload").eq("call_id", id).gt("id", lastSignal.current).order("id").limit(50),
     ]);
     for (const s of (sigs ?? []) as Signal[]) await onSignal(s);
@@ -293,7 +321,26 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
       iceTransportPolicy: pass?.forceRelay ? "relay" : "all",
     });
     stream.getAudioTracks().forEach((t) => pc.addTrack(t, stream));
+    // A video call: an empty video slot from the start (camera off). The caller makes it; the answering phone turns
+    // the one in the offer into "send and receive" (see answer()). The camera's picture is put in later, if tapped.
+    if (kindRef.current === "video" && roleRef.current === "caller") camSender.current = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
+    // A tiny line between the two phones for "my camera is on/off" (both phones make it with the same number, so it
+    // needs no extra handshake). Only the words "on" and "off" ever go through it.
+    if (kindRef.current === "video") {
+      const dc = pc.createDataChannel("camera", { negotiated: true, id: 0 });
+      dc.onmessage = (m) => { if (m.data === "on") setTheirVideo(true); else if (m.data === "off") setTheirVideo(false); };
+      camLine.current = dc;
+    }
     pc.ontrack = (e) => {
+      if (e.track.kind === "video") {
+        const ms = remoteStream.current ?? new MediaStream();
+        remoteStream.current = ms;
+        ms.addTrack(e.track);
+        if (remoteVideo.current) { remoteVideo.current.srcObject = ms; void remoteVideo.current.play().catch(() => {}); }
+        // Their camera is on while pictures arrive ("unmute") and off when they stop ("mute").
+        e.track.onended = () => setTheirVideo(false);
+        return;
+      }
       const a = audioRef.current;
       if (a) { a.srcObject = e.streams[0] ?? new MediaStream([e.track]); void a.play().catch(() => {}); }
     };
@@ -345,8 +392,10 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
   const supported = () => typeof window !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof RTCPeerConnection !== "undefined";
 
   /** Caller: tap the phone icon. */
-  const call = async () => {
+  const call = async (want: CallKind = "voice") => {
     if (!supabase || phaseRef.current !== "idle") return;
+    const k: CallKind = want === "video" && videoOn ? "video" : "voice";
+    kindRef.current = k; setKind(k); setCameraOn(false); setTheirVideo(false); setLimitLeft(null); limitRef.current = null;
     setNote(null);
     setHelp(null);
     setReminder(null); remindedRef.current = false;
@@ -358,7 +407,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     const able = helpOn ? await readAbilities() : null;
     if (stopped()) return;
     if (able && !able.online) { setHelp("no_connection"); go("idle"); return; }
-    const { data: answer, error: permError } = await supabase.rpc("call_permission", { p_conversation: conversationId, p_kind: "voice" });
+    const { data: answer, error: permError } = await supabase.rpc("call_permission", { p_conversation: conversationId, p_kind: k });
     if (helpOn && permError && isNetworkError(permError.message)) { setHelp("no_connection"); go("idle"); return; }
     if (stopped()) return;
     const denied = callDeniedText(answer);
@@ -378,13 +427,19 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     // The microphone was allowed after the person tapped End: switch it straight off again, no call.
     if (cancelRef.current) { stream.getTracks().forEach((t) => t.stop()); go("idle"); return; }
     streamRef.current = stream;
-    const { data: id, error } = await supabase.rpc("start_call", { p_conversation: conversationId });
+    const { data: id, error } = await supabase.rpc(k === "video" ? "start_video_call" : "start_call", { p_conversation: conversationId });
     if (error || typeof id !== "string") {
       release();
       if (helpOn && isNetworkError(error?.message)) setHelp("no_connection"); else setNote(callErrorText(error?.message));
       go("idle"); return;
     }
     callRef.current = id; roleRef.current = "caller"; endedRef.current = false;
+    if (k === "video") {
+      // The caller's own limit for one call (30 or 60 minutes), from 0080. Shown on both screens' timers by the caller.
+      const { data: al } = await supabase.rpc("my_call_allowance");
+      const mins = Number((al as { call_minutes?: number } | null)?.call_minutes) || 30;
+      limitRef.current = mins * 60;
+    }
     const { data: row } = await supabase.from("calls").select("status, end_reason").eq("id", id).maybeSingle();
     if (row?.status === "ended") { finish(row.end_reason === "busy" ? "busy" : "failed", null, false); if (row.end_reason === "busy") alertOther(id, "missed"); return; }
     go("calling");
@@ -409,6 +464,8 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     if (!supabase || phaseRef.current !== "idle" || row.callee_id !== me || row.status !== "ringing") return;
     if (Date.now() - new Date(row.started_at).getTime() > RING_SECONDS * 1000) return;
     callRef.current = row.id; roleRef.current = "callee"; endedRef.current = false;
+    const k: CallKind = row.kind === "video" ? "video" : "voice";
+    kindRef.current = k; setKind(k); setCameraOn(false); setTheirVideo(false); setLimitLeft(null); limitRef.current = null;
     setNote(null);
     go("incoming");
     supabase.rpc("send_call_signal", { p_call: row.id, p_kind: "ringing", p_payload: null }).then(() => {}, () => {});
@@ -452,6 +509,12 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     try {
       const pc = connection(stream);
       await pc.setRemoteDescription(offerRef.current);
+      // A video call: the caller offered an empty video slot. Answer it as "send and receive" (still no camera), so
+      // either person can turn their camera on later without a new handshake.
+      if (kindRef.current === "video") {
+        const t = pc.getTransceivers().find((x) => x.receiver.track?.kind === "video");
+        if (t) { t.direction = "sendrecv"; camSender.current = t.sender; }
+      }
       await pc.setLocalDescription(await pc.createAnswer());
       await gathered(pc, passRef.current ? GATHER_WITH_HELPER_MS : GATHER_MS);
       if (endedRef.current) return;
@@ -467,6 +530,44 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     if (roleRef.current === "callee" && p === "incoming") finish("you_declined", null, true);
     else finish(p === "calling" || p === "ringing" ? "cancelled" : "hung_up", null, true);
   };
+
+  /** Camera on or off (video calls only). Asked for only now, never at the start. Off = the camera is fully stopped. */
+  const toggleCamera = async () => {
+    const sender = camSender.current;
+    if (kindRef.current !== "video" || !sender || endedRef.current) return;
+    const tell = (w: "on" | "off") => { try { if (camLine.current?.readyState === "open") camLine.current.send(w); } catch { /* the call goes on */ } };
+    if (camRef.current) {
+      await sender.replaceTrack(null).catch(() => {});
+      camRef.current.stop(); camRef.current = null;
+      setCameraOn(false); tell("off");
+      return;
+    }
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({ video: VIDEO_CAMERA, audio: false });
+      const t = cam.getVideoTracks()[0];
+      if (!t || endedRef.current) { cam.getTracks().forEach((x) => x.stop()); return; }
+      await sender.replaceTrack(t);
+      camRef.current = t; setCameraOn(true); setHint(null); tell("on");
+    } catch { setHint(CALL_END_TEXT.no_camera); }
+  };
+
+  // Put the pictures in the video boxes whenever the boxes are drawn (they go away while the call screen is small).
+  useEffect(() => {
+    if (localVideo.current) localVideo.current.srcObject = cameraOn && camRef.current ? new MediaStream([camRef.current]) : null;
+    if (remoteVideo.current && remoteStream.current && remoteVideo.current.srcObject !== remoteStream.current) {
+      remoteVideo.current.srcObject = remoteStream.current; void remoteVideo.current.play().catch(() => {});
+    }
+  }, [cameraOn, theirVideo, small, phase]);
+
+  // The time limit (video calls, caller's screen): shown while connected, a warning 2 minutes before, then the call
+  // ends by itself. The database also ends a call that runs past the limit ("time_limit").
+  useEffect(() => {
+    const limit = limitRef.current;
+    if (phase !== "connected" || kind !== "video" || limit === null) return;
+    const left = limit - seconds;
+    setLimitLeft(left);
+    if (left <= 0) finish("time_up", null, true);
+  }, [phase, kind, seconds, finish]);
 
   const toggleMute = () => {
     const next = !muted;
@@ -494,7 +595,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     const onStart = (e: Event) => {
       if ((e as CustomEvent<StartCallDetail>).detail?.conversationId !== conversationId) return;
       setFrom("bottom");
-      void callRef2.current();
+      void callRef2.current((e as CustomEvent<StartCallDetail>).detail?.kind ?? "voice");
     };
     window.addEventListener(START_CALL_EVENT, onStart);
     return () => window.removeEventListener(START_CALL_EVENT, onStart);
@@ -509,7 +610,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     const look = async () => {
       if (phaseRef.current !== "idle" || document.visibilityState !== "visible") return;
       const since = new Date(Date.now() - RING_SECONDS * 1000).toISOString();
-      const { data } = await supabase.from("calls").select("id, caller_id, callee_id, status, end_reason, started_at")
+      const { data } = await supabase.from("calls").select("id, caller_id, callee_id, status, end_reason, started_at, kind")
         .eq("conversation_id", conversationId).eq("callee_id", me).eq("status", "ringing").gt("started_at", since)
         .order("started_at", { ascending: false }).limit(1);
       if (!stop && data?.[0]) void ring(data[0] as CallRow);
@@ -549,7 +650,7 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
     u.searchParams.delete("answer");
     window.history.replaceState(window.history.state, "", u.toString());
     void (async () => {
-      const { data } = await supabase.from("calls").select("id, caller_id, callee_id, status, end_reason, started_at")
+      const { data } = await supabase.from("calls").select("id, caller_id, callee_id, status, end_reason, started_at, kind")
         .eq("id", want).eq("conversation_id", conversationId).maybeSingle();
       if (!data) { setFrom("bottom"); setNote(CALL_TAP_TEXT.gone); return; }
       await ring(data as CallRow);
@@ -616,19 +717,23 @@ export function VoiceCall({ conversationId, me, otherName, permission, relayOn =
       )}
       {help && phase !== "incoming" && typeof document !== "undefined" && createPortal(
         <CallHelpCard block={help} conversationId={conversationId} lang={helpLang(lang)}
-          onClose={() => setHelp(null)} onRetry={() => { setFrom("top"); void call(); }} />, document.body)}
+          onClose={() => setHelp(null)} onRetry={() => { setFrom("top"); void call(kindRef.current); }} />, document.body)}
       <audio ref={audioRef} autoPlay playsInline hidden />
       {/* The call screen sits directly on the page body, above the site bars, so nothing can cover End or Mute.
           Look (25 Dec 2026, like WhatsApp and Messenger): CallScreen.tsx. This file only tells it what to show. */}
       {open && (
         <CallScreen phase={phase} otherName={otherName} status={status} small={small} canShrink={canShrink}
-          detail={`Voice call · the camera is never used${phase === "connected" && route === "relay" ? " · through the FLAME PH call helper" : ""}`}
+          detail={`${kind === "video" ? `Video call · the camera starts off · ${CALL_PRIVACY_LABEL}` : "Voice call · the camera is never used"}${phase === "connected" && route === "relay" ? " · through the FLAME PH call helper" : ""}`}
+          video={kind === "video" ? {
+            remoteRef: remoteVideo, localRef: localVideo, cameraOn, theirVideo, onCamera: () => void toggleCamera(),
+            timeLeft: limitLeft === null ? null : timeLeftText(limitLeft), warn: limitLeft !== null && limitLeft <= TIME_WARN_SECONDS,
+          } : null}
           route={route} hint={hint} muted={muted} speaker={speaker} micReady={Boolean(streamRef.current)}
           tapForSound={phase === "incoming" && !soundReady ? TAP_FOR_SOUND : null}
           callingTip={"Their phone rings only while FLAME PH is open on it, or when they tap the call alert."}
           reminder={reminder}
           onRemind={() => sendReminder(phaseRef.current === "ended" ? "after" : "now")}
-          onCallAgain={() => { go("idle"); callRef.current = null; roleRef.current = null; setReminder(null); void call(); }}
+          onCallAgain={() => { go("idle"); callRef.current = null; roleRef.current = null; setReminder(null); void call(kindRef.current); }}
           onMute={toggleMute} onSpeaker={() => void toggleSpeaker()} onEnd={hangUp} onDecline={hangUp} onAnswer={() => void answer()}
           onShrink={() => setSmall(true)} onRestore={() => setSmall(false)}
           onDone={() => { go("idle"); callRef.current = null; roleRef.current = null; setReminder(null); }}

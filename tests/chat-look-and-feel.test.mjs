@@ -46,7 +46,7 @@ test("chat top bar: Back, photo, name to their page, sticks under the site bar; 
   assert.match(room, /setProperty\("--shell-top"/);
   assert.match(page, /<Avatar name=\{name\} src=\{photo\} size=\{44\} \/>/);
   // Step 11: the same props now go to the call slot; the call box itself lives in the site frame (CallDock).
-  assert.match(page, /\{showCall && <CallSlotButton conversationId=\{id\} me=\{user\.id\} otherName=\{name\} permission=\{String\(callAnswer\)\} relayOn=\{sw\.on\.call_relay\} helpOn=\{sw\.on\.call_browser_help\} \/>\}/);
+  assert.match(page, /\{showCall && <CallSlotButton conversationId=\{id\} me=\{user\.id\} otherName=\{name\} permission=\{String\(callAnswer\)\} relayOn=\{sw\.on\.call_relay\} helpOn=\{sw\.on\.call_browser_help\} videoOn=\{videoOn\} \/>\}/);
 });
 
 test("chat list: photos, ✓ / ✓✓ on my last message, rounded search bar", () => {

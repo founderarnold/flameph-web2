@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CALL_QUICK_LINES } from "@/lib/chat-rich";
 import { reminderNote, type ReminderState } from "@/lib/call-reminder";
+import { CALL_PRIVACY_LABEL } from "@/lib/calls";
 
 export type CallScreenPhase = "mic" | "calling" | "ringing" | "incoming" | "connecting" | "connected" | "reconnecting" | "ended" | string;
 
@@ -34,6 +35,14 @@ function SpeakerIcon() {
   return (
     <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+    </svg>
+  );
+}
+function CameraIcon({ off }: { off: boolean }) {
+  return (
+    <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="2.5" y="6" width="13" height="12" rx="2.5" /><path d="M15.5 10.5l6-3.5v10l-6-3.5z" />
+      {off && <path d="M3 3l18 18" />}
     </svg>
   );
 }
@@ -111,6 +120,13 @@ export type CallScreenProps = {
   onCallAgain?: () => void;
   /** "Message instead": decline and send this line in the chat. Leave out to hide the choice. */
   onMessageInstead?: (line: string) => void;
+  /** Step 15: a video call (null or left out = voice). The camera always starts off. */
+  video?: {
+    remoteRef: React.RefObject<HTMLVideoElement | null>; localRef: React.RefObject<HTMLVideoElement | null>;
+    cameraOn: boolean; theirVideo: boolean; onCamera: () => void;
+    /** "25:00 left" on the caller's screen, or null. */
+    timeLeft: string | null; warn: boolean;
+  } | null;
 };
 
 /** Draws the call screen (or the small green bar) on the page body, above everything, so nothing covers End. */
@@ -153,7 +169,8 @@ function CallFull(p: CallScreenProps) {
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="call-name" data-call-phase={p.phase}
       className={`fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-y-auto bg-gradient-to-b ${bg} px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] text-white transition-colors duration-700`}>
-      <div className="flex w-full max-w-md items-center justify-between">
+      {p.video && <VideoLayer {...p} />}
+      <div className="relative z-10 flex w-full max-w-md items-center justify-between">
         {p.canShrink ? (
           <button type="button" onClick={p.onShrink} data-call-minimize aria-label="Make small. Keep talking while you look around."
             className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/15 px-3 text-sm font-semibold">
@@ -161,11 +178,11 @@ function CallFull(p: CallScreenProps) {
           </button>
         ) : <span />}
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80">
-          <span aria-hidden>🔒</span> FLAME PH voice call
+          <span aria-hidden>🔒</span> <span data-call-privacy>{p.video ? "FLAME PH video call" : "FLAME PH voice call"} · {CALL_PRIVACY_LABEL}</span>
         </span>
       </div>
 
-      <div className="flex flex-col items-center gap-2 text-center">
+      <div className={`relative z-10 flex flex-col items-center gap-2 text-center ${p.video?.theirVideo && connected ? "opacity-0" : ""}`}>
         <CallFace name={p.otherName} photo={p.photo} rings={ringing} />
         <h2 id="call-name" className="max-w-[18rem] truncate text-3xl font-bold">{p.otherName}</h2>
         <p aria-live="polite" className="min-h-7 text-lg tabular-nums text-white/90" data-call-status>
@@ -180,7 +197,7 @@ function CallFull(p: CallScreenProps) {
       </div>
 
       {p.phase === "incoming" ? (
-        <div className="flex w-full max-w-sm flex-col items-center gap-5">
+        <div className="relative z-10 flex w-full max-w-sm flex-col items-center gap-5">
           {p.onMessageInstead && (quick ? (
             <div role="group" aria-label="Message instead" data-call-quick className="w-full space-y-2 rounded-2xl bg-black/25 p-2">
               {CALL_QUICK_LINES.map((line) => (
@@ -199,7 +216,7 @@ function CallFull(p: CallScreenProps) {
           </div>
         </div>
       ) : p.phase === "ended" ? (
-        <div className="flex w-full max-w-xs flex-col gap-3">
+        <div className="relative z-10 flex w-full max-w-xs flex-col gap-3">
           {p.reminder && p.onCallAgain && (
             <button type="button" onClick={p.onCallAgain} data-call-again
               className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ok px-4 font-bold text-white"><CallPhoneIcon size={20} /> Call again</button>
@@ -207,11 +224,23 @@ function CallFull(p: CallScreenProps) {
           <button type="button" onClick={p.onDone} className="min-h-12 w-full rounded-full bg-white px-4 font-bold text-[#14213d]">Back to chat</button>
         </div>
       ) : (
-        <div className="w-full max-w-sm rounded-[2rem] bg-black/20 px-4 pb-4 pt-5 backdrop-blur-sm">
+        <div className="relative z-10 w-full max-w-sm rounded-[2rem] bg-black/30 px-4 pb-4 pt-5 backdrop-blur-sm">
+          {p.video?.timeLeft && connected && (
+            <p role={p.video.warn ? "alert" : undefined} data-call-time-left data-warn={p.video.warn ? "" : undefined}
+              className={`mb-3 text-center text-sm font-semibold tabular-nums ${p.video.warn ? "rounded-xl bg-amber-400 px-3 py-1.5 text-[#14213d]" : "text-white/85"}`}>
+              {p.video.warn ? `Almost time: ${p.video.timeLeft}` : p.video.timeLeft}
+            </p>
+          )}
           <div className="flex items-end justify-between">
             <RoundButton label={p.muted ? "Muted" : "Mute"} tone={p.muted ? "on" : "glass"} pressed={p.muted} disabled={!p.micReady && p.phase === "mic"} onClick={p.onMute}>
               <MicIcon off={p.muted} />
             </RoundButton>
+            {p.video && (
+              <RoundButton label={p.video.cameraOn ? "Camera on" : "Camera"} tone={p.video.cameraOn ? "on" : "glass"} pressed={p.video.cameraOn}
+                disabled={!connected} onClick={p.video.onCamera} ariaLabel={p.video.cameraOn ? "Turn camera off" : "Turn camera on"} data={{ "data-call-camera": p.video.cameraOn ? "on" : "off" }}>
+                <CameraIcon off={!p.video.cameraOn} />
+              </RoundButton>
+            )}
             <RoundButton label="End" tone="red" big onClick={p.onEnd} ariaLabel="End call"><CallPhoneIcon size={30} down /></RoundButton>
             <RoundButton label="Speaker" tone={p.speaker ? "on" : "glass"} pressed={p.speaker} onClick={p.onSpeaker}><SpeakerIcon /></RoundButton>
           </div>
@@ -249,5 +278,20 @@ function RemindBox(p: CallScreenProps) {
     <p role="status" data-call-remind={r} className="max-w-[20rem] rounded-2xl bg-black/25 px-3 py-2 text-sm font-semibold">
       {r === "sent" ? "✓ " : ""}{reminderNote(r, p.otherName)}
     </p>
+  );
+}
+
+/** Step 15: the video boxes. Their picture fills the screen while their camera is on; mine is a small mirror in the
+ *  corner while my camera is on. Both start off. The sound plays from the call's hidden player, so these are muted. */
+function VideoLayer(p: CallScreenProps) {
+  const v = p.video;
+  if (!v) return null;
+  return (
+    <>
+      <video ref={v.remoteRef} autoPlay playsInline muted data-call-their-video={v.theirVideo ? "on" : "off"}
+        className={`absolute inset-0 size-full bg-black object-cover ${v.theirVideo && p.phase === "connected" ? "" : "hidden"}`} />
+      <video ref={v.localRef} autoPlay playsInline muted data-call-my-video={v.cameraOn ? "on" : "off"} aria-label="Your camera"
+        className={`absolute right-3 top-[max(4rem,calc(env(safe-area-inset-top)+3.5rem))] z-20 aspect-[3/4] w-28 -scale-x-100 rounded-2xl border-2 border-white/70 bg-black object-cover shadow-lg sm:w-36 ${v.cameraOn ? "" : "hidden"}`} />
+    </>
   );
 }
