@@ -42,6 +42,9 @@ test("points: the existing 50-per-friend rule, explained in plain words; no new 
   assert.doesNotMatch(comp, /\b100 points\b/);
   const rewards = read("src/app/account/rewards/page.tsx");
   assert.match(rewards, /id="points-tips"/);
-  assert.match(rewards, /\.eq\("referred_by", uid\)/);
-  assert.match(rewards, /email_confirmed_at/);
+  // The friends list is shared with My links since 28 Dec 2026.
+  assert.match(rewards, /invitedFriends\(user\.id\)/);
+  const friends = read("src/lib/invited-friends.ts");
+  assert.match(friends, /\.eq\("referred_by", uid\)/);
+  assert.match(friends, /email_confirmed_at/);
 });

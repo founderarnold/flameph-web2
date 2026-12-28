@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
+import { RealEstatePartnerNote } from "@/components/real-estate/RealEstatePartnerNote";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
@@ -27,7 +28,7 @@ export default async function SellPropertyPage() {
       </Section>
       <Section id="form" className="scroll-mt-20 !pt-0">
         <div className="mx-auto max-w-3xl">
-          <SubmissionForm def={FORMS["real-estate-seller"]} context={{ source: "Real Estate for MSMEs — Sell" }} {...member} />
+          <RealEstatePartnerNote who="owner" /><SubmissionForm def={FORMS["real-estate-seller"]} context={{ source: "Real Estate for MSMEs — Sell" }} {...member} />
           <p className="mt-4 text-sm text-muted">Your details are private. They are used only to review your property and are not displayed publicly.</p>
         </div>
       </Section>

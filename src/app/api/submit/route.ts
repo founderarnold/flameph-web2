@@ -7,6 +7,7 @@ import { clientIpHash } from "@/lib/request";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { REAL_ESTATE_REFERENCE_TABLES } from "@/lib/real-estate-admin";
+import { RE_PARTNER } from "@/lib/real-estate-partner";
 import { refreshMemberShell } from "@/lib/member-shell-cache";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
   const savedType = def.saveAs ?? def.type;
   const { data: saved, error } = await admin.from("submissions").insert({
     type: savedType, name: name ?? null, email: email ?? null, mobile: mobile ?? null,
-    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
+    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...(def.notificationAudience === "real-estate" ? { handled_by: RE_PARTNER } : {}), ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
   }).select("id").single();
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page

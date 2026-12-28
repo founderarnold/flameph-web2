@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
+import { RealEstatePartnerNote } from "@/components/real-estate/RealEstatePartnerNote";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
@@ -27,7 +28,7 @@ export default async function ReferSellerPage() {
       </Section>
       <Section id="form" className="scroll-mt-20 !pt-0">
         <div className="mx-auto max-w-3xl">
-          <SubmissionForm def={FORMS["real-estate-seller-referral"]} context={{ source: "Real Estate for MSMEs — Refer a seller" }} {...member} />
+          <RealEstatePartnerNote who="owner" /><SubmissionForm def={FORMS["real-estate-seller-referral"]} context={{ source: "Real Estate for MSMEs — Refer a seller" }} {...member} />
           <p className="mt-4 text-sm text-muted">The owner&apos;s details are private. They are used only for this referral and are not displayed publicly.</p>
         </div>
       </Section>

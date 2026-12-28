@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { ShareInvite } from "@/components/MenuInstallShare";
-import { createAdminClient } from "@/lib/supabase/server";
+import { invitedFriends } from "@/lib/invited-friends";
 import { POINTS } from "@/lib/growth";
 import { mediaUrl } from "@/lib/content";
 import { Notice } from "@/components/ui";
@@ -79,7 +79,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
     { name: "Growth Climber", rule: "Reach 5 milestones", got: n.milestone >= 5 },
     { name: "Bayanihan Buyer", rule: "Join a buy-together deal", got: n.deal >= 1 },
   ];
-  const friends = await invitedFriends(user.id);
+  const friends = (await invitedFriends(user.id)) ?? [];
 
   return (
     <div className="max-w-3xl space-y-8">
@@ -159,6 +159,7 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
             ))}
           </ul>
         )}
+        {friends.some((f) => f.counted) && <Link href="/account/links#friends" className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary underline">Send them a thank you message</Link>}
       </section>
 
       <section id="points-tips" className="card scroll-mt-24 p-5" data-points-tips>
@@ -257,17 +258,4 @@ export default async function Rewards({ searchParams }: { searchParams: Promise<
       <p className="text-sm text-muted">See also your <Link href="/account/growth" className="underline">Growth path</Link>.</p>
     </div>
   );
-}
-
-/** Friends who joined with this member's link (profiles.referred_by, set at sign-up). Read with the server key, only rows
- *  pointing at this signed-in member; shows a first name only. "Counted" = email confirmed, the same rule as my_referrals(). */
-async function invitedFriends(uid: string): Promise<{ name: string; joined: string; counted: boolean }[]> {
-  const admin = createAdminClient();
-  if (!admin) return [];
-  const { data } = await admin.from("profiles").select("id, full_name, created_at").eq("referred_by", uid).order("created_at", { ascending: false }).limit(50);
-  const rows = (data ?? []) as { id: string; full_name: string | null; created_at: string }[];
-  return Promise.all(rows.map(async (r) => {
-    const { data: u } = await admin.auth.admin.getUserById(r.id).catch(() => ({ data: null }));
-    return { name: r.full_name?.trim().split(/\s+/)[0] || "A new member", joined: r.created_at, counted: !!u?.user?.email_confirmed_at };
-  }));
 }
