@@ -42,7 +42,7 @@ export default async function AdminProperties({ searchParams }: { searchParams: 
             {ready && !partner.business_id && <p className="mt-1 text-[15px] font-semibold">No Mapiles business page is chosen yet, so questions go to the property form and not to chat.</p>}
             <Link href={`${BASE}/partner`} className="inline-flex min-h-11 items-center font-bold text-primary underline">{ready ? "Change broker details" : "Fill in broker details"}</Link>
           </section>
-          {rows.length === 0 && <p className="card p-5 text-muted">No properties yet. Press &ldquo;Add a property&rdquo; to start. It is saved as a draft first.</p>}
+          {rows.length === 0 && <p className="card p-5 text-muted">No properties yet. Press &ldquo;Add a property&rdquo;, then paste a mapiles.ai link or type it in. It is saved as a draft first.</p>}
           <ul className="grid gap-3 xl:grid-cols-2">
             {rows.map((p) => {
               const late = p.status === "live" && needsCheck(p.checked_on, today);
@@ -56,6 +56,7 @@ export default async function AdminProperties({ searchParams }: { searchParams: 
                     <p className="text-sm text-muted">{p.code} · <b className={p.status === "live" ? "text-ok" : ""}>{PROPERTY_STATUS[p.status]}</b></p>
                     <p className="font-bold leading-snug [overflow-wrap:anywhere]">{p.title}</p>
                     <p className="text-sm text-muted">{priceText(p)} · {placeText(p)}</p>
+                    {p.status === "draft" && p.facts?.source && <p className="mt-1 text-sm font-semibold text-warn">Copied from mapiles.ai. Check it, then put it on the website.</p>}
                     {late && <p className="mt-1 text-sm font-semibold text-danger">Not checked in the last {CHECK_DAYS} days. Share is off until it is checked.</p>}
                     <div className="flex flex-wrap items-center gap-x-4">
                       <Link href={`${BASE}/${p.id}`} className="inline-flex min-h-11 items-center font-bold text-primary underline" aria-label={`Open ${p.title}`}>Open</Link>

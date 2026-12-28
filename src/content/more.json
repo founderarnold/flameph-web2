@@ -54,6 +54,7 @@
         { "label": "Sell or lease out a property", "href": "/real-estate-for-msmes/sell-property" },
         { "label": "Refer a property owner", "href": "/real-estate-for-msmes/refer-seller" },
         { "label": "My property requests", "href": "/account/property-requests" },
+        { "label": "Mapiles properties for partners", "href": "/account/mapiles-properties" },
         { "label": "Real estate referral partners", "href": "/real-estate-for-msmes/referral-partner" },
         { "label": "Real estate careers", "href": "/real-estate-for-msmes/careers" }
       ]

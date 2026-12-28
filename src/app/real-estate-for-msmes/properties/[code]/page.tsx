@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BrokerNote } from "@/components/real-estate/BrokerNote";
+import { CopyToStorefront } from "@/components/real-estate/CopyToStorefront";
 import { InquireInChat } from "@/components/real-estate/InquireInChat";
 import { PropertyCard } from "@/components/real-estate/PropertyCard";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
@@ -11,8 +12,9 @@ import { ShareAction } from "@/components/share/ShareAction";
 import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/content";
 import { OFFERS, PROPERTIES_PATH, PROPERTY_FACTS, dayText, needsCheck, placeText, priceText, propertyCaptions, propertyPath, sqm } from "@/lib/properties";
-import { getPartner, liveProperties, propertyByCode } from "@/lib/properties-server";
+import { getPartner, isPropertyPartner, liveProperties, propertyByCode } from "@/lib/properties-server";
 import { PROPERTY_FORM_PATH } from "@/lib/real-estate-links";
+import { createAdminClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ code: string }> };
 
@@ -35,6 +37,8 @@ export default async function PropertyPage({ params }: Props) {
   const [{ user }, partner, live] = await Promise.all([getSession(), getPartner(), liveProperties()]);
   const gone = p.status !== "live";
   const old = needsCheck(p.checked_on);
+  const db = user && !gone ? createAdminClient() : null;
+  const canCopy = db && user ? await isPropertyPartner(db, user.id) : false;
   const others = live.filter((x) => x.code !== p.code).sort((a, b) => Number(b.property_type === p.property_type) - Number(a.property_type === p.property_type)).slice(0, 3);
   const facts: [string, string][] = [
     ["Kind of property", p.property_type],
@@ -98,6 +102,7 @@ export default async function PropertyPage({ params }: Props) {
                 <Link href={ask} className="btn btn-primary mt-3 min-h-12 w-full">Send a question</Link></div>
             ))}
             {share && <ShareAction path={propertyPath(p.code)} title={p.title} captions={propertyCaptions(p)} heading="Share this property" className="btn btn-outline min-h-12 w-full max-lg:hidden" />}
+            {canCopy && <CopyToStorefront code={p.code} from={propertyPath(p.code)} />}
             <BrokerNote partner={partner} />
           </div>
         </div>
