@@ -52,7 +52,7 @@ const mobile: Field = { name: "mobile", label: "Mobile number", type: "tel", pla
 const city: Field = { name: "city", label: "City / Municipality", required: true };
 const province: Field = { name: "province", label: "Province", required: true };
 const PROPERTY_TYPES = ["Commercial space", "Commercial lot", "Office", "Warehouse", "Commissary", "Production facility", "Raw land", "Residential property", "Agricultural property", "Investment property", "Micro-fulfillment location", "Other"];
-const propertyForwarding: Field = { name: "partner_forwarding_consent", label: "I agree that FLAME PH may forward this to its designated real-estate/property partner for assistance.", type: "checkbox", required: true };
+const propertyForwarding: Field = { name: "partner_forwarding_consent", label: "I agree that FLAME PH may forward this to its real estate partner, Mapiles Realty Corporate H, for assistance.", type: "checkbox", required: true };
 const org: Field = { name: "organization", label: "Organization / Business (if any)" };
 const message = (label = "Message", required = true): Field => ({ name: "message", label, type: "textarea", required });
 
@@ -282,7 +282,7 @@ export const FORMS: Record<string, FormDef> = {
       { name: "financing", label: "Financing preference", type: "select", options: ["Cash", "Bank financing", "Pag-IBIG where applicable", "Developer financing", "Need help understanding options", "Not decided"], more: true },
       { name: "preferred_contact", label: "Preferred contact method", type: "select", options: ["Email", "Phone call", "SMS", "Messenger / Viber"], more: true },
       { name: "additional_details", label: "Other requirements", type: "textarea", placeholder: "Tell us about parking, road access, power, loading area, preferred project, or other needs.", more: true },
-      { name: "partner_forwarding_consent", label: "I agree that FLAME PH may forward this property inquiry to its designated real-estate/property partner for assistance.", type: "checkbox", required: true },
+      { name: "partner_forwarding_consent", label: "I agree that FLAME PH may forward this property inquiry to its real estate partner, Mapiles Realty Corporate H, for assistance.", type: "checkbox", required: true },
     ],
     success: "Your property requirement was received. FLAME PH or an authorized property specialist will contact you after reviewing the details.",
   },
@@ -322,7 +322,7 @@ export const FORMS: Record<string, FormDef> = {
       province, city,
       { name: "additional_details", label: "Other details", type: "textarea", placeholder: "Best time to call the owner, or anything helpful about the property." },
       { ...name, label: "Your full name" }, { ...email, label: "Your email" }, { ...mobile, label: "Your mobile number", required: true },
-      { name: "owner_permission", label: "The owner agreed that I may share their name and number with FLAME PH and its property partner, and that a specialist may contact them.", type: "checkbox", required: true },
+      { name: "owner_permission", label: "The owner agreed that I may share their name and number with FLAME PH and Mapiles Realty Corporate H, and that a specialist may contact them.", type: "checkbox", required: true },
       { name: "referral_terms", label: "I understand that this referral does not make me a broker or salesperson and does not promise any payment.", type: "checkbox", required: true },
       propertyForwarding,
     ],

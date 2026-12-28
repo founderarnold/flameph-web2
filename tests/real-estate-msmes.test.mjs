@@ -145,3 +145,12 @@ test("My property requests reads with the member's own login, and a status chang
   assert.match(actions, /row\.status !== status/);
   assert.match(actions, /url: "\/account\/property-requests"/);
 });
+
+test("Mapiles Realty Corporate H is named as the only real estate partner on every page, form and record (owner, 28 Dec 2026)", async () => {
+  const P = await load("src/lib/real-estate-partner.ts");
+  assert.equal(P.RE_PARTNER_LINE, "Mapiles Realty Corporate H is the only authorized partner of FLAME PH for real estate careers and transactions.");
+  assert.match(landing, /RE_PARTNER_LINE/);
+  for (const page of ["find-property", "sell-property", "refer-seller", "referral-partner", "careers"]) assert.match(await read(`src/app/real-estate-for-msmes/${page}/page.tsx`), /<RealEstatePartnerNote who="/, page);
+  assert.doesNotMatch(forms, /designated real-estate/, "people agree to a named company, not an unnamed partner");
+  assert.match(await read("src/app/api/submit/route.ts"), /notificationAudience === "real-estate" \? \{ handled_by: RE_PARTNER \}/);
+});

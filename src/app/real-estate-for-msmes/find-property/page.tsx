@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
+import { RealEstatePartnerNote } from "@/components/real-estate/RealEstatePartnerNote";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
@@ -27,7 +28,7 @@ export default async function FindPropertyPage({ searchParams }: { searchParams:
       </Section>
       <Section id="property-form" className="scroll-mt-20 !pt-0">
         <div className="mx-auto max-w-3xl">
-          <SubmissionForm def={FORMS["real-estate-property"]} context={{ source: "Real Estate for MSMEs" }} defaults={defaults} {...member} />
+          <RealEstatePartnerNote who="client" /><SubmissionForm def={FORMS["real-estate-property"]} context={{ source: "Real Estate for MSMEs" }} defaults={defaults} {...member} />
           <p className="mt-4 text-sm text-muted">Your contact details and budget are private. They are used only to review and respond to this inquiry and are not displayed publicly.</p>
         </div>
       </Section>

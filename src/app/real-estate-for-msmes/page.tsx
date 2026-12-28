@@ -4,6 +4,7 @@ import { EcosystemJourney } from "@/components/real-estate/EcosystemJourney";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { meta } from "@/lib/meta";
+import { RE_PARTNER_LINE } from "@/lib/real-estate-partner";
 import { careerHref, partnerHref, propertyHref } from "@/lib/real-estate-links";
 
 export const metadata = meta(
@@ -66,7 +67,7 @@ export default function RealEstateForMsmesPage() {
             <div className="mt-3 rounded-2xl border border-line bg-white p-2 sm:p-4">
               <Image src="/partners/mapiles-realty-corporate-h.png" alt="Mapiles Realty Corporate H" width={560} height={560} priority className="mx-auto h-auto max-h-24 w-auto object-contain sm:max-h-72" />
             </div>
-            <p className="mt-3 text-sm leading-6 text-muted"><strong>Real Estate &amp; Property Solutions Partner in the FLAME PH Ecosystem.</strong> FLAME PH and Mapiles Realty remain independent organizations.</p>
+            <p className="mt-3 text-sm leading-6 text-muted"><strong data-real-estate-partner>{RE_PARTNER_LINE}</strong> Clients, property owners, referral partners and career applicants who join here are all handled by their team. FLAME PH and Mapiles Realty remain independent organizations.</p>
           </aside>
         </div>
       </section>
