@@ -9,6 +9,9 @@
 --   e8 + e9 pilot members who chat      e10 friend who closed their account
 
 begin;
+
+-- True once 0080 (paid video and group call rules) is in this copy; a few lock checks read differently after it.
+create or replace function pg_temp.has0080() returns boolean language sql security definer as $$ select exists (select 1 from public.settings where key = 'paid_call_rules') $$;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, created_at)
 select ('00000000-0000-0000-0000-00000075' || lpad(x, 4, '0'))::uuid, 'e' || x || '75@x.test', now(), '{}', now() - interval '30 days'
 from unnest(array['e1','e2','e3','e4','e5','e6','e7','e8','e9','e10']) x;
@@ -123,7 +126,10 @@ reset role; select pg_temp.set_switch('voice_calls', 'everyone'); set local role
 
 -- I. Video stays locked.
 reset role; select pg_temp.set_switch('video_calls', 'everyone'); set local role authenticated;
-select pg_temp.expect('e1', pg_temp.chat('e1','e2'), 'video', 'calls_off', 'I1 video calls stay off, even for friends, even if the row says Everyone');
+-- From 0080 a saved "everyone" means "paid members", and e1 is on Free, so the answer is not_paid (0080 tests the rest).
+select pg_temp.expect('e1', pg_temp.chat('e1','e2'), 'video',
+  case when pg_temp.has0080() then 'not_paid' else 'calls_off' end,
+  'I1 video calls stay off, even for friends, even if the row says Everyone (from 0080: Free members get not_paid)');
 select pg_temp.expect('e1', pg_temp.chat('e1','e2'), 'group', 'calls_off', 'I2 any other call type is refused');
 
 -- J. Not signed in.
@@ -139,7 +145,7 @@ select pg_temp.ok(pg_temp.works($$insert into public.calls (conversation_id, cal
 select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id) values (pg_temp.chat('e1','e2'), pg_temp.uid('e2'), pg_temp.uid('e1'))$$, 'call_not_yours'), 'K2 nobody can start a call in someone else''s name');
 select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id) values (pg_temp.chat('e1','e4'), pg_temp.uid('e1'), pg_temp.uid('e4'))$$, 'call_not_accepted'), 'K3 request not accepted: refused');
 select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id) values (pg_temp.chat('e1','e6'), pg_temp.uid('e1'), pg_temp.uid('e6'))$$, 'call_unavailable'), 'K4 suspended member: refused');
-select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id, kind) values (pg_temp.chat('e1','e2'), pg_temp.uid('e1'), pg_temp.uid('e2'), 'video')$$, 'feature_paused'), 'K5 video: refused');
+select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id, kind) values (pg_temp.chat('e1','e2'), pg_temp.uid('e1'), pg_temp.uid('e2'), 'video')$$, case when pg_temp.has0080() then 'call_not_paid' else 'feature_paused' end), 'K5 video: refused (from 0080: refused for a Free member)');
 select pg_temp.set_switch('voice_calls', 'off');
 select pg_temp.ok(pg_temp.refused($$insert into public.calls (conversation_id, caller_id, callee_id) values (pg_temp.chat('e1','e2'), pg_temp.uid('e1'), pg_temp.uid('e2'))$$, 'feature_paused'), 'K6 calls switched off: refused');
 insert into public.member_blocks (blocker_id, blocked_id) values (pg_temp.uid('e2'), pg_temp.uid('e1'));

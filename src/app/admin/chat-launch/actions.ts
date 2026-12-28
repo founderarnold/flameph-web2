@@ -2,7 +2,7 @@
 import { revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
-import { chatModes, isPilotSite, modesFromForm } from "@/lib/chat-switches";
+import { chatModes, isPilotSite, modesFromForm, paidRulesReady } from "@/lib/chat-switches";
 
 // Admin > Chat launch (0073). Founder and admins only. Every change is written to the audit log with the value before.
 // These read and write the switch row and the pilot roster (with the server key, like every admin screen); they never
@@ -12,7 +12,10 @@ import { chatModes, isPilotSite, modesFromForm } from "@/lib/chat-switches";
 export async function saveChatSwitches(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
   const { data: before } = await ctx.db.from("settings").select("value").eq("key", "chat_switches").maybeSingle();
-  const value = modesFromForm((n) => fd.get(n), chatModes(before?.value));
+  // Video and group calls can be saved as Pilot or Paid members only once database update 0080 is live.
+  const { data: rules } = await ctx.db.from("settings").select("value").eq("key", "paid_call_rules").maybeSingle();
+  const paidReady = paidRulesReady({ paid_call_rules: rules?.value });
+  const value = modesFromForm((n) => fd.get(n), chatModes(before?.value, paidReady), paidReady);
   const { error } = await ctx.db.from("settings").upsert({ key: "chat_switches", value, is_public: true, updated_at: new Date().toISOString() });
   if (error) redirect("/admin/chat-launch?saved=error#switches");
   await ctx.audit("chat_switches", "settings", "chat_switches", { before: before?.value ?? null, after: value });

@@ -6,7 +6,12 @@
 // No server-only imports here (used by tests and by client components).
 
 export const CHAT_MODES = ["off", "pilot", "everyone"] as const;
-export type ChatMode = (typeof CHAT_MODES)[number];
+/**
+ * Video and group calls (0080, Step 15) have their own choices: Off, Pilot (pilot list AND paid) or "paid" (every paid
+ * member, on by itself, no sign-up). "Everyone" is never possible for them; a stored "everyone" reads as "paid".
+ */
+export const PAID_MODES = ["off", "pilot", "paid"] as const;
+export type ChatMode = (typeof CHAT_MODES)[number] | (typeof PAID_MODES)[number];
 
 /** The switches, in phase order. `off` says, in plain words, what members get while it is off. */
 export const CHAT_SWITCHES = {
@@ -32,12 +37,23 @@ export const CALL_SWITCHES = {
   call_browser_help: { phase: "Phase 7 · Calls", label: "Browser help card when a call can't start (Facebook/Messenger browser, microphone off, no internet)", off: "A one-line note instead: \"Calls don't work in this browser. Open FLAME PH in Chrome or Safari.\"", note: "Built (Step 9). Shows Open FLAME PH CHAT, Copy link, the app's \"Open in browser\" steps and Continue messaging, in English and Filipino. Never redirects by itself.", locked: false },
   quick_inbox: { phase: "Phase 7 · Calls", label: "Quick inbox: quick reply and Call from the Messages list, and \"Message\"/\"Call\" links from MarketplacePH, NegosyoDepot and Manager's Pizza", off: "Messages works as before. The partner sites show no FLAME PH Message or Call links.", note: "Built (Step 10). The links open the FLAME PH chat with the same person, using their FLAME PH sign-in. Calls never start by themselves.", locked: false },
   full_chat_app: { phase: "Phase 7 · Calls", label: "Full chat app at chat.flameph.org (same sign-in, same chats)", off: "chat.flameph.org shows a short \"coming soon\" page with a link back to Messages. flameph.org/messages works as before.", note: "Built (Step 11). Needs chat.flameph.org added in Vercel first (see docs/CHAT_LAUNCH.md section 11). It is the same site and the same chats, never a copy.", locked: false },
-  video_calls: { phase: "Phase 7 · Higher tier", label: "Video calls", off: "Voice only. The camera never turns on.", note: "Locked until you approve the higher-tier rules and the cost (plan Step 15).", locked: true },
-  group_calls: { phase: "Phase 7 · Higher tier", label: "Group calls", off: "One-to-one calls only.", note: "Locked until you approve the higher-tier rules and the cost (plan Step 15).", locked: true },
+  video_calls: { phase: "Phase 7 · Paid members", label: "Video calls (camera always starts off)", off: "Voice only. The camera never turns on.", note: "Rules approved 28 Dec 2026: only for paid members (Starter to Champion), 30-minute calls (60 for Pro and Champion), monthly minutes per tier. \"Paid members\" turns it on by itself for every paid member. The video call screen comes in the next step, so keep this Off until then.", locked: true, paid: true },
+  group_calls: { phase: "Phase 7 · Paid members", label: "Group calls (2 to 5 people)", off: "One-to-one calls only.", note: "Same rules as video calls. Only the person who starts the call must be paid; people they invite may be on Free. The group call screen comes in a later step, so keep this Off until then.", locked: true, paid: true },
 } as const;
 export type CallSwitchName = keyof typeof CALL_SWITCHES;
 export const CALL_SWITCH_NAMES = Object.keys(CALL_SWITCHES) as CallSwitchName[];
-export const isLockedSwitch = (k: SwitchName) => k in CALL_SWITCHES && CALL_SWITCHES[k as CallSwitchName].locked;
+/** Video and group calls: paid members only (0080). */
+export const isPaidSwitch = (k: SwitchName) => k in CALL_SWITCHES && "paid" in CALL_SWITCHES[k as CallSwitchName];
+/**
+ * Locked switches can't be turned on. Video and group calls are locked until database update 0080 is live (`paidReady`:
+ * the public "paid_call_rules" settings row exists); after that they can be Off, Pilot or Paid members.
+ */
+export const isLockedSwitch = (k: SwitchName, paidReady = false) =>
+  k in CALL_SWITCHES && CALL_SWITCHES[k as CallSwitchName].locked && !(paidReady && isPaidSwitch(k));
+/** True once 0080 is live: the settings include the "paid_call_rules" row. */
+export const paidRulesReady = (settings: Record<string, unknown> | null | undefined) => isObj(settings?.paid_call_rules);
+/** The choices the admin screen shows for a switch. */
+export const modesFor = (k: SwitchName): readonly ChatMode[] => (isPaidSwitch(k) ? PAID_MODES : CHAT_MODES);
 
 /** Every switch on the admin screen: the chat phases, then the calls. */
 export type SwitchName = ChatSwitchName | CallSwitchName;
@@ -53,28 +69,46 @@ export const DEFAULT_CHAT_MODES: ChatModes = {
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const isMode = (v: unknown): v is ChatMode => typeof v === "string" && (CHAT_MODES as readonly string[]).includes(v);
+/** A stored value as this switch's mode, the same way the database reads it (chat_switch_mode); null = not a mode. */
+function modeOf(k: SwitchName, v: unknown): ChatMode | null {
+  if (typeof v !== "string") return null;
+  if (isPaidSwitch(k)) return v === "everyone" ? "paid" : (PAID_MODES as readonly string[]).includes(v) ? (v as ChatMode) : null;
+  return (CHAT_MODES as readonly string[]).includes(v) ? (v as ChatMode) : null;
+}
 
-/** Read the stored row safely, the same way the database does (chat_switch_mode). Locked switches always read "off". */
-export function chatModes(v: unknown): ChatModes {
+/** Read the stored row safely, the same way the database does (chat_switch_mode). Locked switches always read "off".
+ * Pass `paidReady` (see paidRulesReady) so video and group calls can be read once 0080 is live. */
+export function chatModes(v: unknown, paidReady = false): ChatModes {
   const raw = isObj(v) ? v : {};
   const out = { ...DEFAULT_CHAT_MODES };
-  for (const k of SWITCH_NAMES) if (isMode(raw[k]) && !isLockedSwitch(k)) out[k] = raw[k];
+  for (const k of SWITCH_NAMES) { const m = modeOf(k, raw[k]); if (m && !isLockedSwitch(k, paidReady)) out[k] = m; }
   return out;
 }
 
 export const anyPilot = (m: ChatModes) => SWITCH_NAMES.some((k) => m[k] === "pilot");
 
-/** What this member gets: "everyone" = on, "pilot" = on only for a pilot member, "off" = off. */
-export function switchesFor(m: ChatModes, isPilot: boolean): ChatSwitchesOn {
-  return Object.fromEntries(SWITCH_NAMES.map((k) => [k, m[k] === "everyone" || (m[k] === "pilot" && isPilot)])) as ChatSwitchesOn;
+/** True when a switch needs to know whether the member is paid (video or group calls set to Pilot or Paid members). */
+export const anyPaid = (m: ChatModes) => SWITCH_NAMES.some((k) => isPaidSwitch(k) && m[k] !== "off");
+
+/** What this member gets: "everyone" = on, "pilot" = on only for a pilot member, "off" = off. Video and group calls
+ * also need a paid member ("paid" = every paid member; "pilot" = pilot AND paid), as the database checks. */
+export function switchesFor(m: ChatModes, isPilot: boolean, isPaid = false): ChatSwitchesOn {
+  return Object.fromEntries(SWITCH_NAMES.map((k) => {
+    if (isPaidSwitch(k)) return [k, isPaid && (m[k] === "paid" || (m[k] === "pilot" && isPilot))];
+    return [k, m[k] === "everyone" || (m[k] === "pilot" && isPilot)];
+  })) as ChatSwitchesOn;
 }
 
 /** The value saved by the admin form: only known switches and modes; anything else keeps its current value. Locked
  * switches are always saved as "off", whatever the form sends. */
-export function modesFromForm(get: (name: string) => unknown, current: ChatModes): ChatModes & { version: 1 } {
+export function modesFromForm(get: (name: string) => unknown, current: ChatModes, paidReady = false): ChatModes & { version: 1 } {
   const out = { ...current };
-  for (const k of SWITCH_NAMES) { const v = get(`sw_${k}`); if (isMode(v)) out[k] = v; if (isLockedSwitch(k)) out[k] = "off"; }
+  for (const k of SWITCH_NAMES) {
+    const v = get(`sw_${k}`);
+    const m = v === "everyone" && isPaidSwitch(k) ? null : modeOf(k, v); // never save "everyone" for a paid switch
+    if (m) out[k] = m;
+    if (isLockedSwitch(k, paidReady)) out[k] = "off";
+  }
   return { version: 1, ...out };
 }
 

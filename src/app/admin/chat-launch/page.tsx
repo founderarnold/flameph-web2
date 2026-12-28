@@ -2,7 +2,8 @@ import Link from "next/link";
 import { adminContext } from "@/lib/admin/guard";
 import { Notice } from "@/components/ui";
 import {
-  CALL_SWITCHES, CALL_SWITCH_NAMES, CHAT_SWITCHES, CHAT_SWITCH_NAMES, COMPLAINT_REASONS, MIN_SENDS_TO_JUDGE, PILOT_SITES, PILOT_TARGETS, chatModes,
+  CALL_SWITCHES, CALL_SWITCH_NAMES, CHAT_MODES, CHAT_SWITCHES, CHAT_SWITCH_NAMES, COMPLAINT_REASONS, MIN_SENDS_TO_JUDGE, PILOT_SITES, PILOT_TARGETS, chatModes,
+  isLockedSwitch, modesFor, paidRulesReady,
   judgeSpeed, msText, pct, type ChatMode, type PilotReport, type PilotSite, type Verdict,
 } from "@/lib/chat-switches";
 import { addPilotMember, removePilotMember, resetChatSwitches, saveChatSwitches, saveRelayCap } from "./actions";
@@ -19,7 +20,7 @@ export const metadata = { title: "Chat launch", robots: { index: false } };
 // Admin > Chat launch (FLAME PH Chat, Launch phase, 0073): the chat switches, the pilot members and the pilot numbers
 // against the owner's targets. Founder and admins only.
 
-const MODE_LABEL: Record<ChatMode, string> = { off: "Off", pilot: "Pilot only", everyone: "Everyone" };
+const MODE_LABEL: Record<ChatMode, string> = { off: "Off", pilot: "Pilot only", everyone: "Everyone", paid: "Paid members" };
 const SAVED: Record<string, { tone: "ok" | "danger"; text: string }> = {
   "1": { tone: "ok", text: "Switches saved. Members get them on the next chat page they open; the database applies them at once." },
   reset: { tone: "ok", text: "Every chat phase is back on for everyone, measuring is off, and every call switch is off." },
@@ -55,13 +56,16 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const { db } = await adminContext(["super_admin", "admin"]);
   const pilotOnly = sp.all !== "1";
-  const [{ data: row }, roster, complaintsRes] = await Promise.all([
-    db.from("settings").select("value").eq("key", "chat_switches").maybeSingle(),
+  const [{ data: rows }, roster, complaintsRes] = await Promise.all([
+    db.from("settings").select("key, value").in("key", ["chat_switches", "paid_call_rules"]),
     db.from("chat_pilot_members").select("user_id, site, place, added_at, removed_at").order("added_at"),
     db.from("chat_pilot_events").select("id, user_id, code, note, created_at").eq("kind", "complaint").order("created_at", { ascending: false }).limit(20),
   ]);
   const ready = !roster.error;
-  const modes = chatModes(row?.value);
+  const row = (rows ?? []).find((x) => x.key === "chat_switches") ?? null;
+  // 0080 adds the "paid_call_rules" row; until then video and group calls stay locked off.
+  const paidReady = paidRulesReady(Object.fromEntries((rows ?? []).map((x) => [x.key, x.value])));
+  const modes = chatModes(row?.value, paidReady);
   // 0074 adds the four call keys to the switch row; before it, the call switches can't be saved.
   const callsReady = !!row?.value && typeof row.value === "object" && "voice_calls" in (row.value as Record<string, unknown>);
   const members = (roster.data ?? []) as Member[];
@@ -134,11 +138,12 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
           ))}
           <div id="calls" className="scroll-mt-24 space-y-3 border-t border-line pt-3">
             <h3 className="font-bold">Calls (Phase 7)</h3>
-            <p className="text-sm text-muted">All start <strong>Off</strong>. Calls are only between two people who already chat. Video and group calls are locked until you approve the higher-tier rules and the cost.</p>
+            <p className="text-sm text-muted">All start <strong>Off</strong>. Calls are only between two people who already chat. Video and group calls are only for paid members: their choices are Off, Pilot only (pilot list and paid) and <strong>Paid members</strong> (on by itself for every paid member). Never Everyone. Every call screen says &quot;Encrypted in transit&quot;.</p>
+            {!paidReady && <Notice tone="warn">Video and group calls need database update 0080 (not on yet). Until then they stay locked Off.</Notice>}
             {!callsReady && <Notice tone="warn">These need database update 0074 (not on yet). Until then every call switch stays off.</Notice>}
             {CALL_SWITCH_NAMES.map((k) => (
               <SwitchRow key={k} name={k} phase={CALL_SWITCHES[k].phase} label={CALL_SWITCHES[k].label} off={CALL_SWITCHES[k].off} note={CALL_SWITCHES[k].note}
-                mode={modes[k]} disabled={!ready || !callsReady} locked={CALL_SWITCHES[k].locked} />
+                mode={modes[k]} disabled={!ready || !callsReady} locked={isLockedSwitch(k, paidReady)} modes={modesFor(k)} />
             ))}
           </div>
           <button className="btn btn-primary min-h-12 w-full sm:w-auto" disabled={!ready}>Save switches</button>
@@ -321,8 +326,8 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
   );
 }
 
-function SwitchRow({ name, phase, label, off, note, mode, disabled, locked = false }: {
-  name: string; phase: string; label: string; off: string; note?: string; mode: ChatMode; disabled: boolean; locked?: boolean;
+function SwitchRow({ name, phase, label, off, note, mode, disabled, locked = false, modes = CHAT_MODES }: {
+  name: string; phase: string; label: string; off: string; note?: string; mode: ChatMode; disabled: boolean; locked?: boolean; modes?: readonly ChatMode[];
 }) {
   return (
     <fieldset className={`rounded-xl border p-3 ${locked ? "border-dashed border-line bg-bg-soft" : "border-line"}`}>
@@ -331,7 +336,7 @@ function SwitchRow({ name, phase, label, off, note, mode, disabled, locked = fal
       <p className="mt-1 text-sm text-muted"><strong>When off:</strong> {off}</p>
       {note && <p className="mt-1 text-sm">{note}</p>}
       <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
-        {(["off", "pilot", "everyone"] as const).map((m) => (
+        {modes.map((m) => (
           <label key={m} className={`flex min-h-12 items-center justify-center rounded-xl border border-line px-1 text-center text-sm font-semibold leading-tight has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-flame ${locked && m !== "off" ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
             <input type="radio" name={`sw_${name}`} value={m} defaultChecked={(locked ? "off" : mode) === m} className="sr-only" disabled={disabled || (locked && m !== "off")} />
             {MODE_LABEL[m]}

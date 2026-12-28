@@ -19,7 +19,7 @@ test("members use mobile cards and a fixed-width scrollable desktop table", () =
   const syncedScroll = read("src/components/admin/SyncedTableScroll.tsx");
   assert.match(members, /lg:hidden/);
   assert.match(members, /SyncedTableScroll label="Members table"/);
-  assert.match(members, /min-w-\[1120px\]/);
+  assert.match(members, /min-w-\[1240px\]/); // 1240 since Step 15 added the tier control column
   assert.match(members, /break-all/);
   assert.match(syncedScroll, /admin-table-scroll-top/);
   assert.match(syncedScroll, /admin-table-sticky-controls/);
