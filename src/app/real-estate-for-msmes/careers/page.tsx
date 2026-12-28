@@ -3,6 +3,7 @@ import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclai
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
+import { memberForm } from "@/lib/form-prefill";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 import { careerDefaults } from "@/lib/real-estate-links";
@@ -18,7 +19,8 @@ const ROLES = [
 ];
 
 export default async function CareersPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
-  const defaults = careerDefaults((await searchParams).role);
+  const [sp, member] = await Promise.all([searchParams, memberForm("/real-estate-for-msmes/careers", true)]);
+  const defaults = careerDefaults(sp.role);
   return (
     <>
       <RealEstateNav />
@@ -32,7 +34,7 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
           {["Initial screening", "Interview or orientation if required", "Training and document verification", "Appropriate agreement and accreditation before activation"].map((step, index) => <li key={step} className="card p-4"><span className="font-extrabold text-flame-strong">Step {index + 1}</span><p className="mt-2 font-bold">{step}</p></li>)}
         </ol>
       </Section>
-      <Section id="apply" className="scroll-mt-20 !pt-0"><div className="mx-auto max-w-3xl"><SubmissionForm def={FORMS["real-estate-career"]} context={{ source: "Real Estate for MSMEs — Careers" }} defaults={defaults} /></div></Section>
+      <Section id="apply" className="scroll-mt-20 !pt-0"><div className="mx-auto max-w-3xl"><SubmissionForm def={FORMS["real-estate-career"]} context={{ source: "Real Estate for MSMEs — Careers" }} defaults={defaults} {...member} /></div></Section>
       <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><span className="text-muted">Need property instead? </span><Link className="inline-flex min-h-11 items-center font-bold text-primary underline" href="/real-estate-for-msmes/find-property">Submit a property requirement</Link></p></Section>
     </>
   );

@@ -49,6 +49,9 @@
         { "label": "Share and earn campaigns", "href": "/account/rewards/sponsor" },
         { "label": "Real Estate for MSMEs", "href": "/real-estate-for-msmes" },
         { "label": "Find a property", "href": "/real-estate-for-msmes/find-property" },
+        { "label": "Sell or lease out a property", "href": "/real-estate-for-msmes/sell-property" },
+        { "label": "Refer a property owner", "href": "/real-estate-for-msmes/refer-seller" },
+        { "label": "My property requests", "href": "/account/property-requests" },
         { "label": "Real estate referral partners", "href": "/real-estate-for-msmes/referral-partner" },
         { "label": "Real estate careers", "href": "/real-estate-for-msmes/careers" }
       ]

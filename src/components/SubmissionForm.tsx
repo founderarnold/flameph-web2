@@ -5,10 +5,12 @@ import { MULTI_SEPARATOR, type FormDef } from "@/lib/forms";
 import { Turnstile } from "@/components/Turnstile";
 
 /** Renders any form from lib/forms. Drafts are saved locally so a dropped connection doesn't lose typing. */
+/** `prefill` fills text boxes with what a signed-in member already told us; `track` is where they follow it; `loginHref` invites visitors to log in first. */
 /** `defaults` pre-fills fields, e.g. the award picked on the home page (?award=). Only allowed option values are used. */
-export function SubmissionForm({ def, context, title, compact = false, doneHref, defaults }: { def: FormDef; context?: Record<string, string>; title?: string; compact?: boolean; doneHref?: string; defaults?: Record<string, string> }) {
+export function SubmissionForm({ def, context, title, compact = false, doneHref, defaults, prefill, track, loginHref }: { def: FormDef; context?: Record<string, string>; title?: string; compact?: boolean; doneHref?: string; defaults?: Record<string, string>; prefill?: Record<string, string>; track?: { href: string; label: string }; loginHref?: string }) {
   const key = `flameph-draft:${def.type}:${context?.event_id ?? ""}`;
   const formRef = useRef<HTMLFormElement>(null);
+  const moreRef = useRef<HTMLDetailsElement>(null);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
@@ -43,7 +45,10 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
       const saved = JSON.parse(localStorage.getItem(key) || "null") as Record<string, string> | null;
       if (!saved || !formRef.current) return;
       for (const [k, v] of Object.entries(saved)) {
-        if (picked(def.fields.find((f) => f.name === k))) continue;
+        const field = def.fields.find((f) => f.name === k);
+        if (picked(field)) continue;
+        if (!v && prefill?.[k]) continue; // an old, empty draft does not wipe what the member already told us
+        if (v && field?.more && moreRef.current) moreRef.current.open = true;
         if (multiNames.includes(k)) {
           const ticked = String(v).split(MULTI_SEPARATOR);
           formRef.current.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][name="${k}"]`).forEach((box) => { box.checked = ticked.includes(box.value); });
@@ -99,72 +104,92 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
         <p className="mt-1">{def.success}</p>
         {reference && <p className="mt-3 rounded-xl bg-card p-3" data-form-reference>Your reference number: <b className="font-mono [overflow-wrap:anywhere]">{reference}</b><span className="block text-sm text-muted">Keep it. Mention it when you follow up.</span></p>}
         <p className="mt-2 text-sm text-muted">A confirmation has been sent to your email.</p>
+        {track && <Link href={track.href} className="btn btn-primary mt-4 w-full sm:w-auto">{track.label}</Link>}
         {doneHref && <Link href={doneHref} className="btn btn-primary mt-4 w-full">Back to feed</Link>}
       </div>
     );
   }
 
+  const renderField = (f: FormDef["fields"][number]) => {
+      const id = `${def.type}-${f.name}`;
+      const sectionIndex = f.section ? def.fields.filter((x) => x.section).indexOf(f) + 1 : 0;
+      const heading = f.section ? (
+        <h3 className={`text-lg font-extrabold ${sectionIndex > 1 ? "border-t border-line pt-5" : ""}`}>
+          {sectionCount > 1 && <span className="block text-sm font-bold text-flame-strong">Step {sectionIndex} of {sectionCount}</span>}
+          {f.section}
+        </h3>
+      ) : null;
+      const optional = def.markOptional && !f.required && f.type !== "checkbox" ? <span className="font-normal text-muted"> (optional)</span> : null;
+      const field = (() => {
+      if (f.type === "multi") {
+        return (
+          <fieldset>
+            <legend className="label">{f.label}{f.required ? <span className="text-flame-strong" aria-hidden> *</span> : optional}</legend>
+            {f.help && <p className="mb-2 text-sm text-muted">{f.help}</p>}
+            <div className="grid gap-x-3 sm:grid-cols-2">
+              {f.options?.map((o, i) => (
+                <label key={o} htmlFor={`${id}-${i}`} className="flex min-h-[44px] items-center gap-2">
+                  <input id={`${id}-${i}`} name={f.name} type="checkbox" value={o} className="h-5 w-5 shrink-0" />
+                  <span>{o}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      }
+      if (f.type === "checkbox") {
+        return (
+          <label htmlFor={id} className="flex min-h-11 items-start gap-2 py-1">
+            <input id={id} name={f.name} type="checkbox" value="yes" required={f.required} className="mt-1 h-5 w-5 shrink-0" />
+            <span>{f.label}{f.required && <span className="text-flame-strong"> *</span>}
+              {f.link && <> <a href={f.link.href} target="_blank" rel="noopener" className="font-semibold text-primary underline">{f.link.text}<span className="sr-only"> (opens a new tab)</span></a></>}</span>
+          </label>
+        );
+      }
+      return (
+        <div>
+          <label htmlFor={id} className="label">{f.label}{f.required ? <span className="text-flame-strong" aria-hidden> *</span> : optional}</label>
+          {f.type === "textarea" ? (
+            <textarea id={id} name={f.name} required={f.required} placeholder={f.placeholder} rows={4} maxLength={4000} className="input" />
+          ) : f.type === "select" ? (
+            <select id={id} name={f.name} required={f.required} className="input" defaultValue={picked(f)}>
+              <option value="" disabled>Pumili…</option>
+              {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          ) : (
+            <input id={id} name={f.name} type={f.type ?? "text"} required={f.required} placeholder={f.placeholder} maxLength={300} defaultValue={prefill?.[f.name]}
+              autoComplete={f.name === "email" ? "email" : f.name === "name" ? "name" : f.name === "mobile" ? "tel" : undefined}
+              inputMode={f.type === "tel" ? "tel" : undefined} className="input" />
+          )}
+          {f.help && <p className="mt-1 text-sm text-muted">{f.help}</p>}
+        </div>
+      );
+      })();
+      return <div key={f.name} className={`min-w-0 space-y-4 ${f.half ? "" : "sm:col-span-2"}`}>{heading}{field}</div>;
+  };
+  const visible = def.fields.filter(shown);
+  const firstMore = visible.find((f) => f.more);
+  const before = firstMore ? visible.slice(0, visible.indexOf(firstMore)) : [];
+
   return (
-    <form ref={formRef} onSubmit={onSubmit} onChange={() => { saveDraft(); readAnswers(); }} className={`card space-y-4 ${compact ? "p-4" : "p-5 sm:p-6"}`} noValidate={false}>
+    // A wrong answer inside the closed "Add more details" would stop sending with no message, so open it.
+    <form ref={formRef} onInvalidCapture={(e) => { if (moreRef.current?.contains(e.target as Node)) moreRef.current.open = true; }} onSubmit={onSubmit} onChange={() => { saveDraft(); readAnswers(); }} className={`card space-y-4 ${compact ? "p-4" : "p-5 sm:p-6"}`} noValidate={false}>
       <h2 className="text-xl font-extrabold">{title ?? def.title}</h2>
       {def.intro && <p className="text-muted">{def.intro}</p>}
-      {def.fields.filter(shown).map((f) => {
-        const id = `${def.type}-${f.name}`;
-        const sectionIndex = f.section ? def.fields.filter((x) => x.section).indexOf(f) + 1 : 0;
-        const heading = f.section ? (
-          <h3 className={`text-lg font-extrabold ${sectionIndex > 1 ? "border-t border-line pt-5" : ""}`}>
-            {sectionCount > 1 && <span className="block text-sm font-bold text-flame-strong">Step {sectionIndex} of {sectionCount}</span>}
-            {f.section}
-          </h3>
-        ) : null;
-        const optional = def.markOptional && !f.required && f.type !== "checkbox" ? <span className="font-normal text-muted"> (optional)</span> : null;
-        const field = (() => {
-        if (f.type === "multi") {
-          return (
-            <fieldset>
-              <legend className="label">{f.label}{f.required ? <span className="text-flame-strong" aria-hidden> *</span> : optional}</legend>
-              {f.help && <p className="mb-2 text-sm text-muted">{f.help}</p>}
-              <div className="grid gap-x-3 sm:grid-cols-2">
-                {f.options?.map((o, i) => (
-                  <label key={o} htmlFor={`${id}-${i}`} className="flex min-h-[44px] items-center gap-2">
-                    <input id={`${id}-${i}`} name={f.name} type="checkbox" value={o} className="h-5 w-5 shrink-0" />
-                    <span>{o}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          );
-        }
-        if (f.type === "checkbox") {
-          return (
-            <label htmlFor={id} className="flex min-h-11 items-start gap-2 py-1">
-              <input id={id} name={f.name} type="checkbox" value="yes" required={f.required} className="mt-1 h-5 w-5 shrink-0" />
-              <span>{f.label}{f.required && <span className="text-flame-strong"> *</span>}
-                {f.link && <> <a href={f.link.href} target="_blank" rel="noopener" className="font-semibold text-primary underline">{f.link.text}<span className="sr-only"> (opens a new tab)</span></a></>}</span>
-            </label>
-          );
-        }
-        return (
-          <div>
-            <label htmlFor={id} className="label">{f.label}{f.required ? <span className="text-flame-strong" aria-hidden> *</span> : optional}</label>
-            {f.type === "textarea" ? (
-              <textarea id={id} name={f.name} required={f.required} placeholder={f.placeholder} rows={4} maxLength={4000} className="input" />
-            ) : f.type === "select" ? (
-              <select id={id} name={f.name} required={f.required} className="input" defaultValue={picked(f)}>
-                <option value="" disabled>Pumili…</option>
-                {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
-            ) : (
-              <input id={id} name={f.name} type={f.type ?? "text"} required={f.required} placeholder={f.placeholder} maxLength={300}
-                autoComplete={f.name === "email" ? "email" : f.name === "name" ? "name" : f.name === "mobile" ? "tel" : undefined}
-                inputMode={f.type === "tel" ? "tel" : undefined} className="input" />
-            )}
-            {f.help && <p className="mt-1 text-sm text-muted">{f.help}</p>}
-          </div>
-        );
-        })();
-        return <div key={f.name} className="space-y-4">{heading}{field}</div>;
-      })}
+      {loginHref && <p className="rounded-xl bg-primary-soft px-3 py-2 text-sm">FLAME PH member? <Link href={loginHref} className="inline-flex min-h-11 items-center font-bold text-primary underline">Log in first</Link> to follow this request in your account.</p>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(firstMore ? before : visible).map(renderField)}
+        {firstMore && (
+          <details ref={moreRef} className="group rounded-xl border border-line sm:col-span-2" data-more-details>
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 font-bold text-primary">
+              <span>Add more details <span className="font-normal text-muted">(optional)</span></span>
+              <span aria-hidden className="text-2xl group-open:rotate-45">+</span>
+            </summary>
+            <div className="grid gap-4 border-t border-line p-4 sm:grid-cols-2">{visible.filter((f) => f.more).map(renderField)}</div>
+          </details>
+        )}
+        {firstMore && visible.filter((f) => !f.more && !before.includes(f)).map(renderField)}
+      </div>
       {/* Honeypot: hidden from people, filled by bots */}
       <div className="hidden" aria-hidden><label>Website<input type="text" name="website" tabIndex={-1} autoComplete="off" /></label></div>
       <label className="flex min-h-11 items-start gap-2 py-1 text-[15px]">

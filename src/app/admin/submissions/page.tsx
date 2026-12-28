@@ -2,6 +2,7 @@ import Link from "next/link";
 import { adminContext } from "@/lib/admin/guard";
 import { setSubmissionStatus } from "../actions";
 import { FORMS } from "@/lib/forms";
+import { propertyRequestKind } from "@/lib/real-estate-admin";
 import { APPROVALS, APPROVAL_LABEL, asApproval, isRoleSignup } from "@/lib/role-signups";
 
 const DECISION_TONE = { pending: "bg-warn-soft text-warn", approved: "bg-ok-soft text-ok", not_approved: "bg-danger-soft text-danger" } as const;
@@ -22,7 +23,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
         <a href={`/admin/export/submissions${qs ? `?${qs}` : ""}`} className="btn btn-outline">Export CSV</a>
       </div>
       <form className="flex flex-wrap gap-2">
-        <select name="type" defaultValue={sp.type ?? ""} className="input w-auto max-w-full" aria-label="Form type"><option value="">All forms</option><option value="business-report">Business listing reports</option>{Object.values(FORMS).map((f) => <option key={f.type} value={f.type}>{f.title}</option>)}</select>
+        <select name="type" defaultValue={sp.type ?? ""} className="input w-auto max-w-full" aria-label="Form type"><option value="">All forms</option><option value="business-report">Business listing reports</option>{Object.values(FORMS).filter((f) => !f.saveAs).map((f) => <option key={f.type} value={f.type}>{f.title}</option>)}</select>
         <select name="status" defaultValue={sp.status ?? ""} className="input w-auto" aria-label="Status"><option value="">Any status</option><option>new</option><option>contacted</option><option>done</option></select>
         <select name="approval" defaultValue={sp.approval ?? ""} className="input w-auto" aria-label="Decision (role sign-ups)"><option value="">Any decision</option>{APPROVALS.map((a) => <option key={a} value={a}>{APPROVAL_LABEL[a]}</option>)}</select>
         <button className="btn btn-primary">Filter</button>
@@ -37,7 +38,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
           <summary className="cursor-pointer">
             <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-bold uppercase ${r.status === "new" ? "bg-flame-soft text-flame-strong" : r.status === "contacted" ? "bg-primary-soft text-primary" : "bg-ok-soft text-ok"}`}>{r.status}</span>
             {role && <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-bold ${DECISION_TONE[approval]}`}>{APPROVAL_LABEL[approval]}</span>}
-            <b>{FORMS[r.type]?.title ?? r.type}</b> · {r.name ?? "—"} · <span className="text-sm text-muted">{new Date(r.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}</span>
+            <b>{FORMS[r.type]?.title ?? r.type}</b>{r.type === "real-estate-property" && ` (${propertyRequestKind(r.data)})`} · {r.name ?? "—"} · <span className="text-sm text-muted">{new Date(r.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}</span>
           </summary>
           <dl className="mt-3 grid gap-1 text-[15px]">
             {r.email && <div><dt className="inline font-semibold">Email: </dt><dd className="inline"><a className="underline" href={`mailto:${r.email}`}>{r.email}</a></dd></div>}

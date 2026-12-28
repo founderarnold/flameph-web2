@@ -63,15 +63,16 @@ export async function POST(req: Request) {
   }
 
   const { name, email, mobile, ...rest } = clean;
+  const savedType = def.saveAs ?? def.type;
   const { data: saved, error } = await admin.from("submissions").insert({
-    type: def.type, name: name ?? null, email: email ?? null, mobile: mobile ?? null,
-    data: { ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
+    type: savedType, name: name ?? null, email: email ?? null, mobile: mobile ?? null,
+    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
   }).select("id").single();
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page
 
   // Real estate forms get a reference number from the database. The form is already saved, so a failed read only leaves it out.
-  const refTable = REAL_ESTATE_REFERENCE_TABLES[def.type];
+  const refTable = REAL_ESTATE_REFERENCE_TABLES[savedType];
   const reference: string | null = refTable
     ? (await admin.from(refTable).select("reference_number").eq("submission_id", saved.id).maybeSingle()).data?.reference_number ?? null
     : null;

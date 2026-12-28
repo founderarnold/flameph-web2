@@ -4,7 +4,7 @@ import { EcosystemJourney } from "@/components/real-estate/EcosystemJourney";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { meta } from "@/lib/meta";
-import { careerHref, propertyHref } from "@/lib/real-estate-links";
+import { careerHref, partnerHref, propertyHref } from "@/lib/real-estate-links";
 
 export const metadata = meta(
   "Real Estate for MSMEs",
@@ -32,6 +32,16 @@ const NEEDS = [
   ["🌱", "Raw Land", "For future development or business expansion."],
   ["📈", "Investment Properties", "Options that may fit an entrepreneur's property strategy."],
   ["🚚", "Micro-Fulfillment", "Potential local inventory and distribution hubs."],
+];
+
+/** The six ways in. `tone` colors the small label. */
+const JOURNEYS = [
+  { tag: "PROPERTY CLIENT", tone: "bg-ok-soft text-ok", title: "I need a property", text: "Share your property or business-location requirement for review by an appropriate property specialist.", href: "/real-estate-for-msmes/find-property", cta: "Find the Right Place", image: "need-property", alt: "A property specialist showing houses to a family" },
+  { tag: "PROPERTY OWNER", tone: "bg-ok-soft text-ok", title: "I want to sell my property", text: "Sell or lease out a lot, house, shop or building. A specialist reviews the details with you before anything is published.", href: "/real-estate-for-msmes/sell-property", cta: "Sell or Lease Out", image: "sell-property", alt: "Property owners shaking hands with a specialist in front of their house" },
+  { tag: "REFER A BUYER", tone: "bg-primary-soft text-primary", title: "I know someone who needs property", text: "Explore the approved referral pathway for a friend, relative or fellow business owner who is looking.", href: "/real-estate-for-msmes/referral-partner", cta: "Explore Referral Opportunities", image: "refer-buyer", alt: "Friends talking about someone who is looking for a property" },
+  { tag: "REFER A SELLER", tone: "bg-primary-soft text-primary", title: "I know someone who wants to sell", text: "Introduce a property owner who agreed to be contacted. A specialist takes it from there.", href: "/real-estate-for-msmes/refer-seller", cta: "Refer a Property Owner", image: "refer-seller", alt: "A neighbor sharing the contact of an owner with a house for sale" },
+  { tag: "PART-TIME / FREELANCE", tone: "bg-flame-soft text-flame-strong", title: "I want to be a referral partner only", text: "Refer in your free time, with no career commitment. Orientation and approval come first.", href: partnerHref("part-time"), cta: "Apply as Part-Time Partner", image: "part-time-partner", alt: "A freelancer at her laptop, connected to several properties" },
+  { tag: "PROFESSIONAL PATH", tone: "bg-flame-soft text-flame-strong", title: "I want a real-estate career", text: "Explore property marketing, professional sales, leadership, training and the appropriate accreditation pathway.", href: "/real-estate-for-msmes/careers", cta: "Explore Careers", image: "property-career", alt: "Two real estate professionals reviewing a property development model" },
 ];
 
 export default function RealEstateForMsmesPage() {
@@ -81,15 +91,26 @@ export default function RealEstateForMsmesPage() {
       <section className="border-y border-line bg-bg-soft">
         <div className="container-x py-8 lg:py-16">
           <div className="mx-auto max-w-3xl text-center">
-            <p className="font-bold text-flame-strong">Three separate journeys</p>
+            <p className="font-bold text-flame-strong">Six ways to start</p>
             <h2 className="mt-2 text-3xl font-extrabold text-primary sm:text-4xl">How Can We Help You Today?</h2>
             <p className="mt-3 text-muted">Choose the path that describes what you actually need.</p>
           </div>
-          <div className="mt-9 grid gap-5 lg:grid-cols-3">
-            <article className="card flex flex-col border-2 border-ok p-5 sm:p-7"><span className="w-fit rounded-full bg-ok-soft px-3 py-1 text-xs font-extrabold text-ok">PROPERTY CLIENT</span><h3 className="mt-5 text-2xl font-extrabold text-primary">I need a property</h3><p className="mt-3 flex-1 text-muted">Share your property or business-location requirement for review by an appropriate property specialist.</p><Link className="btn btn-primary mt-6" href="/real-estate-for-msmes/find-property">Find the Right Place</Link></article>
-            <article className="card flex flex-col p-5 sm:p-7"><span className="w-fit rounded-full bg-primary-soft px-3 py-1 text-xs font-extrabold text-primary">REFERRAL / AFFILIATE</span><h3 className="mt-5 text-2xl font-extrabold text-primary">I know someone who needs property</h3><p className="mt-3 flex-1 text-muted">Explore the approved referral pathway. Participation does not make anyone a licensed broker or accredited salesperson.</p><Link className="btn btn-outline mt-6" href="/real-estate-for-msmes/referral-partner">Explore Referral Opportunities</Link></article>
-            <article className="card flex flex-col p-5 sm:p-7"><span className="w-fit rounded-full bg-flame-soft px-3 py-1 text-xs font-extrabold text-flame-strong">PROFESSIONAL PATH</span><h3 className="mt-5 text-2xl font-extrabold text-primary">I want a real-estate career</h3><p className="mt-3 flex-1 text-muted">Explore property marketing, professional sales, leadership, training and the appropriate accreditation pathway.</p><Link className="btn btn-flame mt-6" href="/real-estate-for-msmes/careers">Explore Careers</Link></article>
-          </div>
+          <ul className="mt-6 grid grid-cols-2 gap-3 sm:mt-9 sm:gap-5 lg:grid-cols-3" data-journeys>
+            {JOURNEYS.map((j) => (
+              <li key={j.title}>
+                <Link href={j.href} className="card group flex h-full flex-col overflow-hidden hover:border-primary hover:shadow-md">
+                  <Image src={`/real-estate/${j.image}.webp`} alt={j.alt} width={900} height={600} sizes="(min-width: 1024px) 380px, 50vw" className="aspect-[3/2] w-full object-cover" />
+                  <span className="flex flex-1 flex-col p-3 sm:p-6">
+                    <span className={`hidden w-fit rounded-full px-3 py-1 text-xs font-extrabold sm:block ${j.tone}`}>{j.tag}</span>
+                    <span className="block font-extrabold leading-snug text-primary sm:mt-4 sm:text-2xl">{j.title}</span>
+                    <span className="mt-3 hidden flex-1 text-muted sm:block">{j.text}</span>
+                    <span className="mt-auto pt-3 text-sm font-bold text-primary underline sm:mt-5 sm:rounded-xl sm:bg-primary sm:px-4 sm:py-3 sm:text-center sm:text-base sm:text-white sm:no-underline sm:group-hover:bg-primary/90">{j.cta}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mx-auto mt-5 max-w-3xl text-center text-sm text-muted">Referring someone does not make anyone a licensed broker or accredited salesperson, and no payment is promised here.</p>
         </div>
       </section>
 

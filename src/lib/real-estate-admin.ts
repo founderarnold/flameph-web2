@@ -32,6 +32,13 @@ export const REAL_ESTATE_REFERENCE_TABLES: Record<string, string> = {
   "real-estate-career": REAL_ESTATE_ADMIN_SECTIONS.careers.table,
 };
 
+/** What a property request is about. Requests without a kind are from people looking for a property. */
+export const PROPERTY_REQUEST_KINDS: Record<string, string> = { find: "Needs a property", sell: "Selling or leasing out", refer_seller: "Refers a property owner" };
+export const propertyRequestKind = (data: unknown): string => {
+  const kind = (data as { request_kind?: unknown } | null)?.request_kind;
+  return PROPERTY_REQUEST_KINDS[typeof kind === "string" ? kind : "find"] ?? PROPERTY_REQUEST_KINDS.find;
+};
+
 export type RealEstateAdminSection = keyof typeof REAL_ESTATE_ADMIN_SECTIONS;
 
 export function getRealEstateAdminSection(section: string) {

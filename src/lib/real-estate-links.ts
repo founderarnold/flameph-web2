@@ -23,6 +23,10 @@ const CAREER_CHOICES: Record<string, Record<string, string>> = {
   "sales-manager": { position_applied: "Sales Manager" },
 };
 
+const PARTNER_CHOICES: Record<string, Record<string, string>> = {
+  "part-time": { participation: "Part-time or freelance referral partner only" },
+};
+
 const pick = (from: Record<string, Record<string, string>>, key: unknown) =>
   typeof key === "string" && Object.hasOwn(from, key) ? from[key] : undefined;
 
@@ -31,5 +35,9 @@ export const propertyDefaults = (property: unknown) => pick(PROPERTY_CHOICES, pr
 /** Answers for the careers form from ?role=. */
 export const careerDefaults = (role: unknown) => pick(CAREER_CHOICES, role);
 
+/** Answers for the referral partner form from ?as=. */
+export const partnerDefaults = (as: unknown) => pick(PARTNER_CHOICES, as);
+
+export const partnerHref = (as: string) => `/real-estate-for-msmes/referral-partner?as=${as}#apply`;
 export const propertyHref = (title: string) => `${PROPERTY_FORM_PATH}?property=${encodeURIComponent(title)}#property-form`;
 export const careerHref = (role: string) => `${CAREER_FORM_PATH}?role=${role}#apply`;

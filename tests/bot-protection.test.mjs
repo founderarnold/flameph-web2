@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import ts from "typescript";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const [verifier, widget, auth, signup, businessApi, businessEditor, migration, submitApi, inquiryApi, newsletterApi, env] = await Promise.all([
@@ -66,4 +67,17 @@ test("the secret never enters the client widget", () => {
   assert.doesNotMatch(widget, /TURNSTILE_SECRET_KEY|siteverify/);
   assert.doesNotMatch(auth, /TURNSTILE_SECRET_KEY/);
   assert.doesNotMatch(businessEditor, /TURNSTILE_SECRET_KEY/);
+});
+
+test("a check done on www or on the bare address is accepted, other sites are not", async () => {
+  const js = ts.transpileModule(await read("../src/lib/turnstile-hosts.ts"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const { allowedTurnstileHosts } = await import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`);
+  const both = ["flameph.org", "www.flameph.org"];
+  assert.deepEqual(allowedTurnstileHosts("", "https://flameph.org").sort(), both);
+  assert.deepEqual(allowedTurnstileHosts(undefined, "https://www.flameph.org/").sort(), both);
+  assert.deepEqual(allowedTurnstileHosts("flameph.org", "https://flameph.org").sort(), both);
+  assert.deepEqual(allowedTurnstileHosts(" https://WWW.flameph.org/ ,", "").sort(), both);
+  for (const bad of ["evil.org", "flameph.org.evil.org", "www.evil.org", "notflameph.org", "x.flameph.org"])
+    assert.equal(allowedTurnstileHosts("flameph.org", "https://flameph.org").includes(bad), false);
+  assert.deepEqual(allowedTurnstileHosts("", ""), []);
 });

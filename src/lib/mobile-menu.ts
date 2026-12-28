@@ -149,6 +149,7 @@ export const WORKSPACE_LINKS: MenuLink[] = [
   { label: "Business Inbox", href: "/workspace/inbox", keywords: "inbox notifications" },
   { label: "Leads & Inquiries", href: "/account/inquiries", keywords: "leads customers" },
   { label: "Requests & Quotes", href: "/requests", keywords: "quotation" },
+  { label: "My Property Requests", href: "/account/property-requests", keywords: "real estate property lupa bahay pwesto status" },
   { label: "Transaction Records", href: "/records", keywords: "deals records" },
   { label: "My Rewards & Referrals", href: "/account/rewards", keywords: "referral invite points kita" },
   { label: "My Membership & Member ID", href: "/account#member-id", keywords: "member id tier membership" },

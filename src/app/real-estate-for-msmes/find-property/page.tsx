@@ -3,6 +3,7 @@ import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclai
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
+import { memberForm } from "@/lib/form-prefill";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
 import { propertyDefaults } from "@/lib/real-estate-links";
@@ -10,7 +11,8 @@ import { propertyDefaults } from "@/lib/real-estate-links";
 export const metadata = meta("Find Business Property", "Submit an MSME property or business-location requirement for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/find-property");
 
 export default async function FindPropertyPage({ searchParams }: { searchParams: Promise<{ property?: string }> }) {
-  const defaults = propertyDefaults((await searchParams).property);
+  const [sp, member] = await Promise.all([searchParams, memberForm("/real-estate-for-msmes/find-property")]);
+  const defaults = propertyDefaults(sp.property);
   return (
     <>
       <RealEstateNav />
@@ -25,7 +27,7 @@ export default async function FindPropertyPage({ searchParams }: { searchParams:
       </Section>
       <Section id="property-form" className="scroll-mt-20 !pt-0">
         <div className="mx-auto max-w-3xl">
-          <SubmissionForm def={FORMS["real-estate-property"]} context={{ source: "Real Estate for MSMEs" }} defaults={defaults} />
+          <SubmissionForm def={FORMS["real-estate-property"]} context={{ source: "Real Estate for MSMEs" }} defaults={defaults} {...member} />
           <p className="mt-4 text-sm text-muted">Your contact details and budget are private. They are used only to review and respond to this inquiry and are not displayed publicly.</p>
         </div>
       </Section>
