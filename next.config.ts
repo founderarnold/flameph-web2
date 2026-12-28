@@ -39,6 +39,9 @@ const nextConfig: NextConfig = {
       { source: "/about/merch-shop", destination: "/merch", permanent: true },
       { source: "/membership", destination: "/join", permanent: true },
       { source: "/legal", destination: "/legal/terms", permanent: true },
+      // The short address used on real estate posters and in the Real Estate 3.1 plan (owner, 28 Dec 2026).
+      { source: "/realestateformsmes", destination: "/real-estate-for-msmes", permanent: true },
+      { source: "/realestateformsmes/:path*", destination: "/real-estate-for-msmes/:path*", permanent: true },
     ];
   },
   async headers() {

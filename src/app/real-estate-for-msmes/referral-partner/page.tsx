@@ -25,8 +25,8 @@ export default function ReferralPartnerPage() {
           {["Apply", "Attend orientation", "Complete requirements", "Receive approval if qualified", "Submit consented referrals"].map((step, index) => <li key={step} className="card p-4 text-center"><span className="font-extrabold text-primary">{index + 1}</span><p className="mt-2 font-bold">{step}</p></li>)}
         </ol>
       </Section>
-      <Section id="apply" className="!pt-0"><div className="mx-auto max-w-3xl"><SubmissionForm def={FORMS["real-estate-referral-partner"]} context={{ source: "Real Estate for MSMEs — Referral" }} /></div></Section>
-      <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><Link className="font-bold text-primary underline" href="/real-estate-for-msmes/careers">Looking for a professional career instead?</Link></p></Section>
+      <Section id="apply" className="scroll-mt-20 !pt-0"><div className="mx-auto max-w-3xl"><SubmissionForm def={FORMS["real-estate-referral-partner"]} context={{ source: "Real Estate for MSMEs — Referral" }} /></div></Section>
+      <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><Link className="inline-flex min-h-11 items-center font-bold text-primary underline" href="/real-estate-for-msmes/careers">Looking for a professional career instead?</Link></p></Section>
     </>
   );
 }

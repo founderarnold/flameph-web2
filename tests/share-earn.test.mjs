@@ -59,6 +59,11 @@ test("honest share text: what, where, and a points disclosure; never money", () 
   assert.match(m, /https:\/\/www\.flameph\.org\/s\/abcdefghij$/);
 });
 
+test("the phone's share menu gets the link once: beside the text, not inside it", async () => {
+  assert.doesNotMatch(S.shareMessage({ title: "Pizza Package", business: "Manager's Pizza", blurb: "Start this month.", site: "managerspizza" }), /https?:|undefined/);
+  assert.match(await read("src/components/points/ShareEarnButton.tsx"), /navigator\.share\(\{ title: offer\.title, text: shareMessage\(about\), url: link \}\)/);
+});
+
 test("reserved, not broken: pending rewards say when they are ready", () => {
   assert.match(S.pendingLine({ event_type: "share_visit", ready_at: "2026-12-29T02:00:00Z" }), /^Nakareserba para sa iyo\. Magagamit sa 29 Dec\.$/);
   assert.match(S.pendingLine({ event_type: "share_sale", ready_at: "2026-12-29T02:00:00Z" }), /kung hindi ibinalik ang order/);

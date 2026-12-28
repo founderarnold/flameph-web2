@@ -44,12 +44,13 @@ export function ShareEarnButton({ offer, sticky = false, label = "Ibahagi" }: { 
     finally { setBusy(false); }
   };
 
-  const text = link ? shareMessage({ title: offer.title, business: offer.business, blurb: offer.blurb, site: offer.site }, link) : "";
+  const about = { title: offer.title, business: offer.business, blurb: offer.blurb, site: offer.site };
+  const text = link ? shareMessage(about, link) : "";
   const enc = encodeURIComponent(link ?? "");
   const native = async () => {
     if (!link) return;
     try {
-      if (typeof navigator.share === "function") { await navigator.share({ title: offer.title, text, url: link }); setStatus("Naibahagi. Salamat!"); return; }
+      if (typeof navigator.share === "function") { await navigator.share({ title: offer.title, text: shareMessage(about), url: link }); setStatus("Naibahagi. Salamat!"); return; }
       await navigator.clipboard.writeText(text); setStatus("Copied. Ready to paste.");
     } catch (e) { if ((e as Error)?.name !== "AbortError") setStatus("Hindi ma-share ngayon. Subukan ang Copy."); }
   };
@@ -107,7 +108,7 @@ export function ShareEarnButton({ offer, sticky = false, label = "Ibahagi" }: { 
                 <button type="button" onClick={native} className={`${btn} btn-primary`}>I-share</button>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={copy} className={`${btn} btn-outline`}>Copy</button>
-                  <a href={mobile ? `fb-messenger://share/?link=${enc}` : `https://www.facebook.com/sharer/sharer.php?u=${enc}`} target="_blank" rel="noopener" className={`${btn} btn-outline`}>Messenger</a>
+                  <a href={mobile ? `fb-messenger://share/?link=${enc}` : `https://www.facebook.com/sharer/sharer.php?u=${enc}`} target="_blank" rel="noopener" className={`${btn} btn-outline`}>{mobile ? "Messenger" : "Facebook"}</a>
                   <a href={`viber://forward?text=${encodeURIComponent(text)}`} className={`${btn} btn-outline`}>Viber</a>
                   <a href={`sms:?&body=${encodeURIComponent(text)}`} className={`${btn} btn-outline`}>SMS</a>
                 </div>

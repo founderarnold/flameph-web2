@@ -11,6 +11,7 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
   const formRef = useRef<HTMLFormElement>(null);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState("");
+  const [reference, setReference] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Answers that decide whether a follow-up field (showIf) is shown.
@@ -34,14 +35,18 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
     return data;
   };
 
+  /** What the visitor just picked on the page before (e.g. a property tile). It wins over an older saved draft. */
+  const picked = (f?: FormDef["fields"][number]) => (f && defaults?.[f.name] && f.options?.includes(defaults[f.name]) ? defaults[f.name] : "");
+
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(key) || "null") as Record<string, string> | null;
       if (!saved || !formRef.current) return;
       for (const [k, v] of Object.entries(saved)) {
+        if (picked(def.fields.find((f) => f.name === k))) continue;
         if (multiNames.includes(k)) {
-          const picked = String(v).split(MULTI_SEPARATOR);
-          formRef.current.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][name="${k}"]`).forEach((box) => { box.checked = picked.includes(box.value); });
+          const ticked = String(v).split(MULTI_SEPARATOR);
+          formRef.current.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][name="${k}"]`).forEach((box) => { box.checked = ticked.includes(box.value); });
           continue;
         }
         const el = formRef.current.elements.namedItem(k) as HTMLInputElement | null;
@@ -78,6 +83,7 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
       setTurnstileReset((n) => n + 1);
       if (!res.ok) throw new Error(json.error || "Hindi naipadala. Please try again.");
       try { localStorage.removeItem(key); } catch {}
+      setReference(typeof json.reference === "string" ? json.reference : "");
       setState("done");
     } catch (err) {
       setTurnstileReset((n) => n + 1);
@@ -91,6 +97,7 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
       <div role="status" className="card border-ok/40 bg-ok-soft p-6">
         <p className="text-lg font-bold text-ok">Natanggap na namin! ✓</p>
         <p className="mt-1">{def.success}</p>
+        {reference && <p className="mt-3 rounded-xl bg-card p-3" data-form-reference>Your reference number: <b className="font-mono [overflow-wrap:anywhere]">{reference}</b><span className="block text-sm text-muted">Keep it. Mention it when you follow up.</span></p>}
         <p className="mt-2 text-sm text-muted">A confirmation has been sent to your email.</p>
         {doneHref && <Link href={doneHref} className="btn btn-primary mt-4 w-full">Back to feed</Link>}
       </div>
@@ -130,7 +137,7 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
         }
         if (f.type === "checkbox") {
           return (
-            <label htmlFor={id} className="flex items-start gap-2">
+            <label htmlFor={id} className="flex min-h-11 items-start gap-2 py-1">
               <input id={id} name={f.name} type="checkbox" value="yes" required={f.required} className="mt-1 h-5 w-5 shrink-0" />
               <span>{f.label}{f.required && <span className="text-flame-strong"> *</span>}
                 {f.link && <> <a href={f.link.href} target="_blank" rel="noopener" className="font-semibold text-primary underline">{f.link.text}<span className="sr-only"> (opens a new tab)</span></a></>}</span>
@@ -143,7 +150,7 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
             {f.type === "textarea" ? (
               <textarea id={id} name={f.name} required={f.required} placeholder={f.placeholder} rows={4} maxLength={4000} className="input" />
             ) : f.type === "select" ? (
-              <select id={id} name={f.name} required={f.required} className="input" defaultValue={defaults?.[f.name] && f.options?.includes(defaults[f.name]) ? defaults[f.name] : ""}>
+              <select id={id} name={f.name} required={f.required} className="input" defaultValue={picked(f)}>
                 <option value="" disabled>Pumili…</option>
                 {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
@@ -160,7 +167,7 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
       })}
       {/* Honeypot: hidden from people, filled by bots */}
       <div className="hidden" aria-hidden><label>Website<input type="text" name="website" tabIndex={-1} autoComplete="off" /></label></div>
-      <label className="flex items-start gap-2 text-[15px]">
+      <label className="flex min-h-11 items-start gap-2 py-1 text-[15px]">
         <input type="checkbox" name="consent" value="yes" required className="mt-1 h-5 w-5 shrink-0" />
         <span>I agree to the <Link href="/legal/privacy" className="underline">Privacy Notice</Link> and allow FLAME PH to process my information under the Data Privacy Act of 2012 (RA 10173).<span className="text-flame-strong"> *</span></span>
       </label>

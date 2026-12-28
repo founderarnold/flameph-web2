@@ -117,9 +117,10 @@ export const LINK_PROBLEMS: Record<string, string> = {
   failed: "Hindi natuloy. Subukan ulit.",
 };
 
-/** The honest share text: what it is, where, and that the sharer may earn points. Never an income claim. */
-export function shareMessage(o: { title: string; business: string; blurb: string; site: ShareSite }, link: string) {
-  return `${o.title} ng ${o.business} sa ${SITE_NAMES[o.site]}. ${o.blurb}\n\nPaalala: Maaari akong makakuha ng FLAME PH points kapag binisita mo ito. Hindi ito pera.\n${link}`;
+/** The honest share text: what it is, where, and that the sharer may earn points. Never an income claim.
+ *  Without `link` the text has no link: the phone's share menu gets the link on its own, so it isn't sent twice. */
+export function shareMessage(o: { title: string; business: string; blurb: string; site: ShareSite }, link?: string) {
+  return `${o.title} ng ${o.business} sa ${SITE_NAMES[o.site]}. ${o.blurb}\n\nPaalala: Maaari akong makakuha ng FLAME PH points kapag binisita mo ito. Hindi ito pera.${link ? `\n${link}` : ""}`;
 }
 
 /** "Reserved" wording for a pending reward (coordinator UX, owner approved). */
