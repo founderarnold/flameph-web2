@@ -8,6 +8,7 @@ import {
 } from "@/lib/chat-switches";
 import { addPilotMember, removePilotMember, resetChatSwitches, saveChatSwitches, saveRelayCap } from "./actions";
 import { RelayTest } from "@/components/admin/RelayTest";
+import { VideoServiceTest } from "@/components/admin/VideoServiceTest";
 import { SpendMeter } from "@/components/admin/SpendMeter";
 import { relayConfigured, type RelayNumbers } from "@/lib/call-relay-server";
 import { RELAY_ENV } from "@/lib/call-relay";
@@ -197,6 +198,10 @@ export default async function ChatLaunchPage({ searchParams }: { searchParams: P
         <div className="border-t border-line pt-3">
           <p className="mb-2 text-sm text-muted">Check the helper works: this connects two test lines inside this browser through the helper (no microphone, no other person).</p>
           <RelayTest />
+        </div>
+        <div className="border-t border-line pt-3" id="video-service">
+          <p className="mb-2 text-sm text-muted">Check the paid video and group call service (Cloudflare Serverless SFU): this asks Cloudflare to open one empty session with the two video settings. No camera, no microphone, and nothing turns on for members.</p>
+          <VideoServiceTest />
         </div>
       </section>
 
