@@ -39,6 +39,34 @@ export const propertyRequestKind = (data: unknown): string => {
   return PROPERTY_REQUEST_KINDS[typeof kind === "string" ? kind : "find"] ?? PROPERTY_REQUEST_KINDS.find;
 };
 
+/** The buttons an admin presses most. `status` must be one of the section's statuses; `declined` marks a "no". */
+export const QUICK_DECISIONS: Record<keyof typeof REAL_ESTATE_ADMIN_SECTIONS, { value: string; label: string; status: string; tone: "ok" | "plain"; declined?: true }[]> = {
+  referrals: [
+    { value: "approve", label: "Approve", status: "approved", tone: "ok" },
+    { value: "orientation", label: "Invite to orientation", status: "for_orientation", tone: "plain" },
+    { value: "missing", label: "Something is missing", status: "requirements_incomplete", tone: "plain" },
+    { value: "decline", label: "Not approved", status: "inactive", tone: "plain", declined: true },
+  ],
+  careers: [
+    { value: "approve", label: "Approve", status: "company_approved", tone: "ok" },
+    { value: "orientation", label: "Invite to orientation", status: "orientation", tone: "plain" },
+    { value: "missing", label: "Something is missing", status: "requirements_incomplete", tone: "plain" },
+    { value: "decline", label: "Not selected", status: "not_selected", tone: "plain", declined: true },
+  ],
+  properties: [
+    { value: "contacted", label: "We contacted them", status: "contacted", tone: "ok" },
+    { value: "matching", label: "Looking for options", status: "matching", tone: "plain" },
+    { value: "viewing", label: "Arranging a viewing", status: "site_visit", tone: "plain" },
+    { value: "close", label: "Close", status: "closed", tone: "plain" },
+  ],
+};
+/** Form type in the Form inbox -> the section where that person is approved. */
+export const sectionOfType = (type: string): RealEstateAdminSection | null =>
+  (Object.keys(REAL_ESTATE_ADMIN_SECTIONS) as RealEstateAdminSection[]).find((k) => REAL_ESTATE_ADMIN_SECTIONS[k].table === REAL_ESTATE_REFERENCE_TABLES[type]) ?? null;
+
+export const typeOfSection = (section: RealEstateAdminSection): string =>
+  Object.keys(REAL_ESTATE_REFERENCE_TABLES).find((t) => REAL_ESTATE_REFERENCE_TABLES[t] === REAL_ESTATE_ADMIN_SECTIONS[section].table)!;
+
 export type RealEstateAdminSection = keyof typeof REAL_ESTATE_ADMIN_SECTIONS;
 
 export function getRealEstateAdminSection(section: string) {

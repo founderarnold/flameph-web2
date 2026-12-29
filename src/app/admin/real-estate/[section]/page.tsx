@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
-import { getRealEstateAdminSection, humanizeRealEstateField, propertyRequestKind } from "@/lib/real-estate-admin";
+import { getRealEstateAdminSection, humanizeRealEstateField, propertyRequestKind, type RealEstateAdminSection } from "@/lib/real-estate-admin";
 import { KIND_LABEL, LICENSE_KIND, PARTNER_TITLES, licenseShows, ownLicense, partnerRole } from "@/lib/real-estate-roles";
-import { setRealEstateStatus } from "../../actions";
+import { ApplicantUpdate, ToldNotice } from "@/components/real-estate/ApplicantUpdate";
+import { DECLINED_KEY, NOT_ANSWERS } from "@/lib/property-requests";
 import { checkLicense, setPartnerKind } from "../referred/actions";
 
 type AdminRow = Record<string, unknown> & {
   id: string;
   reference_number: string;
+  user_id: string | null;
   name: string | null;
   email: string | null;
   mobile: string | null;
@@ -30,12 +32,12 @@ export default async function RealEstateAdminList({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ status?: string; saved?: string; err?: string }>;
+  searchParams: Promise<{ status?: string; saved?: string; err?: string; told?: string; open?: string }>;
 }) {
   const [{ section }, sp] = await Promise.all([params, searchParams]);
   const config = getRealEstateAdminSection(section);
   if (!config) notFound();
-  const { db } = await adminContext(["super_admin", "admin"]);
+  const { db, user } = await adminContext(["super_admin", "admin"]);
   let query = db.from(config.table).select("*").order("created_at", { ascending: false }).limit(200);
   if (sp.status && config.statuses.includes(sp.status as never)) query = query.eq("status", sp.status);
   const { data, error } = await query;
@@ -55,6 +57,7 @@ export default async function RealEstateAdminList({
         </div>
       </div>
       {sp.saved && <p className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">Saved.</p>}
+      <ToldNotice told={sp.told} err={sp.err} />
       {sp.err === "code" && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 font-semibold">That isn&apos;t a Mapiles agent code, so nothing was saved. Paste the agent&apos;s mapiles.ai link, or type the number after ref=.</p>}
       <form className="flex flex-wrap gap-2">
         <select name="status" defaultValue={sp.status ?? ""} className="input w-auto" aria-label="Status filter">
@@ -71,11 +74,11 @@ export default async function RealEstateAdminList({
         const role = section === "referrals" ? partnerRole([{ answers: details, at: row.created_at }], []) : null;
         const license = section === "referrals" || section === "careers" ? ownLicense(details) : null;
         return (
-          <details key={row.id} className="card p-4">
+          <details key={row.id} id={`r-${row.id}`} open={sp.open === row.id} className="card scroll-mt-24 p-4">
             <summary className="cursor-pointer list-none">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-bold uppercase text-primary">{humanizeRealEstateField(row.status)}</span>
+                  <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-bold uppercase text-primary">{details[DECLINED_KEY] === "yes" ? "Not approved" : humanizeRealEstateField(row.status)}</span>
                   {section === "properties" && <span className="ml-2 rounded-full bg-ok-soft px-2.5 py-1 text-xs font-bold text-ok">{propertyRequestKind(details)}</span>}
                   <span className="ml-2 font-extrabold text-primary">{row.name || "Unnamed applicant"}</span>
                   <span className="ml-2 font-mono text-xs text-muted">{row.reference_number}</span>
@@ -83,14 +86,14 @@ export default async function RealEstateAdminList({
                 <time className="text-sm text-muted">{new Date(row.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}</time>
               </div>
             </summary>
-            <div className="mt-4 grid gap-5 border-t pt-4 lg:grid-cols-[minmax(0,1fr)_260px]">
-              <dl className="grid gap-2 text-[15px] sm:grid-cols-2">
+            <div className="mt-4 grid gap-5 border-t pt-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <dl className="grid content-start gap-3 text-[15px] sm:grid-cols-2">
                 <div><dt className="font-bold text-muted">Reference</dt><dd>{row.reference_number}</dd></div>
                 <div><dt className="font-bold text-muted">Name</dt><dd>{row.name || "—"}</dd></div>
                 <div><dt className="font-bold text-muted">Email</dt><dd>{row.email ? <a className="underline" href={`mailto:${row.email}`}>{row.email}</a> : "—"}</dd></div>
                 <div><dt className="font-bold text-muted">Mobile</dt><dd>{row.mobile ? <a className="underline" href={`tel:${row.mobile}`}>{row.mobile}</a> : "—"}</dd></div>
                 {row.source && <div><dt className="font-bold text-muted">Source</dt><dd>{row.source}</dd></div>}
-                {Object.entries(details).map(([key, value]) => (
+                {Object.entries(details).filter(([key]) => !NOT_ANSWERS.includes(key)).map(([key, value]) => (
                   <div key={key} className={typeof value === "string" && value.length > 120 ? "sm:col-span-2" : ""}>
                     <dt className="font-bold text-muted">{humanizeRealEstateField(key)}</dt>
                     <dd className="whitespace-pre-wrap break-words">{displayValue(value)}</dd>
@@ -98,15 +101,7 @@ export default async function RealEstateAdminList({
                 ))}
               </dl>
               <div className="space-y-3">
-              <form action={setRealEstateStatus} className="h-fit rounded-xl bg-bg-soft p-4">
-                <input type="hidden" name="id" value={row.id} />
-                <input type="hidden" name="section" value={section} />
-                <label className="text-sm font-bold" htmlFor={`status-${row.id}`}>Update status</label>
-                <select id={`status-${row.id}`} name="status" defaultValue={row.status} className="input mt-2 w-full">
-                  {config.statuses.map((status) => <option key={status} value={status}>{humanizeRealEstateField(status)}</option>)}
-                </select>
-                <button className="btn btn-primary mt-3 w-full">Save status</button>
-              </form>
+              <ApplicantUpdate section={section as RealEstateAdminSection} me={user.id} from="section" record={{ id: row.id, status: row.status, user_id: row.user_id, email: row.email, mobile: row.mobile, answers: details }} />
               {role && (
                 <form action={setPartnerKind} className="space-y-2 rounded-xl bg-bg-soft p-4" data-partner-kind={role.kind}>
                   <input type="hidden" name="partner_id" value={row.id} />

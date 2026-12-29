@@ -1,6 +1,6 @@
 "use server";
 import { log as ecosystemLog, notifySites } from "@/lib/ecosystem-sso";
-import { alertApplicant } from "@/lib/alerts-server";
+import { alertApplicant, emailApplicant } from "@/lib/alerts-server";
 import { after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { runSeatJobs } from "@/lib/workshops-server";
@@ -12,8 +12,8 @@ import { pilotSettings } from "@/lib/workshops";
 import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
 import { tellReferrer } from "@/lib/property-referral-server";
 import { PROGRESS } from "@/lib/property-referral";
-import { REQUEST_TITLE, requestGroup, requestStatus } from "@/lib/property-requests";
-import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
+import { DECLINED_KEY, REQUEST_TITLE, UPDATE_MAX, addUpdate, isApplication, nextStep, requestGroup, requestStatus } from "@/lib/property-requests";
+import { QUICK_DECISIONS, getRealEstateAdminSection, typeOfSection, type RealEstateAdminSection } from "@/lib/real-estate-admin";
 import { autoReviewWaiting } from "@/lib/listing-auto-review";
 import { APPROVALS, SIGNUP_DASHBOARDS, signupKeysOf } from "@/lib/role-signups";
 import { FORMS } from "@/lib/forms";
@@ -150,32 +150,54 @@ export async function setSubmissionStatus(fd: FormData) {
   revalidatePath("/admin/submissions");
 }
 
+/**
+ * Moves one real estate application or request, with an optional message from the team (owner, 29 Dec 2026: give every
+ * applicant an update and tell them what comes next). The message is kept with their answers, where only they and the
+ * admins can read it. Pressed from Admin > Real estate or from the Form inbox.
+ */
 export async function setRealEstateStatus(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
-  const id = String(fd.get("id") ?? "");
+  const id = String(fd.get("record_id") ?? "");
   const section = String(fd.get("section") ?? "");
-  const status = String(fd.get("status") ?? "");
   const config = getRealEstateAdminSection(section);
-  if (!id || !config || !config.statuses.includes(status as never)) return;
-  const { data: was } = await ctx.db.from(config.table).select(`status, user_id, reference_number, ${config.dataColumn}`).eq("id", id).maybeSingle();
-  const result = await ctx.db.from(config.table).update({ status, updated_at: new Date().toISOString() }).eq("id", id);
-  if (!result.error) await ctx.audit("real_estate_status", config.table, id, { status });
-  // Tell the member when their request moves (Admin > Settings > Phone alerts; a test copy to this admin while OFF).
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !config) return;
+  const quick = QUICK_DECISIONS[section as RealEstateAdminSection].find((d) => d.value === fd.get("decide"));
+  const status = quick?.status ?? String(fd.get("status") ?? "");
+  const message = String(fd.get("message") ?? "").trim().slice(0, UPDATE_MAX);
+  if (!config.statuses.includes(status as never)) return;
+  const inbox = fd.get("from") === "inbox";
+  const back = (q: string) => (inbox ? `/admin/submissions?type=${encodeURIComponent(typeOfSection(section as RealEstateAdminSection))}&open=${id}&${q}#r-${id}` : `/admin/real-estate/${section}?open=${id}&${q}#r-${id}`);
+  const { data: was } = await ctx.db.from(config.table).select(`status, user_id, name, email, reference_number, ${config.dataColumn}`).eq("id", id).maybeSingle();
   const row = was as Record<string, unknown> | null;
-  if (!result.error && row?.user_id && row.status !== status) {
-    const group = requestGroup(section, row[config.dataColumn]);
-    const now = requestStatus(group, status).text;
-    const text = `${REQUEST_TITLE[group]} (${row.reference_number}) is now: ${now}.`;
-    await alertApplicant(String(row.user_id), {
-      title: `Property request: ${now}`, body: text, url: "/account/property-requests", tag: `real-estate-${id}`,
-      email: { subject: `Your FLAME PH property request: ${now}`, text },
+  if (!row) return redirect(back("err=save"));
+  const answers = (row[config.dataColumn] ?? {}) as Record<string, unknown>;
+  const declined = Boolean(quick?.declined) && section === "referrals";
+  const moved = row.status !== status || declined !== (answers[DECLINED_KEY] === "yes");
+  if (!moved && !message) return redirect(back("told=same"));
+  const next: Record<string, unknown> = message ? addUpdate(answers, { at: new Date().toISOString(), status, text: message }) : { ...answers };
+  if (declined) next[DECLINED_KEY] = "yes"; else delete next[DECLINED_KEY];
+  const { error } = await ctx.db.from(config.table).update({ status, [config.dataColumn]: next, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) return redirect(back("err=save"));
+  await ctx.audit("real_estate_status", config.table, id, { status, ...(message ? { message: true } : {}), ...(declined ? { declined: true } : {}) });
+  // Tell the person (Admin > Settings > Phone alerts; a test copy to this admin while OFF). Someone without an account
+  // gets the same words by email.
+  const group = requestGroup(section, answers);
+  const now = requestStatus(group, status, next).text, step = nextStep(group, status);
+  const title = moved ? `${isApplication(group) ? "Your application" : "Your request"}: ${now}` : `A message about your ${isApplication(group) ? "application" : "request"}`;
+  const text = `${REQUEST_TITLE[group]} (${row.reference_number}) is now: ${now}.${message ? `\n\nMessage from the team: ${message}` : ""}\n\nWhat to expect: ${step.expect}\nWhat to do: ${step.todo}`;
+  let told: string;
+  if (row.user_id) {
+    told = await alertApplicant(String(row.user_id), {
+      title, body: (message || step.todo).slice(0, 280), url: "/account/property-requests", tag: `real-estate-${id}`,
+      email: { subject: title, text },
     }, ctx.user.id);
-  }
-  if (!result.error && section === "properties" && row && PROGRESS[String(row.status)] !== PROGRESS[status]) await tellReferrer(ctx.db, id, PROGRESS[status] ?? "In progress", ctx.user.id);
+  } else told = await emailApplicant(typeof row.email === "string" ? row.email : null, title, `Hi ${row.name ?? ""},\n\n${text}\n\nSalamat,\nFLAME PH`);
+  if (section === "properties" && PROGRESS[String(row.status)] !== PROGRESS[status]) await tellReferrer(ctx.db, id, PROGRESS[status] ?? "In progress", ctx.user.id);
   revalidatePath("/admin");
   revalidatePath("/admin/real-estate");
   revalidatePath(`/admin/real-estate/${section}`);
-  redirect(`/admin/real-estate/${section}?saved=1`);
+  revalidatePath("/admin/submissions");
+  redirect(back(`told=${told}`));
 }
 
 /**

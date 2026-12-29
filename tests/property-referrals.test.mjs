@@ -34,15 +34,17 @@ test("accredited or affiliate: an admin's choice, then the form, then the newest
   const row = (answers, at = "2026-12-01") => ({ answers, at });
   assert.equal(ROLES.partnerRole([], []), null);
   assert.equal(ROLES.partnerRole([row({ participation: "Not sure yet" })], []).kind, "affiliate");
-  assert.deepEqual(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Referral manager", partner_team: "Team A", mapiles_code: "12345678" })], []), { kind: "accredited", title: "Referral manager", team: "Team A", code: "12345678" });
+  assert.deepEqual(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Referral manager", partner_team: "Team A", mapiles_code: "12345678" })], []), { kind: "accredited", title: "Sales Manager", team: "Team A", code: "12345678" });
   assert.deepEqual(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Referral manager", partner_kind: "affiliate", mapiles_code: "12345678" })], []), { kind: "affiliate", title: null, team: null, code: null });
-  assert.equal(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Licensed broker" })], []).title, null, "only the three positions of the agreement");
+  assert.equal(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Licensed broker" })], []).title, null, "only the two positions");
+  for (const [old, now] of [["Referral sales associate", "Marketing Associate"], ["Referral director", "Sales Manager"], ["Marketing Associate", "Marketing Associate"]]) assert.equal(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: old })], []).title, now);
+  assert.deepEqual(ROLES.PARTNER_TITLES, ["Marketing Associate", "Sales Manager"], "owner, 29 Dec 2026: no director");
   assert.equal(ROLES.partnerRole([row({}, "2026-11-01")], [row({}, "2026-12-01")]).kind, "accredited");
 });
 
 test("the notes say what the owner asked for", () => {
   const acc = JSON.stringify(ROLES.ROLE_NOTES.accredited), aff = JSON.stringify(ROLES.ROLE_NOTES.affiliate);
-  for (const w of ["accreditation agreement you signed", "bootcamps", "(PKS)", "referral sales associate, referral manager or referral director", "Some accredited partners are also licensed real estate brokers or licensed real estate salespersons"]) assert.ok(acc.includes(w), w);
+  for (const w of ["accreditation agreement you signed", "bootcamps", "(PKS)", "a Marketing Associate or a Sales Manager", "Some accredited partners are also licensed real estate brokers or licensed real estate salespersons"]) assert.ok(acc.includes(w), w);
   for (const w of ["affiliate marketing agreement", "freelancer or part-timer", "invited by a Mapiles Realty agent"]) assert.ok(aff.includes(w), w);
   const post = ROLES.postNotes(BROKER).join(" ");
   for (const w of ["affiliate marketing of Mapiles Realty", "Sample Broker, PRC license no. 0000000", "Some are accredited licensed brokers or licensed salespersons. Others are referral partners or affiliate marketers."]) assert.ok(post.includes(w), w);

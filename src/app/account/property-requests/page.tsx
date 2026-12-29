@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/ui";
+import { AskTeam } from "@/components/real-estate/AskTeam";
 import { requireUser } from "@/lib/auth";
 import { REAL_ESTATE_ADMIN_SECTIONS } from "@/lib/real-estate-admin";
-import { REQUEST_STEPS, REQUEST_TITLE, requestGroup, requestStatus, requestSummary } from "@/lib/property-requests";
+import { REQUEST_TITLE, isApplication, nextStep, requestGroup, requestStatus, requestSummary, stepsOf, teamUpdates } from "@/lib/property-requests";
+import { BOOTCAMP } from "@/lib/real-estate-links";
 
-export const metadata = { title: "My property requests", robots: { index: false } };
+export const metadata = { title: "My real estate applications and requests", robots: { index: false } };
 
 const TONE = { info: "bg-primary-soft text-primary", ok: "bg-ok-soft text-ok", warn: "bg-warn-soft text-warn", muted: "bg-bg-soft text-muted" } as const;
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" });
+
+const QUICK = { app: ["What is the next step for me?", "When is the orientation?", "What is still missing?"], request: ["Is there any update?", "I want to add a detail: "] };
 
 type Row = { id: string; reference_number: string; status: string; created_at: string; updated_at: string; [column: string]: unknown };
 
@@ -26,38 +30,54 @@ export default async function MyPropertyRequests() {
   const requests = lists.some((l) => l.failed) ? null : lists.flatMap(({ section, dataColumn, rows }) => rows.map((r) => {
     const answers = (r[dataColumn] ?? null) as Record<string, unknown> | null;
     const group = requestGroup(section, answers);
-    return { id: r.id, reference: r.reference_number, group, status: requestStatus(group, r.status), summary: requestSummary(group, answers), created_at: r.created_at, updated_at: r.updated_at };
+    return { id: r.id, reference: r.reference_number, group, section, status: requestStatus(group, r.status, answers), next: nextStep(group, r.status), updates: teamUpdates(answers), summary: requestSummary(group, answers), created_at: r.created_at, updated_at: r.updated_at };
   })).sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
     <div className="max-w-3xl space-y-5">
       <div>
-        <h1 className="text-3xl font-extrabold text-primary">My property requests</h1>
-        <p className="mt-2 text-muted">Every real estate form you sent, and where it is now.</p>
+        <h1 className="text-3xl font-extrabold text-primary">My real estate applications and requests</h1>
+        <p className="mt-2 text-muted">Where each one is now, what to expect, and what to do next.</p>
       </div>
       {requests === null ? (
         <EmptyState title="We could not load your requests." text="Nothing is lost. Please try again in a few minutes." />
       ) : requests.length === 0 ? (
-        <EmptyState title="No property requests yet." text="Forms you send while logged in show here. For one you sent before logging in, contact us with its reference number." cta={{ href: "/real-estate-for-msmes", label: "Start a property request" }} />
+        <EmptyState title="Nothing here yet." text="Forms you send while logged in show here. For one you sent before logging in, contact us with its reference number." cta={{ href: "/real-estate-for-msmes", label: "Open Real Estate for MSMEs" }} />
       ) : (
         <>
           <ul className="space-y-3" data-property-requests={requests.length}>
             {requests.map((r) => (
-              <li key={r.id} className="card p-4 sm:p-5">
+              <li key={r.id} id={r.reference} className="card scroll-mt-24 p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h2 className="text-lg font-bold">{REQUEST_TITLE[r.group]}</h2>
                   <span className={`rounded-full px-3 py-1 text-sm font-semibold ${TONE[r.status.tone]}`}>{r.status.text}</span>
                 </div>
-                {(r.group === "referrals" || r.group === "careers") && r.status.tone === "ok" && <Link href="/account/mapiles-properties" className="inline-flex min-h-11 items-center font-bold text-primary underline">Copy Mapiles properties to my storefront</Link>}
-                {(r.group === "referrals" || r.group === "careers") && r.status.tone === "ok" && <Link href="/account/referrals" className="flex min-h-11 items-center font-bold text-primary underline">My partner links, notes and people I referred</Link>}
-                {r.group === "refer_seller" && <Link href="/account/referrals" className="flex min-h-11 items-center font-bold text-primary underline">See everyone I referred</Link>}
                 {r.summary && <p className="mt-1 [overflow-wrap:anywhere]">{r.summary}</p>}
                 {r.status.step !== null && (
                   <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label="Progress">
-                    {REQUEST_STEPS.map((step, i) => (
+                    {stepsOf(r.group).map((step, i) => (
                       <li key={step} aria-current={i === r.status.step ? "step" : undefined} className={`border-t-4 pt-1.5 text-sm font-semibold leading-tight ${i <= (r.status.step ?? -1) ? "border-ok text-ok" : "border-line text-muted"}`}>{step}</li>
                     ))}
                   </ol>
                 )}
+                <dl className="mt-4 space-y-3 rounded-xl bg-bg-soft p-4" data-next>
+                  <div><dt className="font-extrabold">What to expect</dt><dd>{r.next.expect}</dd></div>
+                  <div><dt className="font-extrabold">What to do now</dt><dd>{r.next.todo}</dd></div>
+                </dl>
+                {isApplication(r.group) && r.status.tone === "ok" ? (
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap" data-approved-links>
+                    {BOOTCAMP.open && <Link href={BOOTCAMP.path} className="btn btn-primary min-h-12">Start the bootcamp videos</Link>}
+                    <Link href="/account/referrals" className={`btn min-h-12 ${BOOTCAMP.open ? "btn-outline" : "btn-primary"}`}>Open my partner links</Link>
+                    <Link href="/real-estate-for-msmes/properties" className="btn btn-outline min-h-12">Share a property</Link>
+                    <Link href="/account/mapiles-properties" className="btn btn-outline min-h-12">Copy properties to my storefront</Link>
+                  </div>
+                ) : r.next.link && <Link href={r.next.link.href} className="btn btn-outline mt-3 min-h-12 w-full sm:w-auto">{r.next.link.label}</Link>}
+                {r.updates.length > 0 && (
+                  <section aria-label="Messages from the team" className="mt-4" data-team-updates={r.updates.length}>
+                    <h3 className="font-extrabold">Messages from the team</h3>
+                    <ul className="mt-2 space-y-2">{r.updates.map((u) => <li key={u.at} className="rounded-xl border-l-4 border-primary bg-primary-soft p-3"><p className="whitespace-pre-line [overflow-wrap:anywhere]">{u.text}</p><p className="mt-1 text-sm text-muted">{when(u.at)} · {requestStatus(r.group, u.status).text}</p></li>)}</ul>
+                  </section>
+                )}
+                <AskTeam section={r.section} id={r.id} quick={isApplication(r.group) ? QUICK.app : QUICK.request} />
                 <p className="mt-3 text-sm text-muted">
                   Reference <b className="font-mono text-fg">{r.reference}</b> · Sent {when(r.created_at)}
                   {when(r.updated_at) !== when(r.created_at) && ` · Updated ${when(r.updated_at)}`}
@@ -68,7 +88,7 @@ export default async function MyPropertyRequests() {
           <Link href="/real-estate-for-msmes" className="btn btn-primary w-full sm:w-auto">Send another request</Link>
         </>
       )}
-      <p className="text-sm text-muted">Question about a request? <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" href="/contact">Contact us</Link> and mention the reference number.</p>
+      <p className="text-sm text-muted">Sent a form without logging in? <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" href="/contact">Contact us</Link> with its reference number.</p>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { notify, type Note } from "@/lib/notify";
 import { canMessageMembers } from "@/lib/workshops-server";
 import { alertFlags, type AlertFlags } from "@/lib/phone-alerts";
 import { mergePrefs } from "@/lib/notification-prefs";
+import { sendEmail } from "@/lib/email";
 import { sendPush } from "@/lib/push";
 
 // Phone alerts for the team and for applicants (owner request, 14 Dec 2026). See src/lib/phone-alerts.ts for the rules.
@@ -22,8 +23,9 @@ export async function alertSwitches(): Promise<AlertFlags> {
 export async function staffIds(): Promise<string[]> {
   const admin = createAdminClient();
   if (!admin) return [];
-  const { data } = await admin.from("roles").select("user_id").in("role", ["super_admin", "admin"]);
-  return [...new Set((data ?? []).map((r) => String(r.user_id)))];
+  const { data } = await admin.from("roles").select("user_id, role").in("role", ["super_admin", "admin"]);
+  // The founder first: whoever writes to the team reaches the first person on this list.
+  return [...new Set((data ?? []).sort((a, b) => Number(b.role === "super_admin") - Number(a.role === "super_admin")).map((r) => String(r.user_id)))];
 }
 
 /**
@@ -53,6 +55,16 @@ export async function alertApplicant(userId: string, note: Note, actorId: string
     if (!actorId) return "skipped";
     await notify(actorId, "applications", { title: `[TEST] ${note.title}`.slice(0, 140), body: `Test only, not sent to the applicant. ${note.body ?? ""}`.slice(0, 300), url: note.url, tag: note.tag });
     return "test";
+  } catch { return "skipped"; }
+}
+
+/** The same news for someone who applied without an account: an email, and only with the "applicants" switch ON. */
+export async function emailApplicant(to: string | null, subject: string, text: string): Promise<AlertMode> {
+  try {
+    if (!to) return "skipped";
+    if (!canMessageMembers()) return "preview";
+    if (!(await alertSwitches()).applicants) return "skipped";
+    return (await sendEmail({ to, subject, text })) ? "sent" : "skipped";
   } catch { return "skipped"; }
 }
 
