@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { CAPTION_LABEL, copyText, isPhone, shareTargets, withLink, type Caption } from "@/lib/share-kit";
 
@@ -12,6 +13,8 @@ export type ShareItem = {
   url: string;
   /** Ready captions; the member picks one. None: only the link travels. */
   captions?: Caption[];
+  /** The Create story page with this item already in it (properties). The member still checks it and presses Share story. */
+  story?: string;
 };
 
 /**
@@ -25,7 +28,7 @@ export type ShareItem = {
 export function ShareSheet({ item, heading = "Share", top, note, onShared, onClose }: {
   item: ShareItem; heading?: string; top?: React.ReactNode; note?: React.ReactNode; onShared?: () => void; onClose: () => void;
 }) {
-  const { title, url, captions = [] } = item;
+  const { title, url, captions = [], story } = item;
   const [lang, setLang] = useState<string | null>(null);
   const [status, setStatus] = useState<{ text: string; ok: boolean } | null>(null);
   const [qr, setQr] = useState<string | null>(null);
@@ -102,6 +105,7 @@ export function ShareSheet({ item, heading = "Share", top, note, onShared, onClo
               {canShare && <button type="button" onClick={native} data-share-now className={`${btn} btn-primary col-span-2`}>Share now</button>}
               {/* The caption goes with the link, so a points note or a warning is never left behind. */}
               <button type="button" onClick={copy} data-share-copy-all className={`${btn} col-span-2 ${canShare ? "btn-outline" : "btn-primary"}`}>{text ? "Copy caption and link" : "Copy link"}</button>
+              {story && <Link href={`${story}${caption ? `&lang=${caption.lang}` : ""}`} data-share-story onClick={() => onShared?.()} className={`${btn} btn-flame col-span-2`}>Share to my FLAME PH story</Link>}
               {targets.filter((t) => !t.more).map(app)}
             </div>
             <p role="status" aria-live="polite" className={`text-center font-semibold empty:hidden ${status?.ok ? "text-ok" : "text-danger"}`}>{status?.text}</p>
