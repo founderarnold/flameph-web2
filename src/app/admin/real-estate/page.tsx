@@ -31,6 +31,7 @@ export default async function RealEstateAdminHome() {
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Link href="/admin/real-estate/listings#mapiles" className="btn btn-primary min-h-12">Update properties from mapiles.ai</Link>
         <Link href="/admin/real-estate/listings#list" className="btn btn-outline min-h-12">Properties on the website</Link>
+        <Link href="/admin/real-estate/results" className="btn btn-outline min-h-12">Results in numbers</Link>
         <Link href="/admin/real-estate/referred" className="btn btn-outline min-h-12">Who referred whom</Link>
         <Link href="/admin/real-estate/buyers" className="btn btn-outline min-h-12">Buyer details</Link>
         <Link href="/admin/real-estate/viewings" className="btn btn-outline min-h-12">Property viewings</Link>
