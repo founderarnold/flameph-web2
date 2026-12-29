@@ -54,9 +54,10 @@ test("volunteer form asks what MSMEs need to decide, grouped in steps, with few 
 });
 
 test("multi-choice answers are validated against the allowed options and stored in the existing data column", async () => {
-  const api = await read("src/app/api/submit/route.ts");
-  assert.match(api, /f\.type === "multi"/);
-  assert.match(api, /picked\.every\(\(o\) => f\.options\?\.includes\(o\)\)/);
+  const [api, clean] = await Promise.all(["src/app/api/submit/route.ts", "src/lib/form-clean.ts"].map(read));
+  assert.match(api, /cleanForm\(def\.fields, /);
+  assert.match(clean, /f\.type === "multi"/);
+  assert.match(clean, /picked\.every\(\(o\) => f\.options\?\.includes\(o\)\)/);
   assert.match(api, /from\("submissions"\)\.insert/);
   const forms = await read("src/lib/forms.ts");
   const options = forms.match(/const PRO_(SKILLS|INDUSTRIES) = \[[^\]]+\]/g).join("");

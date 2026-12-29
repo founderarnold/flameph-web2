@@ -5,7 +5,7 @@ import { adminContext } from "@/lib/admin/guard";
 import { alertApplicant } from "@/lib/alerts-server";
 import { ASK_MAX, PROGRESS, RESULT_TEXT, type ReferralResult } from "@/lib/property-referral";
 import { AGREEMENT_KEY, getAgreement } from "@/lib/property-referral-server";
-import { CODE_KEY, PARTNER_TITLES, agentCode } from "@/lib/real-estate-roles";
+import { CODE_KEY, PARTNER_TITLES, agentCode, ownLicense } from "@/lib/real-estate-roles";
 import { manilaToday } from "@/lib/properties";
 import { VETTING_BUCKET } from "@/lib/vetting-server";
 
@@ -47,6 +47,24 @@ export async function setPartnerKind(fd: FormData) {
   const application: Record<string, unknown> = { ...rest, ...(code ? { [CODE_KEY[kind]]: code } : {}), partner_kind: kind, ...(kind === "accredited" && PARTNER_TITLES.includes(title) ? { partner_title: title } : {}), ...(kind === "accredited" && team ? { partner_team: team } : {}) };
   const { error } = await ctx.db.from("corporate_h_referral_partners").update({ application, updated_at: new Date().toISOString() }).eq("id", id);
   if (!error) await ctx.audit("real_estate_partner_kind", "corporate_h_referral_partners", id, { kind, title: application.partner_title ?? null, code });
+  revalidatePath(back);
+  return redirect(error ? back : `${back}?saved=1`);
+}
+
+/** "I checked this license with the PRC", or take that back. Only a checked, valid license shows on the partner's posts. */
+export async function checkLicense(fd: FormData) {
+  const ctx = await adminContext(["super_admin", "admin"]);
+  const careers = text(fd.get("section"), 20) === "careers", table = careers ? "corporate_h_applications" : "corporate_h_referral_partners", back = `/admin/real-estate/${careers ? "careers" : "referrals"}`;
+  const id = uuid(text(fd.get("partner_id"), 40)), yes = text(fd.get("license_ok"), 5) === "yes";
+  const { data } = id ? await ctx.db.from(table).select("application, user_id").eq("id", id).maybeSingle() : { data: null };
+  const was = data?.application as Record<string, unknown> | null | undefined, license = ownLicense(was ?? null);
+  // The number on the screen must still be the number saved, in case the partner changed it meanwhile.
+  if (!id || !license || license.no !== text(fd.get("license_no"), 20)) return redirect(back);
+  const { error } = await ctx.db.from(table).update({ application: { ...was, own_prc_checked: yes ? manilaToday() : null }, updated_at: new Date().toISOString() }).eq("id", id);
+  if (!error) {
+    await ctx.audit("real_estate_license_check", table, id, { ok: yes });
+    if (yes && data?.user_id) await alertApplicant(data.user_id, { title: "Your PRC license was checked", body: "It now shows on your property posts beside the license of Dr. Joliber Mapiles.", url: "/account/referrals", tag: `license-${id}` }, ctx.user.id);
+  }
   revalidatePath(back);
   return redirect(error ? back : `${back}?saved=1`);
 }

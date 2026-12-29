@@ -16,7 +16,8 @@ import { POINTS } from "@/lib/growth";
 import { thankYouText } from "@/lib/share-kit";
 import { ORG } from "@/lib/site";
 import { PROPERTIES_PATH, QUESTION_MAX, inquiryText, propertyPath } from "@/lib/properties";
-import { getPartner, propertyByCode } from "@/lib/properties-server";
+import { propertyByCode } from "@/lib/properties-server";
+import { whoAnswers } from "@/lib/property-chat-server";
 import { findReferrer, recordReferral } from "@/lib/property-referral-server";
 
 // Member-to-member messages. Every rule is enforced by the database (0021); these only ask and send the member back.
@@ -245,13 +246,23 @@ export async function askAboutProperty(code: string, question: string, clientId:
   const { supabase, user } = await requireUser(p ? `${propertyPath(p.code)}#ask` : PROPERTIES_PATH);
   const cid = uuid(String(clientId ?? "").slice(0, 40));
   const text = String(question ?? "").trim().slice(0, QUESTION_MAX);
-  const { business_id } = await getPartner();
-  if (!p || p.status !== "live" || !cid || !business_id) return { ok: false, code: "not_found" };
+  const admin = createAdminClient();
+  if (!p || p.status !== "live" || !cid || !admin) return { ok: false, code: "not_found" };
   if (!text) return { ok: false, code: "empty" };
-  const { data: conv, error } = await supabase.rpc("start_business_chat", { p_business: business_id });
-  if (error || typeof conv !== "string") {
-    return { ok: false, code: /own_business/.test(error?.message ?? "") ? "own_business" : msgErrorCode(error?.message ?? "not_found") };
+  // The partner whose link this visitor opened answers first, then whoever posted the property.
+  const from = by ? await findReferrer(admin, by) : null;
+  const line = [...(from ? [{ kind: "partner" as const, id: from.id }] : []), ...await whoAnswers(admin, p)];
+  let conv: string | null = null, why = "not_found", mine = false;
+  for (const to of line) {
+    if (to.id === user.id) { mine = true; continue; }
+    const { data, error } = to.kind === "business" ? await supabase.rpc("start_business_chat", { p_business: to.id }) : await supabase.rpc("start_conversation", { p_other: to.id });
+    if (!error && typeof data === "string") { conv = data; break; }
+    if (/own_business/.test(error?.message ?? "")) { mine = true; continue; }
+    why = msgErrorCode(error?.message ?? "not_found");
+    // The asker's own limits stop here. Anything else (blocked, account closed): the next person in line answers.
+    if (/moderator_mute|not_active_member|new_conversation_limit/.test(error?.message ?? "")) break;
   }
+  if (!conv) return { ok: false, code: mine && why === "not_found" ? "own_business" : why };
   const send = (body: string) => supabase.from("direct_messages").insert({ conversation_id: conv, body, client_id: cid });
   let body = inquiryText(text, p, `${ORG.url}${propertyPath(p.code)}`);
   let { error: sent } = await send(body);
@@ -263,9 +274,7 @@ export async function askAboutProperty(code: string, question: string, clientId:
   if (sent) return { ok: false, code: msgErrorCode(sent.message) };
   tellOther(supabase, user.id, conv, body);
   // Came from a partner's link (0084): record who introduced this member. One row per member and property.
-  const admin = by ? createAdminClient() : null;
-  const from = admin ? await findReferrer(admin, by) : null;
-  if (admin && from && from.id !== user.id) {
+  if (from && from.id !== user.id) {
     const { data: me } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
     await recordReferral(admin, { referrer: from.id, source: "chat", client: user.id, property: p.code, clientName: me?.full_name });
   }

@@ -39,8 +39,9 @@ test("Chapter Builder form: members only, on the page and in the API", async () 
   assert.match(page, /\{user \? <SubmissionForm def=\{FORMS\["meetup-venue"\]\}[^}]*\/>\s*: <SignInFirst id="venue"/);
   // The agreement is read inside the member forms, not from the sign-in box.
   assert.doesNotMatch(page, /CHAPTER_BUILDER_AGREEMENT/);
-  assert.match(page, /\/join\?next=\$\{next\}/);
-  assert.match(page, /\/login\?next=\$\{next\}/);
+  const box = await read("src/components/SignInFirst.tsx");
+  assert.match(box, /\/join\?next=\$\{next\}/);
+  assert.match(box, /\/login\?next=\$\{next\}/);
   assert.match(forms, /type: "meetup-venue", title: "Volunteer as a FLAME PH Meetup Venue", membersOnly: true/);
   // One page: the old Chapter Leader address forwards here.
   assert.match(await read("src/app/get-involved/chapter-leader/page.tsx"), /permanentRedirect\("\/get-involved\/chapter-builder#builder"\)/);
@@ -79,6 +80,7 @@ test("Chapter Builder form asks about abroad, organizations, time and charity wo
   for (const n of ["outside_ph", "country", "organizations", "holds_position", "manage_time", "charity"]) assert.match(forms, new RegExp(`name: "${n}"`), n);
   assert.match(forms, /name: "country"[^}]*showIf: \{ field: "outside_ph", equals: "yes" \}/);
   assert.match(forms, /name: "manage_time"[^}]*showIf: \{ field: "holds_position", equals: "Yes" \}/);
-  assert.match(api, /if \(f\.showIf && raw\[f\.showIf\.field\] !== f\.showIf\.equals\) continue;/);
+  assert.match(api, /cleanForm\(def\.fields, /);
+  assert.match(await read("src/lib/form-clean.ts"), /if \(!fieldShows\(f, fields, raw\)\) continue;/);
   assert.match(ui, /def\.fields\.filter\(shown\)/);
 });

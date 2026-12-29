@@ -12,10 +12,12 @@ import { RealEstateShare } from "@/components/real-estate/RealEstateShare";
 import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/content";
 import { mapilesLink } from "@/lib/mapiles-link";
-import { OFFERS, PROPERTIES_PATH, PROPERTY_FACTS, dayText, needsCheck, placeText, priceText, propertyCaptions, propertyPath, sqm } from "@/lib/properties";
+import { OFFERS, PROPERTIES_PATH, PROPERTY_FACTS, dayText, needsCheck, placeText, priceText, propertyCaptions, propertyPath, sqm, type Property } from "@/lib/properties";
 import { getPartner, isPropertyPartner, liveProperties, propertyByCode } from "@/lib/properties-server";
+import { whoAnswers } from "@/lib/property-chat-server";
 import { partnerTag, withReferrer } from "@/lib/property-referral";
 import { partnerRoleOf } from "@/lib/property-referral-server";
+import { BUYER_FORM_PATH } from "@/lib/buyer-form";
 import { sharedMeta } from "@/lib/real-estate-share-meta";
 import { agentCode, brokerText, captionNote } from "@/lib/real-estate-roles";
 import { PROPERTY_FORM_PATH } from "@/lib/real-estate-links";
@@ -35,6 +37,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }, propertyPath(p.code), await searchParams);
 }
 
+/** Who answers questions here. A problem reading it only means the form is offered instead of the chat. */
+const answerers = async (p: Property) => { const db = createAdminClient(); return db ? whoAnswers(db, p).catch(() => []) : []; };
+
 /** One property. Phones: photos, price, facts, broker, then the question box, with Inquire and Share always in reach. */
 export default async function PropertyPage({ params }: Props) {
   const p = await propertyByCode((await params).code);
@@ -50,7 +55,7 @@ export default async function PropertyPage({ params }: Props) {
     ? await Promise.all([db.from("profiles").select("member_code").eq("id", user.id).maybeSingle(), partnerRoleOf(db, user.id)]) : [{ data: null }, null];
   const source = agentCode(p.facts?.source_ref);
   const tag = canCopy ? partnerTag(role, me?.member_code, source) : null;
-  const sharer = role && { kind: role.kind, title: role.title, agent: role.kind === "affiliate" ? source ?? role.code : role.code };
+  const sharer = role && { kind: role.kind, title: role.title, agent: role.kind === "affiliate" ? source ?? role.code : role.code, license: role.license };
   const captions = propertyCaptions(p, (lang) => captionNote(partner, lang, sharer));
   const others = live.filter((x) => x.code !== p.code).sort((a, b) => Number(b.property_type === p.property_type) - Number(a.property_type === p.property_type)).slice(0, 3);
   const facts: [string, string][] = [
@@ -59,8 +64,9 @@ export default async function PropertyPage({ params }: Props) {
     ...(p.lot_sqm ? [["Lot area", sqm(p.lot_sqm)] as [string, string]] : []),
     ...PROPERTY_FACTS.filter((f) => p.facts?.[f.key]).map((f) => [f.label, p.facts[f.key]] as [string, string]),
   ];
-  const canChat = Boolean(partner.business_id);
-  const ask = canChat ? "#ask" : `${PROPERTY_FORM_PATH}?listing=${p.code}#property-form`;
+  const people = gone ? [] : await answerers(p);
+  const formHref = `${PROPERTY_FORM_PATH}?listing=${p.code}#property-form`;
+  const ask = people.length ? "#ask" : formHref;
   const share = !gone && !old;
   return (
     <>
@@ -102,21 +108,22 @@ export default async function PropertyPage({ params }: Props) {
             {p.description && <p className="mt-5 max-w-prose whitespace-pre-line [overflow-wrap:anywhere]">{p.description}</p>}
             {!gone && (
               <div className="sticky bottom-[var(--bottom-bar)] z-20 -mx-4 mt-5 flex gap-2 border-t border-line bg-bg/95 px-4 py-2 backdrop-blur sm:mx-0 lg:hidden" data-property-bar>
-                <Link href={ask} className="btn btn-primary min-h-12 flex-1">Inquire in chat</Link>
+                <Link href={ask} className="btn btn-primary min-h-12 flex-1">Ask a question</Link>
                 {share && <RealEstateShare path={propertyPath(p.code)} tag={tag} title={p.title} captions={captions} heading="Share this property" className="btn btn-outline min-h-12 flex-1" />}
               </div>
             )}
           </div>
           <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start">
-            {!gone && (canChat ? (
-              <div id="ask" className="scroll-mt-20"><InquireInChat code={p.code} offer={p.offer} signedIn={Boolean(user)} /></div>
+            {!gone && (people.length ? (
+              <div id="ask" className="scroll-mt-20"><InquireInChat code={p.code} offer={p.offer} signedIn={Boolean(user)} formHref={formHref} mine={people[0].id === user?.id} answers={{ name: people[0].name, title: people[0].title }} /></div>
             ) : (
               <div className="card p-5"><h2 className="text-xl font-extrabold text-primary">Ask about this property</h2><p className="mt-1 text-muted">Send your question and a Mapiles Realty specialist will contact you.</p>
-                <Link href={ask} className="btn btn-primary mt-3 min-h-12 w-full">Send a question</Link></div>
+                <Link href={ask} className="btn btn-primary mt-3 min-h-12 w-full">Write my question</Link></div>
             ))}
             {share && <RealEstateShare path={propertyPath(p.code)} tag={tag} title={p.title} captions={captions} heading="Share this property" className="btn btn-outline min-h-12 w-full max-lg:hidden" />}
             {canCopy && <div className="text-[15px]" data-partner-share>{tag ? <><p className="text-muted">Share uses your own link:</p><p className="mt-1 select-all rounded-lg bg-bg-soft px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]">www.flameph.org{withReferrer(propertyPath(p.code), tag)}</p></> : <p className="font-semibold">Add the Mapiles agent code of the person who invited you first, so your link shows where it comes from.</p>}
-              <Link href="/account/referrals" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{tag ? "My links and people I referred" : "Add the agent code"}</Link></div>}
+              <Link href="/account/referrals" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{tag ? "My links and people I referred" : "Add the agent code"}</Link>
+              {tag && p.offer === "sale" && <RealEstateShare path={`${BUYER_FORM_PATH}?listing=${p.code}`} tag={tag} title={`Buyer details: ${p.title}`} heading="Send the buyer form" label="Send the buyer form" captions={[{ lang: "tl", text: `Interesado ka ba sa ${p.title}? Paki-fill up ito para malaman natin kung Pag-IBIG, bank, in-house o cash ang bagay sa iyo.` }, { lang: "en", text: `Interested in ${p.title}? Please fill this in so we can see if Pag-IBIG, a bank, in-house or cash fits you.` }]} className="btn btn-outline min-h-12 w-full" />}</div>}
             {canCopy && <CopyToStorefront code={p.code} from={propertyPath(p.code)} />}
             <BrokerNote partner={partner} agent={source} original={mapilesLink(p.facts?.source)} />
           </div>

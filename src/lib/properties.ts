@@ -130,7 +130,7 @@ export function storefrontText(p: Omit<Property, "id" | "photos" | "status" | "c
   ].filter(Boolean).join("\n");
   const end = [
     `Handled by Mapiles Realty Corporate H. Licensed broker: ${partner.broker_name}, PRC license no. ${partner.prc_no}${partner.dhsud_no ? `, DHSUD registration no. ${partner.dhsud_no}` : ""}.`,
-    `This post is for affiliate marketing of Mapiles Realty.${by?.text ? ` Posted by: ${by.text}.` : ""}${by?.agent ? ` Property from Mapiles agent code ${by.agent}.` : ""} Not all referral partners are licensed real estate brokers or licensed real estate salespersons.`,
+    `This post is for affiliate marketing of Mapiles Realty.${by?.text ? ` Posted by: ${by.text}.` : ""}${by?.agent ? ` Property from Mapiles agent code ${by.agent}.` : ""}`,
     "Never pay a reservation or deposit before you visit and see the papers.",
     `Full details: https://www.flameph.org${by?.path ?? propertyPath(p.code)}`,
   ].join("\n");

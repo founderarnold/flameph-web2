@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   const [{ data: me }, role] = await Promise.all([admin.from("profiles").select("member_code").eq("id", userId).maybeSingle(), partnerRoleOf(admin, userId)]);
   // The copy says who posts it and whose listing it is, and links back with that partner's own link.
   const agent = agentCode(p.facts?.source_ref);
-  const by = { text: role ? sharerText({ kind: role.kind, title: role.title, agent: role.kind === "affiliate" ? agent ?? role.code : role.code }) : null, agent, path: withReferrer(propertyPath(p.code), partnerTag(role, me?.member_code, agent)) };
+  const by = { text: role ? sharerText({ kind: role.kind, title: role.title, agent: role.kind === "affiliate" ? agent ?? role.code : role.code, license: role.license }) : null, agent, path: withReferrer(propertyPath(p.code), partnerTag(role, me?.member_code, agent)) };
   await log(admin, call.client, userId, "business_share", ["property"], "shown", `property ${p.code}`);
   return answer({
     result: "ok",

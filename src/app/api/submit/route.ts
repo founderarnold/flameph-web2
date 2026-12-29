@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { alertStaff } from "@/lib/alerts-server";
-import { FORMS, MULTI_SEPARATOR } from "@/lib/forms";
+import { FORMS } from "@/lib/forms";
+import { cleanForm } from "@/lib/form-clean";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { sendEmail, NOTIFY_TO, PARTNER_CC, REAL_ESTATE_NOTIFY_TO } from "@/lib/email";
 import { clientIpHash } from "@/lib/request";
@@ -8,14 +9,14 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { REAL_ESTATE_REFERENCE_TABLES } from "@/lib/real-estate-admin";
 import { PROPERTY_CODE } from "@/lib/properties";
-import { findReferrer, partnerRoleOf, recordReferral } from "@/lib/property-referral-server";
+import { codeInUse, findReferrer, inviterCode, partnerRoleOf, recordReferral } from "@/lib/property-referral-server";
 import { propertyByCode } from "@/lib/properties-server";
-import { agentCode } from "@/lib/real-estate-roles";
+import { SIGNED_ANSWER, agentCode } from "@/lib/real-estate-roles";
+import { tellPoster } from "@/lib/property-chat-server";
 import { shortName } from "@/lib/property-referral";
 import { RE_PARTNER } from "@/lib/real-estate-partner";
 import { refreshMemberShell } from "@/lib/member-shell-cache";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function POST(req: Request) {
   let body: { type?: string; data?: Record<string, unknown>; context?: Record<string, unknown> };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid request" }, { status: 400 }); }
@@ -30,32 +31,11 @@ export async function POST(req: Request) {
   if (!botCheck.ok) return NextResponse.json({ error: botCheck.error }, { status: botCheck.status });
   if (raw.consent !== "yes") return NextResponse.json({ error: "Please agree to the Privacy Notice to continue." }, { status: 400 });
 
-  const clean: Record<string, string> = {};
-  for (const f of def.fields) {
-    // A follow-up field (showIf) counts only when its trigger has the matching answer.
-    if (f.showIf && raw[f.showIf.field] !== f.showIf.equals) continue;
-    const v = typeof raw[f.name] === "string" ? (raw[f.name] as string).trim().slice(0, f.type === "textarea" || f.type === "multi" ? 4000 : 300) : "";
-    if (f.required && !v) return NextResponse.json({ error: `Please fill in: ${f.label}` }, { status: 400 });
-    if (v && f.type === "email" && !EMAIL_RE.test(v)) return NextResponse.json({ error: "Please enter a valid email." }, { status: 400 });
-    if (v && f.type === "url" && !/^https?:\/\//i.test(v)) return NextResponse.json({ error: `${f.label} must start with http:// or https://` }, { status: 400 });
-    if (v && f.type === "multi") {
-      // Ticked options arrive joined with MULTI_SEPARATOR; every one must be an allowed option.
-      const picked = [...new Set(v.split(MULTI_SEPARATOR).map((o) => o.trim()).filter(Boolean))];
-      if (!picked.every((o) => f.options?.includes(o))) return NextResponse.json({ error: `Please choose valid options for ${f.label}` }, { status: 400 });
-      clean[f.name] = picked.join(MULTI_SEPARATOR);
-      continue;
-    }
-    if (v && f.options && !f.options.includes(v)) return NextResponse.json({ error: `Please choose a valid option for ${f.label}` }, { status: 400 });
-    if (v && f.agentCode) {
-      const code = agentCode(v);
-      if (!code) return NextResponse.json({ error: `${f.label}: paste the mapiles.ai link that ends in ?ref= and a number, or type that number.` }, { status: 400 });
-      clean[f.name] = code;
-      continue;
-    }
-    if (v) clean[f.name] = v;
-  }
+  const checked = cleanForm(def.fields, raw);
+  if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
+  const { clean } = checked;
   // A question about one posted property (0083) keeps the property's number.
-  const property = def.type === "real-estate-property" && PROPERTY_CODE.test(String(body.context?.property ?? "")) ? String(body.context?.property) : undefined;
+  const property = (def.type === "real-estate-property" || def.type === "real-estate-question") && PROPERTY_CODE.test(String(body.context?.property ?? "")) ? String(body.context?.property) : undefined;
   const eventId = typeof body.context?.event_id === "string" ? body.context.event_id : undefined;
 
   const admin = createAdminClient();
@@ -76,7 +56,6 @@ export async function POST(req: Request) {
     if (f.agreementVersion && clean[f.name] === "yes") { clean[`${f.name}_version`] = f.agreementVersion; clean[`${f.name}_at`] = acceptedAt; }
   }
 
-  const { name, email, mobile, ...rest } = clean;
   const savedType = def.saveAs ?? def.type;
   // Real estate referral tracking (0084): a signed-in member who refers an owner, or the approved partner whose link was opened.
   let referredBy: { id: string; name: string; code: string } | null = null;
@@ -91,9 +70,21 @@ export async function POST(req: Request) {
       if (from && from.id !== userId) { referredBy = from; agentFrom = from.agent; }
     }
   }
+  // The partner sign-up keeps the Mapiles code by itself (owner, 29 Dec 2026): what they typed, else the agent whose link
+  // brought them here, else the agent who invited them to FLAME PH.
+  if (def.type === "real-estate-referral-partner" && userId) {
+    if (clean.participation === SIGNED_ANSWER) {
+      if (await codeInUse(admin, clean.mapiles_code, userId)) clean.code_note = "Another approved partner already uses this Mapiles code. Please check.";
+    } else if (!clean.invited_by_code) {
+      const from = await findReferrer(admin, body.context?.by);
+      const code = (from && from.id !== userId ? from.agent : null) ?? await inviterCode(admin, userId);
+      if (code) clean.invited_by_code = code;
+    }
+  }
   // Whose Mapiles listing or affiliate link this came from: the property's own agent first, then the partner's.
   const agent = savedType === "real-estate-property" ? agentCode((property ? await propertyByCode(property) : null)?.facts?.source_ref) ?? agentFrom : null;
   const origin = { ...(referredBy ? { referred_by: `${referredBy.name} (${referredBy.code})` } : {}), ...(agent ? { mapiles_agent_code: agent } : {}) };
+  const { name, email, mobile, ...rest } = clean;
   const { data: saved, error } = await admin.from("submissions").insert({
     type: savedType, name: name ?? null, email: email ?? null, mobile: mobile ?? null,
     data: { ...(def.kind ? { request_kind: def.kind } : {}), ...(def.notificationAudience === "real-estate" ? { handled_by: RE_PARTNER } : {}), ...(property ? { property } : {}), ...origin, ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
@@ -120,6 +111,7 @@ export async function POST(req: Request) {
     text: `New submission: ${def.title}\n\n${lines}${reference ? `\nreference: ${reference}` : ""}${eventId ? `\nevent_id: ${eventId}` : ""}\n\nManage it at /admin/submissions`,
     replyTo: email,
   });
+  if (def.type === "real-estate-question" && property) await tellPoster(admin, property, referredBy?.id ?? null, clean, userId);
   // Phone alert for the founder and admins (Admin > Settings > Phone alerts; off until the owner turns it on).
   await alertStaff({ title: `New: ${def.title}`.slice(0, 140), body: `${name ?? "Someone"} sent the "${def.title}" form. Open Admin > Form inbox.`, url: "/admin/submissions", tag: `form-${def.type}` }, userId);
   if (email) {

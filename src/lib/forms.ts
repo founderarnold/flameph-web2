@@ -1,6 +1,6 @@
 // Every public form is defined here. The API validates submissions against these definitions.
 import { CHAPTER_BUILDER_AGREEMENT } from "@/lib/policy";
-import { PARTNER_TITLES, PART_TIME_ANSWER, SIGNED_ANSWER } from "@/lib/real-estate-roles";
+import { LICENSE_ANSWERS, PARTNER_TITLES, PART_TIME_ANSWER, SIGNED_ANSWER } from "@/lib/real-estate-roles";
 
 export type Field = {
   name: string;
@@ -16,7 +16,13 @@ export type Field = {
   /** Checkbox only: ticking it accepts this version of an agreement. The API stores `<name>_version` and `<name>_at`. */
   agreementVersion?: string;
   /** Show (and require) this field only when another field has this value, e.g. a checkbox ticked ("yes"). */
-  showIf?: { field: string; equals: string };
+  showIf?: { field: string; equals: string | string[] };
+  /** Needed only when another field has this value. */
+  requiredIf?: { field: string; equals: string | string[] };
+  /** An amount in pesos. Commas and the peso sign are fine; the API keeps the plain number. */
+  money?: boolean;
+  /** A PRC license or accreditation number. */
+  prcNumber?: boolean;
   /** A Mapiles agent code: a pasted mapiles.ai affiliate link or its number. The API keeps the number only. */
   agentCode?: boolean;
   /** Not needed to send the form: shown inside "Add more details", closed at first. Keep these fields next to each other. */
@@ -44,6 +50,10 @@ export type FormDef = {
   membersOnly?: boolean;
   /** Label fields that are not required as "(optional)". Used on long forms so people know what they can skip. */
   markOptional?: boolean;
+  /** The heading of the closed "Add more details" group. */
+  moreLabel?: string;
+  /** Private answers (income, birth date): sent to their own route, and never kept on the phone while typing. */
+  endpoint?: string;
 };
 
 /** The value separator for "multi" fields. Options must not contain it. */
@@ -56,6 +66,23 @@ const city: Field = { name: "city", label: "City / Municipality", required: true
 const province: Field = { name: "province", label: "Province", required: true };
 export const PROPERTY_TYPES = ["Commercial space", "Commercial lot", "Office", "Warehouse", "Commissary", "Production facility", "Raw land", "Residential property", "Agricultural property", "Investment property", "Micro-fulfillment location", "Other"];
 const propertyForwarding: Field = { name: "partner_forwarding_consent", label: "I agree that FLAME PH may forward this to its real estate partner, Mapiles Realty Corporate H, for assistance.", type: "checkbox", required: true };
+/** The four roles on the Corporate H application form (owner's form, 8 Nov 2025). */
+export const APPLY_ROLES = ["Marketing Associate", "Affiliate or Referral Partner", "Area Team Leader or Supervisor (at least 10 agents)", "Sales Manager (at least 20 agents)"];
+const signed = { field: "participation", equals: SIGNED_ANSWER };
+const MAYBE_LATER = "Referral partner now, maybe a career later", NOT_SURE = "Not sure yet";
+const licensed = { field: "own_license", equals: [LICENSE_ANSWERS.broker, LICENSE_ANSWERS.salesperson] };
+/** The rest of that form. None of it is needed to send, so it stays closed at first. */
+const applicantMore: Field[] = [
+  { name: "address", label: "Home address", placeholder: "House no., street, barangay", more: true },
+  { name: "branch", label: "Corporate H branch, if you know it", more: true },
+  { name: "facebook_url", label: "Facebook profile link", type: "url", placeholder: "https://facebook.com/", more: true },
+  { name: "start_date", label: "Date you can start", type: "date", more: true },
+  { name: "education", label: "Education", type: "textarea", placeholder: "School, course, year completed. One per line.", more: true },
+  { name: "work_experience", label: "Work experience", type: "textarea", placeholder: "Company, job title, what you did, how long. One per line.", more: true },
+  { name: "skills_training", label: "Skills and training", type: "textarea", placeholder: "Skill or training, level, year, institute. One per line.", more: true },
+  { name: "resume_url", label: "Link to your resume or CV", type: "url", placeholder: "https://", help: "A Google Drive link is fine. Please do not send IDs here. Our team will ask for them in person.", more: true },
+];
+const adult: Field = { name: "age_ok", label: "I am at least 18 years old.", type: "checkbox", required: true };
 const org: Field = { name: "organization", label: "Organization / Business (if any)" };
 const message = (label = "Message", required = true): Field => ({ name: "message", label, type: "textarea", required });
 
@@ -331,30 +358,53 @@ export const FORMS: Record<string, FormDef> = {
     ],
     success: "Your referral was received. A property specialist will contact the owner after reviewing it.",
   },
-  "real-estate-referral-partner": {
-    type: "real-estate-referral-partner",
-    title: "New Referral Partner Application",
-    intro: "Apply for orientation to learn the approved referral pathway. Applying does not make anyone a broker, salesperson, or agent.",
+  "real-estate-question": {
+    type: "real-estate-question", saveAs: "real-estate-property", kind: "find",
+    title: "Your Question About This Property",
+    intro: "Write what you want to know and how to reach you. No account needed.",
     notificationAudience: "real-estate",
-    submitLabel: "Submit Referral Partner Application",
+    submitLabel: "Send My Question",
     fields: [
-      name, email, { ...mobile, required: true }, province, city,
-      { name: "participation", label: "How do you want to take part?", type: "select", required: true, options: [PART_TIME_ANSWER, SIGNED_ANSWER, "Referral partner now, maybe a career later", "Not sure yet"] },
-      { name: "partner_title", label: "Your position in that agreement", type: "select", required: true, options: PARTNER_TITLES, showIf: { field: "participation", equals: SIGNED_ANSWER } },
-      { name: "partner_team", label: "Your Mapiles team", required: true, placeholder: "Mapiles Realty Corporate H, or your team's name", showIf: { field: "participation", equals: SIGNED_ANSWER } },
-      { name: "mapiles_code", label: "Your Mapiles affiliate link or agent code", required: true, agentCode: true, placeholder: "https://mapiles.ai/?ref=12345678", showIf: { field: "participation", equals: SIGNED_ANSWER },
+      { name: "question", label: "Your question", type: "textarea", required: true, placeholder: "Example: Is this still available? Can I visit on Saturday?" },
+      name, { ...email, half: true }, { ...mobile, required: true, half: true },
+      { name: "preferred_contact", label: "How should we answer you?", type: "select", required: true, options: ["Email", "Phone call", "SMS", "Messenger / Viber"] },
+      { ...propertyForwarding, label: "I agree that FLAME PH may share my name, contact details and question with the person who posted or shared this property and with Mapiles Realty Corporate H, so they can answer me." },
+    ],
+    success: "Your question was sent. The person who handles this property will answer you.",
+  },
+  "real-estate-referral-partner": {
+    type: "real-estate-referral-partner", membersOnly: true, markOptional: true,
+    title: "Real Estate Partner Sign-Up",
+    intro: "One form for everyone who joins real estate on FLAME PH. Your Mapiles agent code is saved from here, so your own links are ready as soon as you are approved.",
+    notificationAudience: "real-estate",
+    submitLabel: "Send My Sign-Up",
+    moreLabel: "Add your background",
+    fields: [
+      { ...name, section: "About you" }, { ...email, half: true }, { ...mobile, required: true, half: true }, { ...province, half: true }, { ...city, half: true },
+
+      { name: "participation", label: "How do you want to take part?", type: "select", required: true, section: "Your part", options: [PART_TIME_ANSWER, SIGNED_ANSWER, MAYBE_LATER, NOT_SURE] },
+      { name: "partner_title", label: "Your position in that agreement", type: "select", required: true, options: PARTNER_TITLES, showIf: signed },
+      { name: "partner_team", label: "Your Mapiles team", required: true, placeholder: "Mapiles Realty Corporate H, or your team's name", showIf: signed },
+      { name: "mapiles_code", label: "Your Mapiles affiliate link or agent code", required: true, agentCode: true, placeholder: "https://mapiles.ai/?ref=12345678", showIf: signed,
         help: "Your links here will carry the same agent code." },
-      { name: "invited_by_code", label: "Mapiles affiliate link or agent code of the person who invited you", required: true, agentCode: true, placeholder: "https://mapiles.ai/?ref=12345678", showIf: { field: "participation", equals: PART_TIME_ANSWER },
-        help: "Ask the Mapiles associate, manager or director who invited you. Your links will show whose listings you share." },
-      { name: "current_work_business", label: "Current work or business" },
-      { name: "source", label: "How did you hear about this?", type: "select", required: true, options: ["FLAME PH", "Corporate H member", "Facebook", "Mapiles Realty", "Mapiles AI", "MarketplacePH", "Event / seminar", "Friend / family", "Other"] },
-      { name: "referred_by", label: "Referred by (if applicable)" },
-      { name: "network_size", label: "Approximate network size", type: "select", options: ["Below 50", "50–199", "200–499", "500–999", "1,000+", "Not sure"] },
-      { name: "interest_reason", label: "Why are you interested in the referral program?", type: "textarea", required: true },
+      { name: "own_license", label: "Do you have your own PRC license?", type: "select", required: true, options: Object.values(LICENSE_ANSWERS), showIf: signed },
+      { name: "own_prc_no", label: "Your PRC license or accreditation number", required: true, prcNumber: true, half: true, showIf: licensed },
+      { name: "own_prc_until", label: "Valid until", type: "date", required: true, half: true, showIf: licensed },
+      { name: "invited_by_code", label: "Mapiles affiliate link or agent code of the person who invited you", requiredIf: { field: "participation", equals: PART_TIME_ANSWER }, agentCode: true, placeholder: "https://mapiles.ai/?ref=12345678", showIf: { field: "participation", equals: [PART_TIME_ANSWER, MAYBE_LATER, NOT_SURE] },
+        help: "Ask the Mapiles associate, manager or director who invited you. If you opened their link, it is already filled in." },
+      { name: "position_applied", label: "Position you are applying for", type: "select", required: true, options: APPLY_ROLES },
+
+      { name: "source", label: "How did you hear about this?", type: "select", required: true, section: "Your background", options: ["FLAME PH", "Corporate H member", "Facebook", "Mapiles Realty", "Mapiles AI", "MarketplacePH", "Event / seminar", "Friend / family", "Other"] },
+      { name: "interest_reason", label: "Why do you want to join?", type: "textarea", required: true },
+      { name: "current_work_business", label: "Current work or business", more: true },
+      { name: "network_size", label: "About how many people do you know who might need property?", type: "select", options: ["Below 50", "50–199", "200–499", "500–999", "1,000+", "Not sure"], more: true },
+      ...applicantMore,
+      { name: "referred_by", label: "Name of the person who invited you", more: true },
+      adult,
       { name: "referral_terms", label: "I understand that an application or FLAME PH membership does not authorize me to perform regulated real-estate activities or make unauthorized promises.", type: "checkbox", required: true },
       { name: "partner_data_sharing", label: "I authorize FLAME PH to securely forward this application to designated Mapiles Realty Corporate H reviewers.", type: "checkbox", required: true },
     ],
-    success: "Your referral-partner application was received for initial review and orientation. Approval and participation requirements will be explained separately.",
+    success: "Your sign-up was received. Our team will review it and tell you about the orientation. Once you are approved, your own links open by themselves in People I referred.",
   },
   "real-estate-career": {
     type: "real-estate-career",
@@ -371,6 +421,9 @@ export const FORMS: Record<string, FormDef> = {
       { name: "real_estate_experience", label: "Relevant sales, leadership, marketing, or real-estate experience", type: "textarea" },
       { name: "salesperson_status", label: "Real Estate Salesperson status", type: "select", required: true, options: ["Not accredited", "Accredited — subject to verification", "Not applicable / not sure"] },
       { name: "broker_status", label: "PRC Real Estate Broker status", type: "select", required: true, options: ["Not licensed", "Licensed — subject to verification", "Not applicable / not sure"] },
+      { name: "own_prc_no", label: "Your PRC license number", required: true, prcNumber: true, half: true, showIf: { field: "broker_status", equals: "Licensed — subject to verification" } },
+      { name: "own_prc_until", label: "Valid until", type: "date", required: true, half: true, showIf: { field: "broker_status", equals: "Licensed — subject to verification" } },
+      { name: "mapiles_code", label: "Your Mapiles affiliate link or agent code, if you already have one", agentCode: true, placeholder: "https://mapiles.ai/?ref=12345678" },
       { name: "professional_goals", label: "What do you want to learn or achieve?", type: "textarea", required: true },
       { name: "application_consent", label: "I consent to the processing of my information for this Corporate H application, screening, communication, and onboarding.", type: "checkbox", required: true },
       { name: "career_data_sharing", label: "I authorize FLAME PH to securely forward this application to authorized Mapiles Realty Corporate H reviewers.", type: "checkbox", required: true },

@@ -67,7 +67,8 @@ test("Inquire in chat names the property, keeps the person's words, and never se
   assert.match(inquire, /onClick=\{\(\) => fill\(q\)\}/);
   assert.match(inquire, /Nothing is sent until you press Send/);
   assert.equal([...inquire.matchAll(/askAboutProperty\(/g)].length, 1);
-  assert.match(chat, /start_business_chat", \{ p_business: business_id \}/);
+  assert.match(chat, /start_business_chat", \{ p_business: to\.id \}/);
+  assert.match(chat, /start_conversation", \{ p_other: to\.id \}/);
   assert.match(chat, /new_account_links/);
 });
 

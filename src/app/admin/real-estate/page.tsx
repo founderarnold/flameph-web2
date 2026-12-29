@@ -25,6 +25,7 @@ export default async function RealEstateAdminHome() {
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Link href="/admin/real-estate/listings" className="btn btn-primary min-h-12">Properties on the website</Link>
         <Link href="/admin/real-estate/referred" className="btn btn-outline min-h-12">Who referred whom</Link>
+        <Link href="/admin/real-estate/buyers" className="btn btn-outline min-h-12">Buyer details</Link>
         <Link href="/admin/real-estate/agreement" className="btn btn-outline min-h-12">Affiliate marketing agreement</Link>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
