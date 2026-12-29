@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageHero, Section } from "@/components/ui";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { FORMS } from "@/lib/forms";
@@ -16,14 +17,15 @@ const TRACKS = [
   { key: "scale", name: "Scale", text: "Financing, compliance and new markets." },
 ];
 
-type Course = { id: string; title: string; stage: string; summary: string | null; url: string | null };
+// Courses open for signed-in members only (owner, 29 Dec 2026), so this public page never receives their links.
+type Course = { id: string; title: string; stage: string };
 
 export default async function Page() {
-  const courses = await list<Course>({ table: "courses", order: "created_at", ascending: true });
+  const courses = await list<Course>({ table: "courses", select: "id,title,stage", order: "created_at", ascending: true });
   return (
     <>
       <PageHero status="live" fil="Matuto ayon sa yugto ng negosyo mo" title="FLAME PH Academy" path="/academy"
-        intro="Learning tracks organized by business stage. Courses appear here as soon as they are published." />
+        intro="Learning tracks organized by business stage. Courses appear here as soon as they are published. Sign up free or log in to open them." />
       <div className="container-x pt-6"><FlameAdSlot slot="ARTICLE_INLINE" category="business-education" /></div>
       <Section id="real-estate" title="Real Estate for MSMEs" className="scroll-mt-20 !pb-0"><RealEstateTrack /></Section>
       <Section title="Learning tracks">
@@ -36,7 +38,7 @@ export default async function Page() {
                 <p className="text-sm text-muted">{t.text}</p>
                 {items.length > 0 ? (
                   <ul className="mt-3 space-y-2">
-                    {items.map((c) => <li key={c.id}>{c.url ? <a className="font-semibold text-mph underline" href={c.url}>{c.title}</a> : <span className="font-semibold">{c.title}</span>}</li>)}
+                    {items.map((c) => <li key={c.id}><Link className="font-semibold text-mph underline" href="/login?next=%2Facademy">{c.title}</Link></li>)}
                   </ul>
                 ) : <p className="mt-3 text-sm font-semibold text-warn">Coming soon</p>}
               </div>
