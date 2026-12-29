@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { setStorefront } from "@/lib/mapiles-storefront-server";
+import { forgetStorefront } from "@/lib/mapiles-storefront-server";
 import { fetchAll } from "@/lib/paging";
 import { purgeMemberDocs } from "@/lib/vetting-server";
 import { KEEP_DAYS } from "@/lib/viewings";
@@ -149,7 +149,7 @@ export async function eraseMember(admin: SupabaseClient, userId: string, opts: {
   counts.vetting_documents = await purgeMemberDocs(admin, userId, "member_removed", "all");
   counts.photos_and_media = await removeFolder(admin, "media", userId);
   counts.private_files = await removeFolder(admin, "private-docs", userId);
-  await setStorefront(admin, userId, false); // the one choice about a member that is kept outside the member tables
+  await forgetStorefront(admin, userId);
   const { error: delErr } = await admin.auth.admin.deleteUser(userId);
   if (delErr) return { ok: false, reason: "delete_failed" };
   const now = new Date().toISOString();

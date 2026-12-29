@@ -11,6 +11,12 @@ export function mapilesLink(text: unknown): string | null {
   return slug && slug !== "brokerage" ? `https://mapiles.ai/properties/${slug}` : null;
 }
 
+export const LINKS_MAX = 10;
+/** Every different property link in a pasted text, in its order, at most ten. The agent code in a link stays with it. */
+export function linksIn(text: unknown): string[] {
+  const all = typeof text === "string" ? text.slice(0, 20000).match(/[^\s,;<>"]*mapiles\.ai\/[^\s,;<>"]+/gi) ?? [] : [];
+  return all.filter((x, i) => { const l = mapilesLink(x); return l && all.findIndex((y) => mapilesLink(y) === l) === i; }).slice(0, LINKS_MAX);
+}
 /** The same page through one agent's affiliate link, the way mapiles.ai writes it. */
 export const mapilesFor = (url: string, code?: string | null) => (code && /^\d{6,12}$/.test(code) ? `${url}?ref=${code}` : url);
 

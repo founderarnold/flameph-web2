@@ -59,7 +59,7 @@
         { "label": "My buyers (real estate partners)", "href": "/account/buyers" },
         { "label": "My follow-ups (real estate partners)", "href": "/account/follow-ups" },
         { "label": "My property viewings", "href": "/account/viewings" },
-        { "label": "Mapiles properties for partners", "href": "/account/mapiles-properties" },
+        { "label": "Mapiles properties on my storefront", "href": "/account/mapiles-properties" },
         { "label": "Real estate referral partners", "href": "/real-estate-for-msmes/referral-partner" },
         { "label": "Real estate careers", "href": "/real-estate-for-msmes/careers" }
       ]

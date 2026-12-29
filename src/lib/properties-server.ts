@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
 import { createAdminClient, createPublicClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/paging";
-import { PROPERTY_CODE, PROPERTY_COLS, PROPERTY_FACTS, manilaToday, partnerReady, readPartner, type Partner, type Property } from "@/lib/properties";
+import { PROPERTY_CODE, PROPERTY_COLS, PROPERTY_FACTS, manilaToday, partnerReady, readPartner, roomsIn, type Partner, type Property } from "@/lib/properties";
 
 export const PARTNER_KEY = "real_estate_partner";
 
@@ -18,19 +18,18 @@ export const getPartner = unstable_cache(
   { revalidate: 300, tags: ["properties"] },
 );
 
-const LIST_COLS = PROPERTY_COLS.replace(" description,", "");
-const LIST_FACTS = ["source_ref", "source_hash", "kind", "developer", ...PROPERTY_FACTS.map((f) => f.key)];
+const LIST_FACTS = ["source_ref", "source_hash", "kind", "developer", "presell", ...PROPERTY_FACTS.map((f) => f.key)];
 /**
- * Live properties, newest first, read the way a visitor can, for lists and cards: one photo and no description, because
- * the whole Mapiles list must fit in the 2 MB the cache takes. Before 0083 the list is empty.
+ * Live properties, newest first, read the way a visitor can, for lists and cards: one photo and, of the description, only
+ * the bedrooms and bathrooms, because the whole Mapiles list must fit in the 2 MB the cache takes. Before 0083 the list is empty.
  */
 const publicRows = unstable_cache(
   async (): Promise<Property[]> => {
     const db = createPublicClient();
     if (!db) return [];
-    const rows = await fetchAll<Omit<Property, "description">>((a, b) => db.from("property_listings").select(LIST_COLS).eq("status", "live").order("published_at", { ascending: false }).order("code", { ascending: false }).range(a, b)
-      .returns<Omit<Property, "description">[]>(), 5000);
-    return rows.map((p) => ({ ...p, description: "", photos: p.photos.slice(0, 1), facts: Object.fromEntries(LIST_FACTS.flatMap((k) => (p.facts?.[k] ? [[k, k === "source_hash" ? "1" : p.facts[k]]] : []))) }));
+    const rows = await fetchAll<Property>((a, b) => db.from("property_listings").select(PROPERTY_COLS).eq("status", "live").order("published_at", { ascending: false }).order("code", { ascending: false }).range(a, b)
+      .returns<Property[]>(), 5000);
+    return rows.map((p) => ({ ...p, description: "", photos: p.photos.slice(0, 1), facts: { ...Object.fromEntries(LIST_FACTS.flatMap((k) => (p.facts?.[k] ? [[k, k === "source_hash" ? "1" : p.facts[k]]] : []))), ...roomsIn(p.description) } }));
   },
   ["property-list"],
   { revalidate: 300, tags: ["properties"] },

@@ -3,7 +3,8 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { PROPERTY_TYPES } from "@/lib/forms";
-import { copyMapilesProperty } from "@/lib/mapiles-copy-server";
+import { storefrontHref } from "@/components/real-estate/CopyToStorefront";
+import { addMapilesLinks } from "@/lib/mapiles-mine-server";
 import { mapilesFor, mapilesLink } from "@/lib/mapiles-link";
 import { agentCode } from "@/lib/real-estate-roles";
 import { PHOTOS_MAX, PROPERTIES_PATH, cleanProperty, copyAllowed, isDate, manilaToday, propertyProblem, readPartner, type PropertyStatus } from "@/lib/properties";
@@ -27,10 +28,14 @@ async function savePhoto(ctx: Awaited<ReturnType<typeof adminContext>>, f: File)
   return savePropertyPhoto(ctx.db, new Uint8Array(await f.arrayBuffer()));
 }
 
-/** "Copy from mapiles.ai": one property page becomes a draft. The first time, it also records who at Mapiles allowed it. */
+/**
+ * Properties from mapiles.ai links. A clear page goes on the website at once while automatic posting is on, else it is a
+ * draft. "Add to my storefront" then goes on to the admin's own MarketplacePH store. The first time, it also records who
+ * at Mapiles allowed copying.
+ */
 export async function copyFromMapiles(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
-  const here = `${BASE}/new`, link = s(fd.get("link"), 2000), by = s(fd.get("copy_by"), 120);
+  const here = `${BASE}/new`, link = s(fd.get("link"), 20000), by = s(fd.get("copy_by"), 120);
   if (fd.get("copy_ok") === "on" && by.length >= 3) {
     const { data } = await ctx.db.from("settings").select("value").eq("key", PARTNER_KEY).maybeSingle();
     const before = readPartner(data?.value);
@@ -40,10 +45,21 @@ export async function copyFromMapiles(fd: FormData) {
       await ctx.audit("mapiles_copy_allowed", "settings", PARTNER_KEY, { copy_by: by, copy_on: manilaToday() });
     }
   }
-  const r = await copyMapilesProperty(ctx.db, link, ctx.user.id);
-  if (!r.ok) return go(r.id ? `${BASE}/${r.id}` : here, new URLSearchParams({ err: r.problem, ...(mapilesLink(link) && !r.id ? { link: mapilesFor(mapilesLink(link)!, agentCode(link)) } : {}) }).toString());
-  await ctx.audit("property_copy", "property_listings", r.id, { code: r.code, title: r.title, photos: r.photos, from: mapilesLink(link) });
-  return go(`${BASE}/${r.id}`, "done=copied");
+  const all = await addMapilesLinks(ctx.db, link, ctx.user.id, null, false), then = fd.get("then") === "store";
+  if (!all.length) return go(here, "err=mapiles_nothing");
+  for (const r of all.filter((x) => x.isNew && x.id)) await ctx.audit("property_copy", "property_listings", r.id!, { code: r.code, title: r.title, status: r.status, from: r.url });
+  const count = (f: (r: (typeof all)[number]) => boolean) => String(all.filter(f).length);
+  if (all.length > 1) return go(here, new URLSearchParams({ live: count((r) => r.status === "live"), waiting: count((r) => r.status === "draft"), no: count((r) => !r.ok) }).toString());
+  const [r] = all;
+  if (!r.id) return go(here, new URLSearchParams({ err: r.status, ...(mapilesLink(link) ? { link: mapilesFor(mapilesLink(link)!, agentCode(link)) } : {}) }).toString());
+  if (then && r.status === "live") return toStore(r.code!, r.id);
+  return go(`${BASE}/${r.id}`, `done=${r.status === "draft" ? "copied" : r.isNew ? "posted" : "already"}`);
+}
+
+/** On to this admin's own MarketplacePH store, which adds the property by itself. */
+function toStore(code: string, id: string): never {
+  revalidateTag("properties");
+  return redirect(storefrontHref(code, `${BASE}/${id}`));
 }
 
 export async function saveProperty(fd: FormData) {
@@ -90,6 +106,7 @@ export async function setPropertyStatus(fd: FormData) {
   const { data, error } = await ctx.db.from("property_listings").update({ status, updated_by: ctx.user.id, ...(to === "publish_checked" ? { checked_on: manilaToday() } : {}) }).eq("id", id).select("code").maybeSingle();
   if (error || !data) return go(`${BASE}/${id}`, `err=${error ? propertyProblem(error.message) : "not_found"}`);
   await ctx.audit("property_status", "property_listings", id, { code: data.code, status });
+  if (status === "live" && fd.get("then") === "store") return toStore(data.code, id);
   return go(`${BASE}/${id}`, `done=${status}`);
 }
 

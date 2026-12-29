@@ -24,6 +24,12 @@ export const kindText = (p: Pick<Property, "property_type" | "facts">) => p.fact
 /** It is compared with its mapiles.ai page every day. */
 export const followsMapiles = (p: Pick<Property, "facts">) => Boolean(p.facts?.source_hash);
 
+/** "Bedrooms: 3" and "Bathrooms: 2", as mapiles.ai descriptions write them. Only a plain number counts. */
+export function roomsIn(description: string): Record<string, string> {
+  const n = (label: string) => description.match(new RegExp(`^${label}: (\\d{1,2}(?:\\.5)?)\\s*$`, "m"))?.[1];
+  return Object.fromEntries(Object.entries({ bedrooms: n("Bedrooms"), bathrooms: n("Bathrooms") }).filter((e): e is [string, string] => e[1] != null));
+}
+
 /** What a small business asks before it visits. Empty ones are not shown. */
 export const PROPERTY_FACTS: { key: string; label: string; example: string }[] = [
   { key: "move_in", label: "Cost to move in", example: "2 months deposit + 1 month advance" },
@@ -147,11 +153,13 @@ export const copyAllowed = (p: Partner) => Boolean(p.copy_by && isDate(p.copy_on
 
 // ---- MarketplacePH ----------------------------------------------------------------------------------------------
 
+export const PRESELL_NOTE = "Pre-selling. Ask for the project's DHSUD License to Sell number before you pay anything.";
 /** The description used when an approved partner copies a live property to a MarketplacePH storefront (at most 5,000 letters there). */
 export function storefrontText(p: Omit<Property, "id" | "photos" | "status" | "checked_on" | "published_at">, partner: Pick<Partner, "broker_name" | "prc_no" | "dhsud_no">, by?: { text: string | null; agent: string | null; path: string }): string {
   const facts = [
     p.floor_sqm ? `Floor area: ${sqm(p.floor_sqm)}` : "", p.lot_sqm ? `Lot area: ${sqm(p.lot_sqm)}` : "",
     p.price && p.price_on ? `Price as of ${dayText(p.price_on)}. It may change.` : "",
+    p.facts?.presell ? PRESELL_NOTE : "",
     ...PROPERTY_FACTS.filter((f) => p.facts?.[f.key]).map((f) => `${f.label}: ${p.facts[f.key]}`),
   ].filter(Boolean).join("\n");
   const end = [
@@ -190,9 +198,10 @@ export const PROPERTY_PROBLEMS: Record<string, string> = {
   mapiles_missing: "mapiles.ai says that property is not there. Check the link.",
   mapiles_sold: "mapiles.ai says this property is already sold, so it was not copied.",
   mapiles_incomplete: "That page has no title, place, or for sale or rent. Please add the property by hand.",
-  mapiles_limit: "You copied 10 properties today, the most for one day. Please continue tomorrow.",
+  mapiles_limit: "You sent 30 properties today, the most for one day. Please continue tomorrow.",
   license_to_sell: "Tick that Mapiles confirmed the License to Sell of these developers. Nothing was changed.",
-  mapiles_partner: "Only approved Mapiles partners can copy properties.",
+  mapiles_partner: "Only admins and accredited Mapiles sales members can do this.",
+  mapiles_nothing: "We found no mapiles.ai property link in that. Copy the address of the property page and paste it here.",
   not_found: "We couldn't find that property.",
   unavailable: "Properties open after the next database update. Nothing was saved.",
   failed: "That didn't save. Please try again.",

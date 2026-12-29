@@ -166,7 +166,7 @@ export async function setRealEstateStatus(fd: FormData) {
   const message = String(fd.get("message") ?? "").trim().slice(0, UPDATE_MAX);
   if (!config.statuses.includes(status as never)) return;
   const inbox = fd.get("from") === "inbox";
-  const back = (q: string) => (inbox ? `/admin/submissions?type=${encodeURIComponent(typeOfSection(section as RealEstateAdminSection))}&open=${id}&${q}#r-${id}` : `/admin/real-estate/${section}?open=${id}&${q}#r-${id}`);
+  const back = (q: string) => (fd.get("from") === "accreditation" ? `/admin/real-estate/accreditation?open=${id}&${q}#r-${id}` : inbox ? `/admin/submissions?type=${encodeURIComponent(typeOfSection(section as RealEstateAdminSection))}&open=${id}&${q}#r-${id}` : `/admin/real-estate/${section}?open=${id}&${q}#r-${id}`);
   const { data: was } = await ctx.db.from(config.table).select(`status, user_id, name, email, reference_number, ${config.dataColumn}`).eq("id", id).maybeSingle();
   const row = was as Record<string, unknown> | null;
   if (!row) return redirect(back("err=save"));
@@ -196,6 +196,7 @@ export async function setRealEstateStatus(fd: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/real-estate");
   revalidatePath(`/admin/real-estate/${section}`);
+  revalidatePath("/admin/real-estate/accreditation");
   revalidatePath("/admin/submissions");
   redirect(back(`told=${told}`));
 }

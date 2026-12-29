@@ -38,7 +38,7 @@ async function eachOf<T, R>(list: T[], work: (x: T) => Promise<R>): Promise<R[]>
 }
 
 /** One mapiles.ai page. null: it did not answer. "empty": it answered without a property. */
-async function look(url: string, auto: Auto, today: string): Promise<Found | "gone" | "empty" | "unclear" | null> {
+export async function look(url: string, auto: Auto, today: string): Promise<Found | "gone" | "empty" | "unclear" | null> {
   const html = await fetchLimited(url, { max: 2 * 1024 * 1024, type: /^text\/html/i, ms: 12000 });
   if (!html) return null;
   const page = readMapiles(new TextDecoder().decode(html));

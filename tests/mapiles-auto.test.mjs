@@ -32,6 +32,12 @@ test("a new property is added, the same one is left alone, a changed one is upda
   assert.equal(S.planFor(known({ status: "draft" }), found({ hash: "old" }), T).act, "change", "its developer was confirmed");
 });
 
+test("a listing its own agent sent in keeps that agent's code when mapiles.ai changes", () => {
+  const row = { title: "New words", facts: { source: "https://mapiles.ai/properties/a", source_ref: "10000395", source_hash: "new" } };
+  assert.equal(S.planFor(known({ facts: { source_ref: "12345678", ref_by: "agent" } }), found({ row }), T).patch.facts.source_ref, "12345678");
+  assert.equal(S.planFor(known({ facts: { source_ref: "12345678" } }), found({ row }), T).patch.facts.source_ref, "10000395");
+});
+
 test("sold or removed: taken off the website, and back when mapiles.ai has it again", () => {
   const gone = S.planFor(known(), "gone", T);
   assert.equal(gone.patch.status, "closed");
@@ -70,15 +76,22 @@ test("the saved switch survives broken data", () => {
   assert.deepEqual(["House and Lot", "Townhouse", "Condominium", "lot", "Rawland", "Commercial Property", "Boat"].map(S.mapilesKind), ["House and lot", "Townhouse", "Condominium", "Lot", "Raw land", "Commercial", null]);
 });
 
-test("only admins switch it, Mapiles must have allowed it, and the storefront list goes only to partners who turned it on", async () => {
+test("only admins switch it, Mapiles must have allowed it, and the storefront list goes only to accredited sellers who did not take it off", async () => {
   const [actions, server, cron, feed, route, vercel, config] = await Promise.all(["src/app/admin/real-estate/listings/auto-actions.ts", "src/lib/mapiles-sync-server.ts", "src/app/api/cron/mapiles/route.ts", "src/lib/mapiles-storefront-server.ts", "src/app/api/ecosystem/property-feed/route.ts", "vercel.json", "next.config.ts"].map(read));
   assert.equal([...actions.matchAll(/export async function/g)].length, [...actions.matchAll(/await adminContext\(\["super_admin", "admin"\]\)/g)].length);
   assert.match(actions, /fd\.get\("allowed"\) !== "yes"/);
   assert.match(actions, /fd\.get\("license"\) !== "yes"/);
   assert.match(server, /!auto\.on \|\| !copyAllowed\(partner\)/);
   assert.match(cron, /Bearer \$\{secret\}/);
-  assert.match(feed, /!\(await storefrontOn\(db, userId\)\) \|\| !\(await isPropertyPartner\(db, userId\)\)/);
+  assert.match(feed, /if \(!\(await isAccreditedSeller\(db, userId\)\)\) return \{ result: "off"[^}]+\};\n[^\n]+readStorefront[^\n]+\n  if \(!set\.on\) return \{ result: "off"/);
+  assert.match(feed, /on: v\.on !== false/);
   assert.match(route, /readSiteCall\(admin, req, "property-feed"\)/);
   assert.ok(JSON.parse(vercel).crons.some((c) => c.path === "/api/cron/mapiles"));
   assert.match(config, /pathname: "\/uploads\/photos\/\*\*"/);
+});
+
+test("the short public list keeps bedrooms and bathrooms, and only plain numbers", async () => {
+  const P = await import("../src/lib/properties.ts");
+  assert.deepEqual(P.roomsIn("Nice home\n\nProject: A\nBedrooms: 3\nBathrooms: 2.5\nFinish: Bare"), { bedrooms: "3", bathrooms: "2.5" });
+  assert.deepEqual(P.roomsIn("Bedrooms: 3 to 4\nHas Bathrooms: 2 maybe"), {});
 });

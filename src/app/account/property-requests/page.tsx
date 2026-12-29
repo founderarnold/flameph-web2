@@ -1,3 +1,4 @@
+import { standingOf } from "@/lib/real-estate-roles";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui";
 import { AskTeam } from "@/components/real-estate/AskTeam";
@@ -30,7 +31,7 @@ export default async function MyPropertyRequests() {
   const requests = lists.some((l) => l.failed) ? null : lists.flatMap(({ section, dataColumn, rows }) => rows.map((r) => {
     const answers = (r[dataColumn] ?? null) as Record<string, unknown> | null;
     const group = requestGroup(section, answers);
-    return { id: r.id, reference: r.reference_number, group, section, status: requestStatus(group, r.status, answers), next: nextStep(group, r.status), updates: teamUpdates(answers), summary: requestSummary(group, answers), created_at: r.created_at, updated_at: r.updated_at };
+    return { id: r.id, reference: r.reference_number, group, section, status: requestStatus(group, r.status, answers), next: nextStep(group, r.status), updates: teamUpdates(answers), summary: requestSummary(group, answers), created_at: r.created_at, updated_at: r.updated_at, seller: (section === "referrals" || section === "careers") && standingOf(section, r.status, answers) === "accredited" };
   })).sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
     <div className="max-w-3xl space-y-5">
@@ -70,7 +71,7 @@ export default async function MyPropertyRequests() {
                     <Link href="/account/follow-ups" className="btn btn-outline min-h-12">Who to contact today</Link>
                     <Link href="/account/viewings" className="btn btn-outline min-h-12">Property viewings</Link>
                     <Link href="/real-estate-for-msmes/properties" className="btn btn-outline min-h-12">Share a property</Link>
-                    <Link href="/account/mapiles-properties#storefront" className="btn btn-outline min-h-12">Show properties on my MarketplacePH store</Link>
+                    {r.seller && <Link href="/account/mapiles-properties#storefront" className="btn btn-outline min-h-12">Mapiles properties on my MarketplacePH storefront</Link>}
                   </div>
                 ) : r.next.link && <Link href={r.next.link.href} className="btn btn-outline mt-3 min-h-12 w-full sm:w-auto">{r.next.link.label}</Link>}
                 {r.updates.length > 0 && (

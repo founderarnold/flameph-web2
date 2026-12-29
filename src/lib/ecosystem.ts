@@ -18,7 +18,7 @@ export const ECO_APPS: Record<AppKey, EcoApp> = {
   marketplaceph: {
     key: "marketplaceph", name: "MarketplacePH", url: "https://www.marketplaceph.com", focus: "Online selling, customers, jobs and hiring", fil: "Bilihan at bentahan",
     signIn: (next) => `/auth/flame/start?next=${encodeURIComponent(next)}`,
-    paths: /^\/(|search|categories|looking-for|looking-for\/new|sell|sell\/new|sell\/verify|sell\/property\/RE-[0-9]{4,6}|delivery|delivery\/new|delivery\/register|jobs|jobs\/post|jobs\/profile|business|business\/suppliers|my\/listings|my\/store|faq|flame)$/,
+    paths: /^\/(|search|categories|looking-for|looking-for\/new|sell|sell\/new|sell\/verify|sell\/property\/RE-[0-9]{4,6}|sell\/mapiles|delivery|delivery\/new|delivery\/register|jobs|jobs\/post|jobs\/profile|business|business\/suppliers|my\/listings|my\/store|faq|flame)$/,
   },
   negosyodepot: {
     key: "negosyodepot", name: "NegosyoDepot", url: "https://www.negosyodepot.com", focus: "B2B products, suppliers and business packages", fil: "Negosyo packages at supplier",

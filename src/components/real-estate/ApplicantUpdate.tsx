@@ -23,7 +23,7 @@ export function ToldNotice({ told, err }: { told?: string; err?: string }) {
 }
 
 /** Decide, write to the applicant and open a chat, in one box. The same box is in Admin > Real estate and in the Form inbox. */
-export function ApplicantUpdate({ section, record, me, from }: { section: RealEstateAdminSection; record: ApplicantRecord; me: string; from: "inbox" | "section" }) {
+export function ApplicantUpdate({ section, record, me, from }: { section: RealEstateAdminSection; record: ApplicantRecord; me: string; from: "inbox" | "section" | "accreditation" }) {
   const group = requestGroup(section, record.answers), now = requestStatus(group, record.status, record.answers), sent = teamUpdates(record.answers);
   const noun = isApplication(group) ? "application" : "request";
   return (
@@ -34,7 +34,7 @@ export function ApplicantUpdate({ section, record, me, from }: { section: RealEs
         <label className="block text-sm font-bold">Message to them (optional)
           <textarea name="message" rows={3} maxLength={UPDATE_MAX} className="input mt-1 w-full text-base font-normal" placeholder={isApplication(group) ? "Example: Your orientation is on Saturday, 10 AM. Please bring a valid ID." : "Example: We found two spaces near your location. Can we call you today?"} /></label>
         <div className="grid gap-2 sm:grid-cols-2">
-          {QUICK_DECISIONS[section].map((d) => <SubmitButton key={d.value} name="decide" value={d.value} pendingText="Saving…" className={`btn min-h-12 w-full ${d.tone === "ok" ? "btn-primary" : "btn-outline"}`}>{d.label}</SubmitButton>)}
+          {QUICK_DECISIONS[section].filter((d) => from !== "accreditation" || d.value !== "approve").map((d) => <SubmitButton key={d.value} name="decide" value={d.value} pendingText="Saving…" className={`btn min-h-12 w-full ${d.tone === "ok" ? "btn-primary" : "btn-outline"}`}>{d.label}</SubmitButton>)}
         </div>
         <p className="text-sm text-muted">Each button saves the decision, sends your message and tells them what to do next.</p>
         <details><summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary underline">Another status, or a message only</summary>

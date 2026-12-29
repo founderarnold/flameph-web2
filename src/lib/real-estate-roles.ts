@@ -118,7 +118,30 @@ export function partnerRole(referrals: Row[], careers: Row[]): PartnerRole | nul
       const title = partnerTitle(say(r, "partner_title"));
       return { at: r.at, role: { kind, title: kind === "accredited" ? title : null, team: kind === "accredited" ? say(r, "partner_team") : null, code: agentCode(r.answers?.[CODE_KEY[kind]]), ...(kind === "accredited" ? own(r) : {}), ...(r.record ? { record: r.record } : {}) } };
     }),
-    ...careers.map((r) => ({ at: r.at, role: { kind: "accredited" as const, title: null, team: null, code: agentCode(r.answers?.mapiles_code), ...own(r), ...(r.record ? { record: r.record } : {}) } })),
+    ...careers.map((r) => ({ at: r.at, role: { kind: "accredited" as const, title: partnerTitle(say(r, "partner_title") ?? say(r, "position_applied")), team: say(r, "partner_team"), code: agentCode(r.answers?.mapiles_code), ...own(r), ...(r.record ? { record: r.record } : {}) } })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   return all[0]?.role ?? null;
+}
+
+// ---- Accreditation (owner, 29 Dec 2026) ---------------------------------------------------------------------------------
+
+/** The only team for now. An admin can add other Mapiles teams (settings row "mapiles_teams"). */
+export const FIRST_TEAM = "Mapiles Realty Corporate H";
+export function readTeams(v: unknown): string[] {
+  const more = Array.isArray(v) ? v.flatMap((x) => (typeof x === "string" && x.trim().length >= 3 ? [x.trim().replace(/\s+/g, " ").slice(0, 80)] : [])) : [];
+  return [FIRST_TEAM, ...more].filter((t, i, all) => all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i).slice(0, 40);
+}
+
+export type Standing = "waiting" | "accredited" | "affiliate" | "stopped";
+export const STANDING: Record<Standing, string> = { waiting: "Waiting for approval", accredited: "Accredited", affiliate: "Affiliate marketers", stopped: "Not approved or stopped" };
+const APPROVED = ["approved", "active", "company_approved", "onboarded"], STOPPED = ["suspended", "inactive", "not_selected", "withdrawn"];
+/** Where one application stands, from its status and the kind of partner on record. */
+export const standingOf = (section: "referrals" | "careers", status: string, answers: Record<string, unknown> | null): Standing =>
+  STOPPED.includes(status) ? "stopped" : !APPROVED.includes(status) ? "waiting"
+    : section === "careers" || partnerRole([{ answers, at: "" }], [])?.kind === "accredited" ? "accredited" : "affiliate";
+
+/** What a MarketplacePH store and listing say about the person who posts. A license counts only once an admin checked it. */
+export function sellerAs(role: PartnerRole | null): { postedBy: "broker" | "salesperson" | "referral"; sellerType: "real_estate_broker" | "real_estate_salesperson" | "referral_partner" } {
+  const l = role?.kind === "accredited" && role.license && licenseShows(role.license) ? role.license.kind : null;
+  return l === "broker" ? { postedBy: "broker", sellerType: "real_estate_broker" } : l === "salesperson" ? { postedBy: "salesperson", sellerType: "real_estate_salesperson" } : { postedBy: "referral", sellerType: "referral_partner" };
 }
