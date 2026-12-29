@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PropertyCard } from "@/components/real-estate/PropertyCard";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
+import { SavedLink } from "@/components/real-estate/SaveProperty";
 import { PageHero, Section } from "@/components/ui";
 import { meta } from "@/lib/meta";
 import { sharedMeta } from "@/lib/real-estate-share-meta";
@@ -39,6 +40,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
           </div>
         ) : (
           <>
+            <SavedLink />
             <form className="card grid grid-cols-2 gap-3 p-4 lg:grid-cols-5 lg:items-end" aria-label="Narrow the list" data-property-filter>
               <label className="label">Lease or buy
                 <select name="offer" defaultValue={f.offer} className="input mt-1 min-h-11 text-base"><option value="">Both</option>{Object.entries(OFFERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

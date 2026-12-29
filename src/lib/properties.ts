@@ -32,6 +32,13 @@ export const PROPERTY_FACTS: { key: string; label: string; example: string }[] =
   { key: "zoning", label: "Allowed use (zoning)", example: "Commercial, to be confirmed with the city" },
   { key: "nearby", label: "What is nearby", example: "Beside the public market, near two schools" },
 ];
+/** What a property page, the side-by-side view and the poster list, in the same order and words. */
+export const propertyFacts = (p: Pick<Property, "property_type" | "floor_sqm" | "lot_sqm" | "facts">): [string, string][] => [
+  ["Kind of property", p.property_type],
+  ...(p.floor_sqm ? [["Floor area", sqm(p.floor_sqm)] as [string, string]] : []),
+  ...(p.lot_sqm ? [["Lot area", sqm(p.lot_sqm)] as [string, string]] : []),
+  ...PROPERTY_FACTS.filter((f) => p.facts?.[f.key]).map((f) => [f.label, p.facts[f.key]] as [string, string]),
+];
 export const FACT_MAX = 200;
 export const PHOTOS_MAX = 8;
 

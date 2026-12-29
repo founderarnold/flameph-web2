@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
 import { ROLE_NOTES } from "@/lib/real-estate-roles";
 import { RealEstatePartnerNote } from "@/components/real-estate/RealEstatePartnerNote";
+import { MapilesSignUp } from "@/components/real-estate/MapilesSignUp";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
@@ -31,6 +32,7 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
       <Section title="Professional pathways" intro="These are separate roles. Company approval does not automatically complete accreditation, licensing, appointment, contract, or regulatory requirements.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{ROLES.map(([title, text]) => <article key={title} className="card p-5"><h3 className="font-extrabold text-primary">{title}</h3><p className="mt-2 text-sm text-muted">{text}</p></article>)}</div>
       </Section>
+      <Section className="!pt-0"><MapilesSignUp /></Section>
       <Section title="What happens after applying">
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {["Initial screening", "Interview or orientation if required", "Training and document verification", "Appropriate agreement and accreditation before activation"].map((step, index) => <li key={step} className="card p-4"><span className="font-extrabold text-flame-strong">Step {index + 1}</span><p className="mt-2 font-bold">{step}</p></li>)}

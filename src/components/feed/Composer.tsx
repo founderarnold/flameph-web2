@@ -13,7 +13,9 @@ import { parseMedia } from "@/lib/post-media";
 import { SHARE_SITES, SHARE_SITE_KEYS, type ShareSite } from "@/lib/shared-stories";
 
 /** The New Post composer. Opens straight away; publishing returns the member to the feed, scrolled to the new post. */
-export function Composer({ kind: startKind, category: startCategory, group = null, friendsAvailable = false, userId = null, investorAuthor = false, share: startShare = [], story = false }: {
+export function Composer({ kind: startKind, category: startCategory, group = null, friendsAvailable = false, userId = null, investorAuthor = false, share: startShare = [], story = false, start }: {
+  /** What the story starts with, when it comes from a Share button. The member can change it. */
+  start?: { body: string; photo: string };
   kind: PostKind; category: string; group?: { slug: string; name: string } | null; friendsAvailable?: boolean; userId?: string | null;
   /** "Create story" (22 Dec 2026): the text is an optional caption and the Story sound list starts open. */
   story?: boolean;
@@ -24,7 +26,7 @@ export function Composer({ kind: startKind, category: startCategory, group = nul
 }) {
   const [state, action] = useActionState<FormState, FormData>(createPost, {});
   const [kind, setKind] = useState<PostKind>((state.values?.kind as PostKind) ?? startKind);
-  const [body, setBody] = useState(state.values?.body ?? "");
+  const [body, setBody] = useState(state.values?.body ?? start?.body ?? "");
   const [audience, setAudience] = useState<Audience>((state.values?.audience as Audience) || "members");
   const [share, setShare] = useState<ShareSite[]>(state.values ? (state.values.share_sites ?? "").split(",").filter((x): x is ShareSite => x in SHARE_SITES) : startShare);
   const canShare = !group && audience === "members";
@@ -40,13 +42,13 @@ export function Composer({ kind: startKind, category: startCategory, group = nul
       <div>
         {story && <input type="hidden" name="story" value="1" />}
         <label htmlFor="post-body" className="label">{story ? "Caption (optional)" : "Your post"}</label>
-        <textarea id="post-body" name="body" required={!story} rows={story ? 3 : 6} maxLength={POST_MAX} value={body} onChange={(e) => setBody(e.target.value)}
+        <textarea id="post-body" name="body" required={!story} rows={start ? 8 : story ? 3 : 6} maxLength={POST_MAX} value={body} onChange={(e) => setBody(e.target.value)}
           placeholder={story ? "Say something about your story…" : kind === "question" ? "What would you like to ask other members?" : kind === "request" ? "What are you looking for? Include the quantity and your city." : kind === "fulfillment" ? "What can you produce, pack or deliver for other members? Include your capacity and area." : "Share an update with FLAME PH members…"}
           className="input w-full text-[16px]" aria-describedby="post-count" autoFocus={!story} />
         <p id="post-count" className="mt-1 text-right text-xs text-muted" aria-live="polite">{body.length} / {POST_MAX}{links > 3 ? " · Please keep it to 3 links or fewer" : ""}</p>
       </div>
 
-      {userId && <MediaPicker userId={userId} initial={parseMedia(state.values?.media ?? "[]", userId)} initialLink={state.values?.video_url ?? ""} />}
+      {userId && <MediaPicker userId={userId} initial={parseMedia(state.values?.media ?? "[]", userId)} initialLink={state.values?.video_url ?? ""} bring={state.values ? undefined : start?.photo} />}
 
       {/* Story sound (0069): plays when the photo or video is viewed as a story. */}
       <StorySoundPicker initial={state.values?.story_sound ?? ""} open={story} />

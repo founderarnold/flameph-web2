@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import { SUPABASE_URL } from "@/lib/env";
 import { MAX_PHOTOS, PHOTO_MIMES, VIDEO_MIMES, fileProblem, mediaPath, postMediaUrl, videoLink, type MediaItem } from "@/lib/post-media";
@@ -8,7 +8,7 @@ import { MAX_PHOTOS, PHOTO_MIMES, VIDEO_MIMES, fileProblem, mediaPath, postMedia
  * Photos (up to 4) and one short video for a post, uploaded straight from the phone to the member's own folder in
  * FLAME PH's media storage, or a YouTube, Facebook or TikTok link. The chosen files travel with the form as a hidden field.
  */
-export function MediaPicker({ userId, initial = [], initialLink = "" }: { userId: string; initial?: MediaItem[]; initialLink?: string }) {
+export function MediaPicker({ userId, initial = [], initialLink = "", bring }: { userId: string; /** A picture on this site to add by itself (a property shared to a story). */ bring?: string; initial?: MediaItem[]; initialLink?: string }) {
   const supabase = createClient();
   const [items, setItems] = useState<MediaItem[]>(initial);
   const [link, setLink] = useState(initialLink);
@@ -20,7 +20,7 @@ export function MediaPicker({ userId, initial = [], initialLink = "" }: { userId
   const hasVideo = items.some((i) => i.type === "video");
   const linkOk = !link.trim() || Boolean(videoLink(link));
 
-  async function add(files: FileList | null, type: "image" | "video") {
+  async function add(files: FileList | File[] | null, type: "image" | "video") {
     if (!files?.length || !supabase) return;
     setMsg(null);
     const room = type === "image" ? MAX_PHOTOS - photos : hasVideo || link.trim() ? 0 : 1;
@@ -41,6 +41,19 @@ export function MediaPicker({ userId, initial = [], initialLink = "" }: { userId
     if (photoInput.current) photoInput.current.value = "";
     if (videoInput.current) videoInput.current.value = "";
   }
+
+  const brought = useRef(false);
+  useEffect(() => {
+    if (!bring || brought.current || initial.length) return;
+    brought.current = true;
+    (async () => {
+      setBusy("Adding the picture…");
+      const blob = await fetch(bring).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+      if (blob) await add([new File([blob], "story.jpg", { type: "image/jpeg" })], "image");
+      else { setBusy(null); setMsg("The picture could not be added. Please add a photo yourself."); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, [bring]);
 
   async function remove(item: MediaItem) {
     setItems((cur) => cur.filter((i) => i.path !== item.path));

@@ -8,14 +8,14 @@ export const ShareIcon = () => (
 );
 
 /** A Share button that opens the one share sheet. `path` (on this site) or a full `url`. */
-export function ShareAction({ path, url, title, captions, label = "Share", heading, note, className = "btn btn-primary min-h-12 w-full", onShared }: {
-  path?: string; url?: string; title: string; captions?: Caption[]; label?: string; heading?: string; note?: React.ReactNode; className?: string; onShared?: () => void;
+export function ShareAction({ path, url, title, captions, label = "Share", heading, note, story, className = "btn btn-primary min-h-12 w-full", onShared }: {
+  path?: string; url?: string; title: string; captions?: Caption[]; label?: string; heading?: string; note?: React.ReactNode; story?: string; className?: string; onShared?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" data-share-open className={className}><ShareIcon />{label}</button>
-      {open && <ShareSheet item={{ title, url: url ?? `${window.location.origin}${path ?? ""}`, captions }} heading={heading} note={note} onShared={onShared} onClose={() => setOpen(false)} />}
+      {open && <ShareSheet item={{ title, url: url ?? `${window.location.origin}${path ?? ""}`, captions, story }} heading={heading} note={note} onShared={onShared} onClose={() => setOpen(false)} />}
     </>
   );
 }
