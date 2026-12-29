@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { startConversation } from "@/app/account/message-actions";
-import { GoForm } from "@/components/GoForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { EmptyState } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -31,11 +30,11 @@ function Card({ i, today, ready, openForm }: { i: FollowItem; today: string; rea
         : i.chat ? <form action={startConversation} className="mt-3"><input type="hidden" name="member_id" value={i.chat} /><SubmitButton pendingText="Opening…" className="btn btn-primary min-h-12 w-full sm:w-auto">Open chat</SubmitButton></form>
         : i.source === "link" ? <p className="mt-2 text-sm text-muted">You see a first name only, to protect their privacy. The real estate team has their number. If you know this person, message them yourself.</p> : null)}
       {ready && (i.done ? (
-        <GoForm action={setFollowup} className="mt-2"><input type="hidden" name="person" value={i.key} /><input type="hidden" name="note" value={i.note} /><SubmitButton name="when" value="again" className="btn btn-outline min-h-12">Follow up again</SubmitButton></GoForm>
+        <form action={setFollowup} className="mt-2"><input type="hidden" name="person" value={i.key} /><input type="hidden" name="note" value={i.note} /><SubmitButton name="when" value="again" className="btn btn-outline min-h-12">Follow up again</SubmitButton></form>
       ) : (
         <details open={openForm} className="mt-3 rounded-xl border border-line px-4">
           <summary className="flex min-h-12 cursor-pointer items-center font-bold text-primary">When will you contact them next?</summary>
-          <GoForm action={setFollowup} className="space-y-3 pb-4">
+          <form action={setFollowup} className="space-y-3 pb-4">
             <input type="hidden" name="person" value={i.key} />
             {/* Pressing Enter in the date box uses the first button, so that one is Save. */}
             <button type="submit" name="when" value="date" hidden aria-hidden="true" tabIndex={-1} />
@@ -43,11 +42,11 @@ function Card({ i, today, ready, openForm }: { i: FollowItem; today: string; rea
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{QUICK_DATES.map((q) => <SubmitButton key={q.days} name="when" value={String(q.days)} className="btn btn-outline min-h-12">{q.label}</SubmitButton>)}</div>
             <div className="flex flex-wrap items-end gap-2"><label className="label block min-w-0 flex-1">Another date<input type="date" name="date" min={today} max={addDays(today, KEEP_DAYS)} defaultValue={i.next_on && i.next_on >= today ? i.next_on : ""} className="input mt-1 min-h-12 w-full text-base font-normal" /></label><SubmitButton name="when" value="date" className="btn btn-primary min-h-12">Save</SubmitButton></div>
             <SubmitButton name="when" value="done" className="min-h-11 font-semibold text-primary underline">No more follow-up needed</SubmitButton>
-          </GoForm>
+          </form>
         </details>
       ))}
       {ready && i.kind === "o" && <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-muted underline">Delete this person</summary>
-        <GoForm action={deletePerson} className="pb-2"><input type="hidden" name="person" value={i.key} /><p className="text-[15px]">The name, number and note are deleted. This can&apos;t be undone.</p><SubmitButton pendingText="Deleting…" className="btn btn-outline mt-2 min-h-12">Delete</SubmitButton></GoForm></details>}
+        <form action={deletePerson} className="pb-2"><input type="hidden" name="person" value={i.key} /><p className="text-[15px]">The name, number and note are deleted. This can&apos;t be undone.</p><SubmitButton pendingText="Deleting…" className="btn btn-outline mt-2 min-h-12">Delete</SubmitButton></form></details>}
     </li>
   );
 }
@@ -81,14 +80,14 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
       {ready && (
         <details className="card p-4 sm:p-5" open={Boolean(sp.err && ["name", "mobile", "agree"].includes(sp.err))} data-add-person>
           <summary className="flex min-h-12 cursor-pointer items-center text-lg font-extrabold text-primary">Add a person you know</summary>
-          <GoForm action={writeDown} className="mt-2 grid gap-3 sm:grid-cols-2">
+          <form action={writeDown} className="mt-2 grid gap-3 sm:grid-cols-2">
             <label className="label block">Name<input name="person_name" required maxLength={80} autoComplete="off" className="input mt-1 min-h-12 w-full text-base font-normal" /></label>
             <label className="label block">Mobile number (optional)<input name="person_mobile" type="tel" inputMode="tel" maxLength={20} pattern="(\+?63|0)[ .\-]?9([ .\-]?[0-9]){9}" title="A Philippine mobile number, like 0917 123 4567" autoComplete="off" placeholder="0917 123 4567" className="input mt-1 min-h-12 w-full text-base font-normal" /></label>
             <label className="label block">What do they need? (optional)<input name="need" maxLength={200} placeholder="Example: Small shop in Angeles City" className="input mt-1 min-h-12 w-full text-base font-normal" /></label>
             <label className="label block">Contact them on<input type="date" name="date" min={today} max={addDays(today, KEEP_DAYS)} defaultValue={today} className="input mt-1 min-h-12 w-full text-base font-normal" /></label>
             <label className="flex min-h-11 items-start gap-2 sm:col-span-2"><input type="checkbox" name="agreed" value="yes" required className="mt-1 h-5 w-5 shrink-0" /><span>I asked this person, and they agreed that I keep their name and number here to help them with a property.</span></label>
             <SubmitButton className="btn btn-primary min-h-12 w-full sm:w-auto sm:justify-self-start">Add to my list</SubmitButton>
-          </GoForm>
+          </form>
         </details>
       )}
       <Group id="next" title="Coming up" items={g.next} today={today} ready={ready} />

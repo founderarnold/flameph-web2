@@ -9,8 +9,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 
 const s = (v: FormDataEntryValue | null, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
-// Each action returns the address to show next (see GoForm), instead of redirecting back to its own page.
-const back = (q: string) => `${FOLLOW_PATH}?${q}`;
+const back = (q: string): never => redirect(`${FOLLOW_PATH}?${q}`);
 
 async function partnerDb() {
   const { user } = await requireUser(FOLLOW_PATH);
@@ -20,7 +19,7 @@ async function partnerDb() {
 }
 
 /** The pressed button says when: a number of days, the date box (left empty, only the note is saved), "done", or "again" for a finished person. */
-export async function setFollowup(fd: FormData): Promise<string> {
+export async function setFollowup(fd: FormData) {
   const { db, me } = await partnerDb();
   const when = s(fd.get("when"), 10), today = manilaToday(), done = when === "done";
   const noteOnly = when === "date" && !s(fd.get("date"), 10);
@@ -30,7 +29,7 @@ export async function setFollowup(fd: FormData): Promise<string> {
   return back(ok ? `ok=${done ? "done" : "date"}${next ? `&on=${next}` : ""}` : "err=failed");
 }
 
-export async function writeDown(fd: FormData): Promise<string> {
+export async function writeDown(fd: FormData) {
   const { db, me } = await partnerDb();
   const typed = s(fd.get("date"), 10), next = typed ? pickDate("date", typed, manilaToday()) : null;
   if (typed && !next) return back("err=date");
@@ -38,7 +37,7 @@ export async function writeDown(fd: FormData): Promise<string> {
   return back(r === "ok" ? "ok=added" : `err=${r}`);
 }
 
-export async function deletePerson(fd: FormData): Promise<string> {
+export async function deletePerson(fd: FormData) {
   const { db, me } = await partnerDb();
   return back((await removePerson(db, me, fd.get("person"))) ? "ok=deleted" : "err=failed");
 }

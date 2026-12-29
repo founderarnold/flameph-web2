@@ -187,3 +187,13 @@ test("member pages with a loading screen are never left blank after a save (Next
   for (const f of ["src/app/account/layout.tsx", "src/app/(member)/layout.tsx"]) assert.match(await read(f), /<NeverBlank>\{children\}<\/NeverBlank>/, f);
   assert.match(await read("src/components/loading/NeverBlank.tsx"), /childElementCount === 0\) router\.refresh\(\)/);
 });
+
+test("a save on a member page never stays on \"Saving…\": the screen looks again after a button or a form", async () => {
+  const src = await read("src/components/loading/NeverBlank.tsx");
+  for (const t of ['addEventListener("submit", pressed, true)', 'addEventListener("click", pressed, true)', "LOOK_AGAIN.map((ms) => setTimeout(() => lookAgain("]) assert.ok(src.includes(t), t);
+  // Every page with a loading screen sits inside one of the two layouts that use it.
+  const { readdir } = await import("node:fs/promises");
+  const files = (await readdir(new URL("../src/app/", import.meta.url), { recursive: true })).filter((f) => f.endsWith("loading.tsx"));
+  assert.ok(files.length > 5);
+  for (const f of files) assert.match(f, /^(account|\(member\))\//, f);
+});
