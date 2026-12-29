@@ -89,8 +89,10 @@ test("finishing needs a sign-in and is saved once; both Academy pages show the s
   assert.match(action, /requireUser\(BOOTCAMP_PATH\)/);
   assert.match(action, /user_id: user\.id, key: BOOTCAMP_KEY/);
   assert.ok(B.BOOTCAMP_KEY.length <= 60);
+  assert.ok((await read("src/lib/academy.ts")).includes(`BUILT_IN = ["${B.BOOTCAMP_KEY}"]`), "the bootcamp counts in \"courses done\"");
   for (const p of ["src/app/academy/page.tsx", "src/app/(member)/m/academy/page.tsx"]) {
     const src = await read(p);
+    assert.doesNotMatch(src, /Wala pang published/, "the bootcamp is already open");
     assert.match(src, /Real Estate for MSMEs/); assert.match(src, /<RealEstateTrack/);
   }
 });

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { TabShell } from "@/components/shell/TabShell";
-import { EmptyState } from "@/components/ui";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { FORMS } from "@/lib/forms";
 import { list, eventsByType } from "@/lib/content";
@@ -62,8 +61,6 @@ export default async function AcademyTab() {
         ) : <p className="text-sm text-muted">Pick your business stage so we can show the courses that fit you first.</p>}
         <Link href="/account/growth" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{p.stage ? "Open my growth path" : "Pick my stage"}</Link>
       </section>
-
-      {p.total === 0 && <EmptyState title="Wala pang published na course." text="The first courses are being prepared. Get notified when they open, and join a training or webinar meanwhile." />}
 
       <section id="real-estate" aria-labelledby="ac-re" className="scroll-mt-20 space-y-3">
         <h2 id="ac-re" className="text-lg font-bold">Real Estate for MSMEs</h2>
@@ -140,7 +137,7 @@ export default async function AcademyTab() {
         <Link href={stage ? `/resources?stage=${stage}` : "/resources"} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">All resources</Link>
       </section>
 
-      {p.total === 0 && <div className="card p-4"><SubmissionForm def={FORMS["academy-waitlist"]} /></div>}
+      {courses.length === 0 && <div className="card p-4"><SubmissionForm def={FORMS["academy-waitlist"]} /></div>}
 
       <p className="flex flex-wrap gap-x-4">
         {canEdit && <Link href="/admin/content/courses" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Edit courses (admin)</Link>}

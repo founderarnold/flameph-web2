@@ -19,6 +19,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The milestone key for a finished course (null for anything that is not a course id). */
 export const courseKey = (id: string) => (UUID.test(id) ? `course:${id.toLowerCase()}` : null);
 
+/** Courses built into the website, not added in Admin. They count like any other course. */
+export const BUILT_IN = ["course:real-estate-bootcamp"];
+
 /** Course progress, overall and for each track, plus the member's growth-path milestones for their stage. */
 export function academyProgress(courses: Course[], doneKeys: Iterable<string>, stage: string | null) {
   const done = new Set(doneKeys);
@@ -29,8 +32,8 @@ export function academyProgress(courses: Course[], doneKeys: Iterable<string>, s
   });
   const st = stage && (STAGE_KEYS as string[]).includes(stage) ? STAGES[stage as Stage] : null;
   return {
-    total: courses.length,
-    finished: courses.filter(isDone).length,
+    total: courses.length + BUILT_IN.length,
+    finished: courses.filter(isDone).length + BUILT_IN.filter((k) => done.has(k)).length,
     tracks,
     isDone,
     stage: st ? { label: st.label, done: st.milestones.filter((m) => done.has(m.key)).length, of: st.milestones.length } : null,
