@@ -115,6 +115,7 @@ export const ADMIN_MENU: AdminMenuGroup[] = [
     key: "real-estate", label: "Real estate", hint: "Mapiles Realty Corporate H records",
     items: [
       { label: "Real Estate overview", href: "/admin/real-estate", hint: "All real estate records at a glance", keywords: "real estate property mapiles corporate h bahay lupa", roles: ADMIN },
+      { label: "Accreditation", href: "/admin/real-estate/accreditation", hint: "Approve Marketing Associates and Sales Managers of Mapiles Realty, and the Mapiles teams", keywords: "accreditation accredited approve approval applicant marketing associate sales manager team mapiles aprubahan", roles: ADMIN },
       { label: "Properties on the website", href: "/admin/real-estate/listings", hint: "Add, publish and check Mapiles Realty properties, and the broker details", keywords: "property properties listing listings post publish photos price broker license prc bahay lupa pwesto", roles: ADMIN },
       { label: "Add a property", href: "/admin/real-estate/listings/new", hint: "Paste a mapiles.ai link or type it in (saved as a draft first)", keywords: "add new property listing post copy paste link mapiles.ai", roles: ADMIN, searchOnly: true },
       { label: "Broker details", href: "/admin/real-estate/listings/partner", hint: "The licensed broker shown on every property, and who answers the chats", keywords: "broker license prc dhsud mapiles partner", roles: ADMIN, searchOnly: true },

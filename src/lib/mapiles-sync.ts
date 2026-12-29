@@ -67,7 +67,9 @@ export function planFor(known: Known | null, found: Found | "gone", today: strin
   }
   if (!own) {
     if (known.facts.source_hash === found.hash && known.status === found.status) return { act: "same" };
-    return { act: "change", patch: found.row };
+    // A listing its own agent sent in keeps that agent's code.
+    if (!known.facts.ref_by) return { act: "change", patch: found.row };
+    return { act: "change", patch: { ...found.row, facts: { ...(found.row.facts as Record<string, string>), source_ref: known.facts.source_ref, ref_by: known.facts.ref_by } } };
   }
   if (known.status !== "live" && !known.facts.auto_closed) return { act: "none" };
   const { auto_closed: closed, ...facts } = known.facts;

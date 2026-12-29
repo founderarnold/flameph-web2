@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { waitingApplicants } from "@/lib/accreditation-server";
 import { adminContext } from "@/lib/admin/guard";
 import { REAL_ESTATE_ADMIN_SECTIONS } from "@/lib/real-estate-admin";
 
 export default async function RealEstateAdminHome() {
   const { db } = await adminContext(["super_admin", "admin"]);
   const sections = Object.entries(REAL_ESTATE_ADMIN_SECTIONS);
+  const waiting = await waitingApplicants(db);
   const counts = await Promise.all(
     sections.map(async ([, config]) => {
       const [{ count: total }, { count: open }] = await Promise.all([
@@ -22,6 +24,10 @@ export default async function RealEstateAdminHome() {
         <h1 className="mt-1 text-3xl font-extrabold text-primary">Real Estate for MSMEs</h1>
         <p className="mt-2 max-w-3xl text-muted">Review property requests, referral-partner applications and career applications. Every record shown here is stored in the secure production Supabase database.</p>
       </div>
+      <Link href="/admin/real-estate/accreditation" className={`card flex flex-wrap items-center justify-between gap-3 border-2 p-4 hover:border-primary sm:p-5 ${waiting ? "border-flame/40 bg-flame-soft" : "border-line"}`} data-accreditation-waiting={waiting}>
+        <span className="min-w-0"><span className="block text-xl font-extrabold text-primary">Accreditation</span><span>Approve Marketing Associates and Sales Managers, and choose their Mapiles team.</span></span>
+        <span className="font-extrabold">{waiting ? `${waiting} waiting` : "Nobody waiting"}</span>
+      </Link>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Link href="/admin/real-estate/listings#mapiles" className="btn btn-primary min-h-12">Update properties from mapiles.ai</Link>
         <Link href="/admin/real-estate/listings#list" className="btn btn-outline min-h-12">Properties on the website</Link>

@@ -1,3 +1,4 @@
+import { CopyToStorefront } from "@/components/real-estate/CopyToStorefront";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
@@ -39,6 +40,8 @@ export default async function EditProperty({ params, searchParams }: { params: P
           {p.status !== "live" && (p.checked_on
             ? <Button id={p.id} to="publish" main>Put on the website</Button>
             : <Button id={p.id} to="publish_checked" main>Mapiles confirmed it today, put on the website</Button>)}
+          {p.status !== "live" && <form action={setPropertyStatus}><input type="hidden" name="property_id" value={p.id} /><input type="hidden" name="then" value="store" /><button name="to" value={p.checked_on ? "publish" : "publish_checked"} className="btn btn-outline min-h-12 w-full">Put on the website, then on my storefront</button></form>}
+          {p.status === "live" && <CopyToStorefront code={p.code} from={`/admin/real-estate/listings/${p.id}`} main />}
           {p.status === "live" && <Button id={p.id} to="close">No longer available</Button>}
           {onSite && <Button id={p.id} to="hide">Hide from the website</Button>}
         </div>

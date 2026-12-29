@@ -164,15 +164,15 @@ test("the MarketplacePH text says who handles the property and links back, withi
   assert.ok(t.length <= 5000);
 });
 
-test("only approved partners and admins copy, and only live properties leave flameph.org", async () => {
+test("only admins and accredited sellers copy, and only live properties leave flameph.org", async () => {
   const route = await read("src/app/api/ecosystem/property/route.ts");
   assert.match(route, /readSiteCall\(admin, req, "property-share"\)/);
   assert.match(route, /userForSub\(admin, call\.client, String\(call\.claims\.sub \?\? ""\)\)/);
-  assert.match(route, /isPropertyPartner\(admin, userId\)/);
+  assert.match(route, /isAccreditedSeller\(admin, userId\)/);
   assert.match(route, /status !== "live"/);
   assert.doesNotMatch(route, /admin_note|confirmed_by|Access-Control-Allow-Origin|\.insert\(|\.update\(/);
   const act = await read("src/app/account/mapiles-properties/actions.ts");
-  assert.ok(act.indexOf("isPropertyPartner(") < act.indexOf("copyMapilesProperty("), "checked before anything is copied");
+  assert.ok(act.indexOf("isAccreditedSeller(") > 0 && act.indexOf("isAccreditedSeller(") < act.indexOf("addMapilesLinks("), "checked before anything is copied");
   const copy = await read("src/lib/mapiles-copy-server.ts");
   assert.ok(copy.indexOf("copyAllowed(") < copy.indexOf("fetchLimited("), "Mapiles' permission is checked before mapiles.ai is opened");
   assert.doesNotMatch(copy, /status: "live"/);

@@ -53,7 +53,7 @@ export default async function PropertyPage({ params }: Props) {
   const old = needsCheck(p.checked_on);
   const db = user && !gone ? createAdminClient() : null;
   // An approved partner shares their own link, so the person who opens it is recorded to them (0084).
-  const { canCopy, tag, source, captions } = await propertyShare(db, user?.id, p);
+  const { canCopy, canStore, tag, source, captions } = await propertyShare(db, user?.id, p);
   // Same town and kind first, then the same province.
   const near = (x: Property) => Number(x.province === p.province) * 2 + Number(x.city === p.city) * 2 + Number(kindText(x) === kindText(p)) + Number(x.offer === p.offer);
   const others = live.filter((x) => x.code !== p.code).sort((a, b) => near(b) - near(a)).slice(0, 3);
@@ -127,7 +127,7 @@ export default async function PropertyPage({ params }: Props) {
               <Link href="/account/referrals" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{tag ? "My links and people I referred" : "Add the agent code"}</Link>
               {tag && share && <a href={withReferrer(`${propertyPath(p.code)}/poster`, tag)} target="_blank" className="btn btn-outline mb-2 min-h-12 w-full" data-poster>Print a poster with my QR code</a>}
               {tag && p.offer === "sale" && <RealEstateShare path={`${BUYER_FORM_PATH}?listing=${p.code}`} tag={tag} title={`Buyer details: ${p.title}`} heading="Send the buyer form" label="Send the buyer form" captions={[{ lang: "tl", text: `Interesado ka ba sa ${p.title}? Paki-fill up ito para malaman natin kung Pag-IBIG, bank, in-house o cash ang bagay sa iyo.` }, { lang: "en", text: `Interested in ${p.title}? Please fill this in so we can see if Pag-IBIG, a bank, in-house or cash fits you.` }]} className="btn btn-outline min-h-12 w-full" />}</div>}
-            {canCopy && <CopyToStorefront code={p.code} from={propertyPath(p.code)} />}
+            {canStore && <CopyToStorefront code={p.code} from={propertyPath(p.code)} />}
             <BrokerNote partner={partner} agent={source} original={mapilesLink(p.facts?.source)} />
           </div>
         </div>

@@ -24,6 +24,16 @@ export async function partnerRoleOf(db: SupabaseClient, userId: string): Promise
   return role?.kind === "affiliate" && !role.code ? { ...role, code: await inviterCode(db, userId) } : role;
 }
 
+/**
+ * May this member bring Mapiles properties in and put them on a MarketplacePH storefront? Owner, 29 Dec 2026: admins and
+ * approved, accredited Mapiles sales members only. Affiliate marketers keep their own links; the public only sees and asks.
+ */
+export async function isAccreditedSeller(db: SupabaseClient, userId: string): Promise<boolean> {
+  if (!(await isPropertyPartner(db, userId))) return false;
+  const [{ data: staff }, role] = await Promise.all([db.from("roles").select("role").eq("user_id", userId).in("role", ["super_admin", "admin"]).limit(1), recordedRole(db, userId)]);
+  return Boolean(staff?.length) || role?.kind === "accredited";
+}
+
 /** The Mapiles agent code of the accredited partner who invited this member to FLAME PH, if any. */
 export async function inviterCode(db: SupabaseClient, userId: string): Promise<string | null> {
   const { data } = await db.from("profiles").select("referred_by").eq("id", userId).maybeSingle();

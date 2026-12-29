@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { goHref } from "@/lib/ecosystem";
 
-/** For approved Mapiles partners: opens MarketplacePH's "post a listing" page with this property already filled in. */
-export function CopyToStorefront({ code, from }: { code: string; from: string }) {
-  return <Link href={goHref("marketplaceph", `/sell/property/${code}`, "Copy a property to my storefront", from)} prefetch={false} className="btn btn-outline min-h-12 w-full" data-copy-storefront={code}>Copy to my MarketplacePH storefront</Link>;
+export const storefrontHref = (code: string, from: string) => goHref("marketplaceph", `/sell/property/${code}`, "Add a property to my storefront", from);
+/** For admins and accredited Mapiles sales members: MarketplacePH adds this property to their own store by itself, and sets the store up first when there is none. */
+export function CopyToStorefront({ code, from, main }: { code: string; from: string; main?: boolean }) {
+  return <Link href={storefrontHref(code, from)} prefetch={false} className={`btn min-h-12 w-full ${main ? "btn-primary" : "btn-outline"}`} data-copy-storefront={code}>Add to my MarketplacePH storefront</Link>;
 }

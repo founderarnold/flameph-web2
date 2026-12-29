@@ -1,3 +1,4 @@
+import { waitingApplicants } from "@/lib/accreditation-server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
@@ -13,13 +14,14 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   if (roles.length && !roles.some((r) => ["super_admin", "admin", "editor", "chapter_leader"].includes(r))) redirect("/admin/partners");
   const { db, isAdmin } = await adminContext();
   const { data: stats } = await db.rpc("public_stats");
-  const [newSubs, pending, thumbsDown, propertyInquiries, referralPartners, careerApplications] = await Promise.all([
+  const [newSubs, pending, thumbsDown, propertyInquiries, referralPartners, careerApplications, waiting] = await Promise.all([
     db.from("submissions").select("id", { count: "exact", head: true }).eq("status", "new"),
     db.from("businesses").select("id", { count: "exact", head: true }).or(WAITING_FILTER),
     db.from("ai_feedback").select("id", { count: "exact", head: true }).eq("helpful", false).eq("reviewed", false),
     db.from("property_inquiries").select("id", { count: "exact", head: true }),
     db.from("corporate_h_referral_partners").select("id", { count: "exact", head: true }),
     db.from("corporate_h_applications").select("id", { count: "exact", head: true }),
+    isAdmin ? waitingApplicants(db) : 0,
   ]);
   const s = (stats ?? {}) as Record<string, number>;
   // Every admin area this person can open, from the same list as the side menu (src/lib/admin/menu.ts).
@@ -46,6 +48,12 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
               <div><p className="text-2xl font-extrabold">{careerApplications.count ?? 0}</p><p className="text-xs text-muted">Careers</p></div>
             </div>
           </div>
+        </Link>
+      )}
+      {isAdmin && (
+        <Link href="/admin/real-estate/accreditation" className={`card flex flex-wrap items-center justify-between gap-3 border-l-4 p-5 hover:border-primary ${waiting ? "border-l-flame bg-flame-soft" : "border-l-ok"}`} data-accreditation-waiting={waiting}>
+          <span><span className="block text-xl font-extrabold text-primary">Mapiles accreditation</span><span className="text-muted">{waiting ? "Marketing Associates, Sales Managers and partners who need your decision." : "Nobody is waiting for approval."}</span></span>
+          <span className="text-center"><span className="block text-3xl font-extrabold">{waiting}</span><span className="text-sm">waiting</span></span>
         </Link>
       )}
       <section aria-labelledby="admin-areas" className="space-y-3">
