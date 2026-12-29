@@ -118,7 +118,7 @@ export async function POST(req: Request) {
     await sendEmail({
       to: email,
       subject: "Natanggap namin ang iyong form — FLAME PH",
-      text: `Hi ${name ?? ""},\n\n${def.success}\n\nForm: ${def.title}${reference ? `\nReference number: ${reference} (keep this for follow-up)` : ""}\n\nSalamat,\nFLAME PH\nflameph.org.`,
+      text: `Hi ${name ?? ""},\n\n${def.success}\n\nForm: ${def.title}${reference ? `\nReference number: ${reference} (keep this for follow-up)` : ""}${refTable && userId ? "\nFollow it here: https://www.flameph.org/account/property-requests" : ""}\n\nSalamat,\nFLAME PH\nflameph.org.`,
     });
   }
   return NextResponse.json({ ok: true, ...(reference ? { reference } : {}) });

@@ -391,7 +391,7 @@ export const FORMS: Record<string, FormDef> = {
       { name: "own_prc_no", label: "Your PRC license or accreditation number", required: true, prcNumber: true, half: true, showIf: licensed },
       { name: "own_prc_until", label: "Valid until", type: "date", required: true, half: true, showIf: licensed },
       { name: "invited_by_code", label: "Mapiles affiliate link or agent code of the person who invited you", requiredIf: { field: "participation", equals: PART_TIME_ANSWER }, agentCode: true, placeholder: "https://mapiles.ai/?ref=12345678", showIf: { field: "participation", equals: [PART_TIME_ANSWER, MAYBE_LATER, NOT_SURE] },
-        help: "Ask the Mapiles associate, manager or director who invited you. If you opened their link, it is already filled in." },
+        help: "Ask the Mapiles associate or manager who invited you. If you opened their link, it is already filled in." },
       { name: "position_applied", label: "Position you are applying for", type: "select", required: true, options: APPLY_ROLES },
 
       { name: "source", label: "How did you hear about this?", type: "select", required: true, section: "Your background", options: ["FLAME PH", "Corporate H member", "Facebook", "Mapiles Realty", "Mapiles AI", "MarketplacePH", "Event / seminar", "Friend / family", "Other"] },

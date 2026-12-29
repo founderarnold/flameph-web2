@@ -8,7 +8,10 @@ export type PartnerKind = "accredited" | "affiliate";
 
 /** The answer on the referral partner form that means "accredited". */
 export const SIGNED_ANSWER = "I already signed an accreditation agreement with Mapiles Realty";
-export const PARTNER_TITLES = ["Referral sales associate", "Referral manager", "Referral director"];
+/** Owner, 29 Dec 2026: two positions only. Records saved before that day keep their old title and are read as the new one. */
+export const PARTNER_TITLES = ["Marketing Associate", "Sales Manager"];
+const OLD_TITLES: Record<string, string> = { "Referral sales associate": "Marketing Associate", "Referral manager": "Sales Manager", "Referral director": "Sales Manager" };
+export const partnerTitle = (v: string | null): string | null => { const t = v ? OLD_TITLES[v] ?? v : null; return t && PARTNER_TITLES.includes(t) ? t : null; };
 export const KIND_LABEL: Record<PartnerKind, string> = { accredited: "Accredited with Mapiles Realty", affiliate: "FLAME PH affiliate marketer" };
 
 /** The answer that means "a freelancer invited by a Mapiles agent". */
@@ -33,7 +36,7 @@ export const ROLE_NOTES: Record<PartnerKind, { who: string; notes: { title: stri
     who: "You signed an accreditation agreement with Mapiles Realty Corporate H or another Mapiles team.",
     notes: [
       { title: "Commissions", text: "All the details are in the accreditation agreement you signed. They are also explained at the bootcamps and at the product or project knowledge seminars (PKS) of each developer or owner. Please refer to the agreement you signed." },
-      { title: "Your role", text: "Under that agreement you are a referral sales associate, referral manager or referral director. Some accredited partners are also licensed real estate brokers or licensed real estate salespersons. If you are one, add your own PRC details and your posts will show them beside the license of Dr. Joliber Mapiles." },
+      { title: "Your role", text: "Under that agreement you are a Marketing Associate or a Sales Manager. Some accredited partners are also licensed real estate brokers or licensed real estate salespersons. If you are one, add your own PRC details and your posts will show them beside the license of Dr. Joliber Mapiles." },
     ],
   },
   affiliate: {
@@ -112,8 +115,8 @@ export function partnerRole(referrals: Row[], careers: Row[]): PartnerRole | nul
     ...referrals.map((r) => {
       const set = say(r, "partner_kind");
       const kind: PartnerKind = set === "accredited" || set === "affiliate" ? set : say(r, "participation") === SIGNED_ANSWER ? "accredited" : "affiliate";
-      const title = say(r, "partner_title");
-      return { at: r.at, role: { kind, title: kind === "accredited" && title && PARTNER_TITLES.includes(title) ? title : null, team: kind === "accredited" ? say(r, "partner_team") : null, code: agentCode(r.answers?.[CODE_KEY[kind]]), ...(kind === "accredited" ? own(r) : {}), ...(r.record ? { record: r.record } : {}) } };
+      const title = partnerTitle(say(r, "partner_title"));
+      return { at: r.at, role: { kind, title: kind === "accredited" ? title : null, team: kind === "accredited" ? say(r, "partner_team") : null, code: agentCode(r.answers?.[CODE_KEY[kind]]), ...(kind === "accredited" ? own(r) : {}), ...(r.record ? { record: r.record } : {}) } };
     }),
     ...careers.map((r) => ({ at: r.at, role: { kind: "accredited" as const, title: null, team: null, code: agentCode(r.answers?.mapiles_code), ...own(r), ...(r.record ? { record: r.record } : {}) } })),
   ].sort((a, b) => b.at.localeCompare(a.at));

@@ -16,7 +16,9 @@ import { POINTS } from "@/lib/growth";
 import { thankYouText } from "@/lib/share-kit";
 import { ORG } from "@/lib/site";
 import { PROPERTIES_PATH, QUESTION_MAX, inquiryText, propertyPath } from "@/lib/properties";
-import { propertyByCode } from "@/lib/properties-server";
+import { getPartner, propertyByCode } from "@/lib/properties-server";
+import { staffIds } from "@/lib/alerts-server";
+import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
 import { whoAnswers } from "@/lib/property-chat-server";
 import { findReferrer, recordReferral } from "@/lib/property-referral-server";
 
@@ -278,5 +280,37 @@ export async function askAboutProperty(code: string, question: string, clientId:
     const { data: me } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
     await recordReferral(admin, { referrer: from.id, source: "chat", client: user.id, property: p.code, clientName: me?.full_name });
   }
+  return { ok: true, chat: conv };
+}
+
+/**
+ * "Message the team" on My real estate requests (owner, 29 Dec 2026). Goes to the Mapiles business page when one is
+ * chosen in the broker details, else to the founder or an admin. The row is read with the member's own login, so nobody
+ * can write about someone else's application.
+ */
+export async function askAboutRequest(section: string, id: string, text: string, clientId: string): Promise<{ ok: true; chat: string } | { ok: false; code: string }> {
+  const { supabase, user } = await requireUser("/account/property-requests");
+  const config = getRealEstateAdminSection(String(section ?? "")), row = uuid(String(id ?? "").slice(0, 40)), cid = uuid(String(clientId ?? "").slice(0, 40));
+  const said = String(text ?? "").trim().slice(0, QUESTION_MAX);
+  if (!config || !row || !cid) return { ok: false, code: "not_found" };
+  if (!said) return { ok: false, code: "empty" };
+  const { data: mine } = await supabase.from(config.table).select("reference_number").eq("id", row).eq("user_id", user.id).maybeSingle();
+  if (!mine) return { ok: false, code: "not_found" };
+  const [partner, staff] = await Promise.all([getPartner(), staffIds()]);
+  let conv: string | null = null, why = "not_found";
+  for (const to of [...(partner.business_id ? [{ business: partner.business_id }] : []), ...staff.filter((s) => s !== user.id).map((member) => ({ member }))]) {
+    const { data, error } = "business" in to ? await supabase.rpc("start_business_chat", { p_business: to.business }) : await supabase.rpc("start_conversation", { p_other: to.member });
+    if (!error && typeof data === "string") { conv = data; break; }
+    if (/own_business/.test(error?.message ?? "")) continue;
+    why = msgErrorCode(error?.message ?? "not_found");
+    // The member's own limits stop here. Anything else: the next person answers.
+    if (/moderator_mute|not_active_member|new_conversation_limit/.test(error?.message ?? "")) break;
+  }
+  if (!conv) return { ok: false, code: why };
+  const body = `About ${mine.reference_number}: ${said}`;
+  const { error: sent } = await supabase.from("direct_messages").insert({ conversation_id: conv, body, client_id: cid });
+  if (sent?.code === "23505") return { ok: true, chat: conv };
+  if (sent) return { ok: false, code: msgErrorCode(sent.message) };
+  tellOther(supabase, user.id, conv, body);
   return { ok: true, chat: conv };
 }

@@ -4,6 +4,8 @@
 export const PROPERTY_FORM_PATH = "/real-estate-for-msmes/find-property";
 /** Mapiles Realty's own recruitment form, with the code the owner gave (29 Dec 2026). */
 export const MAPILES_SIGN_UP = "https://mapiles.ai/recruitment/recruitment-form/?ref=10000395";
+/** The bootcamp videos in FLAME PH Academy. Links to it show only once that page is on the website. */
+export const BOOTCAMP = { path: "/academy/real-estate-bootcamp", open: false };
 export const CAREER_FORM_PATH = "/real-estate-for-msmes/careers";
 
 /** Tile title -> the answers it fills in. The titles are also the ?property= values in links shared before 28 Dec 2026. */

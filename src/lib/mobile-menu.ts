@@ -149,7 +149,7 @@ export const WORKSPACE_LINKS: MenuLink[] = [
   { label: "Business Inbox", href: "/workspace/inbox", keywords: "inbox notifications" },
   { label: "Leads & Inquiries", href: "/account/inquiries", keywords: "leads customers" },
   { label: "Requests & Quotes", href: "/requests", keywords: "quotation" },
-  { label: "My Property Requests", href: "/account/property-requests", keywords: "real estate property lupa bahay pwesto status" },
+  { label: "My Real Estate Applications", href: "/account/property-requests", keywords: "real estate property request requests application applicant status lupa bahay pwesto aplikasyon" },
   { label: "Transaction Records", href: "/records", keywords: "deals records" },
   { label: "My Rewards & Referrals", href: "/account/rewards", keywords: "referral invite points kita" },
   { label: "My Links & Results", href: "/account/links", keywords: "share link links invite affiliate referral qr ibahagi" },

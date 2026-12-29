@@ -52,7 +52,7 @@ function CodeBox({ kind }: { kind: PartnerKind }) {
   return (
     <form action={addAgentCode} className="card mt-3 space-y-3 border-2 border-primary/30 p-4" data-code-box={kind}>
       <h3 className="text-lg font-extrabold">{kind === "accredited" ? "Add your Mapiles agent code" : "Who invited you?"}</h3>
-      <p>{kind === "accredited" ? "Your links here will then end in the same code as your mapiles.ai link." : "Your links must show which Mapiles agent they come from. Ask the Mapiles associate, manager or director who invited you for their affiliate link."}</p>
+      <p>{kind === "accredited" ? "Your links here will then end in the same code as your mapiles.ai link." : "Your links must show which Mapiles agent they come from. Ask the Mapiles associate or manager who invited you for their affiliate link."}</p>
       <label className="label block">{kind === "accredited" ? "Your mapiles.ai affiliate link or agent code" : "Their mapiles.ai affiliate link or agent code"}
         <input name="agent" required maxLength={2000} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://mapiles.ai/?ref=12345678" className="input mt-1 min-h-12 w-full text-base" /></label>
       <button className="btn btn-primary min-h-12 w-full sm:w-auto">Save the code</button>
