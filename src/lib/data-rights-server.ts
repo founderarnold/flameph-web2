@@ -41,6 +41,7 @@ const PARTS: Q[] = [
   { label: "property_referrals_made", table: "property_referrals", column: "referrer_id", select: "who, source, property_code, result, ask, answer, created_at" },
   { label: "property_questions_from_a_partner_link", table: "property_referrals", column: "client_id", select: "source, property_code, created_at" },
   { label: "buyer_details_forms_sent", table: "property_buyers", column: "buyer_id", select: "property_code, payment, consent_version, consent_at, delete_on, created_at" },
+  { label: "partner_followups", table: "partner_followups", column: "partner_id", select: "next_on, done_at, agreed_at, delete_on, created_at, updated_at" },
   { label: "milestones", table: "member_milestones", column: "user_id" },
   { label: "notifications", table: "member_notifications", column: "user_id" },
   { label: "ai_conversations", table: "ai_conversations", column: "user_id" },

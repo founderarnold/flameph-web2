@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { RealEstateTrack } from "@/components/academy/RealEstateTrack";
 import { EcosystemJourney } from "@/components/real-estate/EcosystemJourney";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
 import { MapilesSignUp } from "@/components/real-estate/MapilesSignUp";
@@ -127,6 +128,7 @@ export default async function RealEstateForMsmesPage() {
             ))}
           </ul>
           <MapilesSignUp className="mx-auto mt-6 max-w-3xl" />
+          <div className="mx-auto mt-5 max-w-3xl"><RealEstateTrack /></div>
           <p className="mx-auto mt-5 max-w-3xl text-center text-sm text-muted">Referring someone does not make anyone a licensed broker or accredited salesperson, and no payment is promised here.</p>
         </div>
       </section>
