@@ -66,6 +66,7 @@
       "key": "academy", "title": "Academy",
       "items": [
         { "label": "FLAME Academy", "href": "/academy" },
+        { "label": "Real Estate Bootcamp", "href": "/academy/real-estate-bootcamp" },
         { "label": "Resources and guides", "href": "/resources" },
         { "label": "Programs and ecosystem", "href": "/programs-ecosystem" },
         { "label": "Manager/CEO Training Program", "href": "/manager-ceo-training" }

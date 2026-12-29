@@ -7,6 +7,8 @@ import { FORMS } from "@/lib/forms";
 import { list, eventsByType } from "@/lib/content";
 import { academyProgress, pct, type Course } from "@/lib/academy";
 import { toggleCourse } from "@/app/account/actions";
+import { RealEstateTrack } from "@/components/academy/RealEstateTrack";
+import { BOOTCAMP_KEY } from "@/lib/real-estate-bootcamp";
 
 export const metadata = { title: "FLAME PH Academy" };
 
@@ -62,6 +64,11 @@ export default async function AcademyTab() {
       </section>
 
       {p.total === 0 && <EmptyState title="Wala pang published na course." text="The first courses are being prepared. Get notified when they open, and join a training or webinar meanwhile." />}
+
+      <section id="real-estate" aria-labelledby="ac-re" className="scroll-mt-20 space-y-3">
+        <h2 id="ac-re" className="text-lg font-bold">Real Estate for MSMEs</h2>
+        <RealEstateTrack finished={(ms ?? []).some((m) => m.key === BOOTCAMP_KEY)} />
+      </section>
 
       <section aria-labelledby="ac-tracks" className="space-y-3">
         <h2 id="ac-tracks" className="text-lg font-bold">Learning tracks</h2>

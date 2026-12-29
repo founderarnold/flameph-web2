@@ -1,0 +1,228 @@
+{
+  "title": "Real Estate Bootcamp",
+  "checked": "29 December 2026",
+  "lessons": [
+    {
+      "slug": "welcome", "title": "Welcome: who is who and what comes next", "fil": "Sino ang sino, at ano ang susunod", "image": "need-property",
+      "about": "What this bootcamp covers, the two kinds of partners, and where your own terms are written.",
+      "todo": [["Open your partner page", "/account/referrals"], ["See the properties", "/real-estate-for-msmes/properties"]],
+      "scenes": [
+        { "h": "Welcome to the bootcamp", "img": "property-career", "beats": [
+          { "en": "Welcome to the Real Estate Bootcamp of FLAME PH Academy.", "tl": "Welcome sa Real Estate Bootcamp ng FLAME PH Academy." },
+          { "en": "This is for new real estate partners. There are eight short lessons, and each one takes only a few minutes.", "tl": "Para ito sa mga bagong real estate partner. May walong maiikling lesson, ilang minuto lang ang bawat isa.", "b": "8 short lessons" },
+          { "en": "Watch them in order. After each lesson, do the one small task below the video.", "tl": "Panoorin nang sunod-sunod. Pagkatapos ng bawat lesson, gawin ang maliit na task sa ilalim ng video.", "b": "One small task after each" },
+          { "en": "This is your starting point. The live bootcamps and project seminars of Mapiles Realty go deeper into each project.", "tl": "Simula pa lang ito. Mas detalyado ang live bootcamp at project seminar ng Mapiles Realty para sa bawat project.", "b": "Live bootcamps go deeper" } ] },
+        { "h": "Who is who", "img": "refer-buyer", "beats": [
+          { "en": "First, let us be clear about who is who.", "tl": "Una, linawin natin kung sino ang sino." },
+          { "en": "Mapiles Realty Corporate H is the real estate partner of FLAME PH. Their team handles the properties and the transactions.", "tl": "Ang Mapiles Realty Corporate H ang real estate partner ng FLAME PH. Ang team nila ang humahawak ng mga property at transaction.", "b": "Mapiles Realty: properties and transactions" },
+          { "en": "The licensed broker is Dr. Joliber Mapiles. The PRC license is shown on every property.", "tl": "Ang licensed broker ay si Dr. Joliber Mapiles. Nakalagay ang PRC license sa bawat property.", "b": "Licensed broker: Dr. Joliber Mapiles" },
+          { "en": "FLAME PH gives you the community, the website and the tools for sharing.", "tl": "Ang FLAME PH ang nagbibigay ng community, website at mga gamit sa pag-share.", "b": "FLAME PH: community and tools" } ] },
+        { "h": "Two kinds of partners", "img": "part-time-partner", "beats": [
+          { "en": "There are two kinds of partners here. Know which one you are.", "tl": "May dalawang klase ng partner dito. Alamin kung alin ka." },
+          { "en": "The first is accredited. You signed an accreditation agreement with Mapiles Realty Corporate H, or another Mapiles team.", "tl": "Ang una ay accredited. Pumirma ka ng accreditation agreement sa Mapiles Realty Corporate H o sa ibang Mapiles team.", "b": "Accredited: signed with Mapiles Realty" },
+          { "en": "The second is a FLAME PH affiliate marketer. You are a freelancer or part-timer, invited by a Mapiles agent.", "tl": "Ang pangalawa ay FLAME PH affiliate marketer. Freelancer o part-timer ka na inimbita ng isang Mapiles agent.", "b": "Affiliate marketer: freelance or part-time" } ] },
+        { "h": "Where your terms are written", "img": "sell-property", "beats": [
+          { "en": "Many people ask about commissions. The answer depends on which kind of partner you are.", "tl": "Marami ang nagtatanong tungkol sa commission. Depende ang sagot kung anong klase kang partner." },
+          { "en": "If you are accredited, all the details are in the agreement you signed. Please read it again.", "tl": "Kung accredited ka, nasa pinirmahan mong agreement ang lahat ng detalye. Basahin mo ulit ito.", "b": "Accredited: see your signed agreement" },
+          { "en": "If you are an affiliate marketer, this is discussed in the FLAME PH affiliate marketing agreement. Until you have read and signed it, no pay is promised.", "tl": "Kung affiliate marketer ka, pag-uusapan ito sa FLAME PH affiliate marketing agreement. Hangga't hindi mo pa ito nababasa at napipirmahan, walang ipinapangakong bayad.", "b": "Affiliate: see the affiliate agreement" },
+          { "en": "Your next step is simple. Open your partner page and check that your details are correct. See you in lesson two.", "tl": "Simple ang susunod: buksan ang partner page mo at tingnan kung tama ang detalye. Kita tayo sa lesson two.", "b": "Next: check your partner page" } ] }
+      ]
+    },
+    {
+      "slug": "your-role", "title": "Your role and the license rules", "fil": "Ang papel mo at ang batas sa lisensya", "image": "property-career",
+      "about": "What a referral partner may do, what only licensed people may do, and the line every post must carry.",
+      "todo": [["Read the notes for your kind of partner", "/account/referrals"]],
+      "scenes": [
+        { "h": "Why the rules matter", "img": "property-career", "beats": [
+          { "en": "Buying a property may be the biggest purchase of a family's life. That is why the law protects them.", "tl": "Maaaring ito ang pinakamalaking bibilhin ng isang pamilya. Kaya pinoprotektahan sila ng batas." },
+          { "en": "Republic Act 9646 is the Real Estate Service Act. It says who may practice real estate service in the Philippines.", "tl": "Ang Republic Act 9646 ang Real Estate Service Act. Sinasabi nito kung sino ang puwedeng mag-practice ng real estate service sa Pilipinas.", "b": "RA 9646: Real Estate Service Act" },
+          { "en": "A broker must pass the exam and hold a PRC license. A salesperson must be accredited, and works under a licensed broker.", "tl": "Ang broker ay dapat pumasa sa exam at may PRC license. Ang salesperson ay dapat accredited at nasa ilalim ng licensed broker.", "b": "Broker: PRC license" , "b2": "Salesperson: accredited, under a broker" },
+          { "en": "Practicing without them can mean a fine, or even jail. So let us do this the right way.", "tl": "Ang mag-practice nang wala nito ay puwedeng magmulta o makulong. Kaya gawin natin ito nang tama." } ] },
+        { "h": "What you can do", "img": "refer-buyer", "beats": [
+          { "en": "So what can a referral partner do? Quite a lot.", "tl": "Ano ang puwedeng gawin ng referral partner? Marami." },
+          { "en": "Share the property posts from flameph.org.", "tl": "I-share ang mga property post mula sa flameph.org.", "b": "Share property posts" },
+          { "en": "Introduce people who are looking for a property, or who want to sell one.", "tl": "Ipakilala ang mga taong naghahanap o nagbebenta ng property.", "b": "Introduce buyers and owners" },
+          { "en": "Help them send their request, and invite them to a viewing with the team.", "tl": "Tulungan silang magpadala ng request, at imbitahan sa viewing kasama ang team.", "b": "Help them send a request" } ] },
+        { "h": "Leave these to the licensed team", "img": "sell-property", "no": true, "beats": [
+          { "en": "Now, what should you leave to the licensed broker and the accredited team?", "tl": "Ano naman ang dapat iwan sa licensed broker at accredited team?" },
+          { "en": "Do not negotiate the price or the terms.", "tl": "Huwag makipagtawaran sa presyo o terms.", "b": "Negotiating price or terms" },
+          { "en": "Do not sign or prepare the contracts.", "tl": "Huwag pumirma o gumawa ng kontrata.", "b": "Contracts and signing" },
+          { "en": "Do not receive any payment, not even a reservation fee.", "tl": "Huwag tumanggap ng kahit anong bayad, kahit reservation fee.", "b": "Receiving any payment" },
+          { "en": "And do not call yourself a broker or a salesperson, unless you hold your own PRC license or accreditation.", "tl": "At huwag tawagin ang sarili na broker o salesperson, maliban kung may sarili kang PRC license o accreditation.", "b": "Using a title you do not hold" } ] },
+        { "h": "The line on every post", "img": "refer-seller", "beats": [
+          { "en": "Every property post must show two things.", "tl": "Dalawang bagay ang dapat makita sa bawat property post." },
+          { "en": "One, the name and PRC license of the broker.", "tl": "Una, ang pangalan at PRC license ng broker.", "b": "The broker's PRC license" },
+          { "en": "Two, that the post is for affiliate marketing of Mapiles Realty.", "tl": "Pangalawa, na ang post ay para sa affiliate marketing ng Mapiles Realty.", "b": "\"For affiliate marketing of Mapiles Realty\"" },
+          { "en": "The Share buttons on flameph.org already add this for you. Please do not delete it.", "tl": "Awtomatiko na itong inilalagay ng Share button sa flameph.org. Huwag itong buburahin.", "b": "Keep the line. Never delete it." },
+          { "en": "Some of our partners are licensed brokers or salespersons. If you are one, add your PRC details on your partner page.", "tl": "May mga partner tayong licensed broker o salesperson. Kung isa ka sa kanila, ilagay ang PRC details mo sa partner page.", "b": "Licensed? Add your PRC details" } ] }
+      ]
+    },
+    {
+      "slug": "know-the-property", "title": "Know the property before you share it", "fil": "Kilalanin muna ang property bago i-share", "image": "sell-property",
+      "about": "The facts to learn, the papers to ask about, and the warning signs.",
+      "todo": [["Pick one property and learn its details", "/real-estate-for-msmes/properties"]],
+      "scenes": [
+        { "h": "Learn one property well", "img": "need-property", "beats": [
+          { "en": "You do not need to know every property. Start with one, and know it well.", "tl": "Hindi mo kailangang alam ang lahat ng property. Magsimula sa isa at kabisaduhin ito." },
+          { "en": "Learn the type. Is it a house and lot, a condo, a lot, or a commercial space?", "tl": "Alamin ang klase: house and lot, condo, lote, o commercial space ba?", "b": "Type of property" },
+          { "en": "Learn the size and the exact location.", "tl": "Alamin ang laki at eksaktong lokasyon.", "b": "Size and location" },
+          { "en": "Learn the price shown on the page, and the ways to pay.", "tl": "Alamin ang presyong nakalagay sa page at kung paano ito mababayaran.", "b": "Price and ways to pay" },
+          { "en": "And learn what is near it, like schools, hospitals, markets and transport.", "tl": "Alamin din kung ano ang malapit: school, ospital, palengke at sakayan.", "b": "What is nearby" } ] },
+        { "h": "Join the project seminars", "img": "hero:2:tl", "beats": [
+          { "en": "Each developer or owner has a product knowledge seminar, called PKS.", "tl": "May product knowledge seminar, o PKS, ang bawat developer o owner.", "b": "PKS: product knowledge seminar" },
+          { "en": "This is where you learn the units, the payment terms and the latest promos, straight from the source.", "tl": "Dito mo malalaman ang units, payment terms at pinakabagong promo, galing mismo sa source.", "b": "Units, terms and promos" },
+          { "en": "Prices and promos change. If you are not sure, ask the team before you answer a buyer.", "tl": "Nagbabago ang presyo at promo. Kung hindi sigurado, magtanong muna sa team bago sumagot sa buyer.", "b": "Not sure? Ask the team first" } ] },
+        { "h": "Papers buyers ask about", "img": "hero:4:bl", "beats": [
+          { "en": "Careful buyers will ask about papers. That is a good sign.", "tl": "Magtatanong ng papeles ang maingat na buyer. Magandang senyales iyon." },
+          { "en": "For a new subdivision or condo project, ask for the License to Sell number. It comes from the housing department, DHSUD.", "tl": "Para sa bagong subdivision o condo project, hingin ang License to Sell number. Galing ito sa DHSUD.", "b": "New project: License to Sell (DHSUD)" },
+          { "en": "It must cover the exact project and phase being offered.", "tl": "Dapat sakop nito ang mismong project at phase na inaalok.", "b": "It must cover that exact phase" },
+          { "en": "For a resale house or lot, the team checks the title, the tax declaration and the owner's identity.", "tl": "Para sa resale na bahay o lote, chine-check ng team ang titulo, tax declaration at pagkakakilanlan ng owner.", "b": "Resale: title, tax papers, owner" } ] },
+        { "h": "Stop and ask when you see this", "img": "refer-seller", "no": true, "beats": [
+          { "en": "Stop and ask the team when you notice any of these.", "tl": "Huminto at magtanong sa team kapag napansin mo ang alinman dito." },
+          { "en": "The license is still being processed, but someone is already asking for a reservation.", "tl": "Pinoproseso pa lang ang license pero may humihingi na ng reservation.", "b": "\"License is still in process\"" },
+          { "en": "The payment goes to a personal account.", "tl": "Sa personal account pinapabayad.", "b": "Payment to a personal account" },
+          { "en": "The price is far lower than the properties around it.", "tl": "Sobrang baba ng presyo kumpara sa mga katabing property.", "b": "Price far below the area" },
+          { "en": "Asking first protects the buyer. It also protects your good name.", "tl": "Kapag nagtanong ka muna, protektado ang buyer, pati ang magandang pangalan mo." } ] }
+      ]
+    },
+    {
+      "slug": "share-the-right-way", "title": "Share properties the right way", "fil": "Tamang pag-share ng property", "image": "part-time-partner",
+      "about": "Your own link, the Share button, stories, and what to write in a post.",
+      "todo": [["Share one property today", "/real-estate-for-msmes/properties"], ["Get your links", "/account/referrals"]],
+      "scenes": [
+        { "h": "Always use your own link", "img": "part-time-partner", "beats": [
+          { "en": "When you share, always use your own link. That is how the system knows the person came from you.", "tl": "Kapag nagshe-share, gamitin lagi ang sarili mong link. Doon nalalaman ng system na sa iyo galing ang tao.", "b": "Your link carries your code" },
+          { "en": "Sign in to flameph.org first. Open a property, then press Share.", "tl": "Mag-sign in muna sa flameph.org. Buksan ang property, tapos pindutin ang Share.", "b": "Sign in, open a property, press Share" },
+          { "en": "Your ready-made links are also in My account, on the page called People I referred.", "tl": "Nasa My account din ang mga handang link mo, sa page na People I referred.", "b": "More links: People I referred" } ] },
+        { "h": "Three places to share", "img": "refer-buyer", "beats": [
+          { "en": "Start with three places.", "tl": "Magsimula sa tatlong lugar." },
+          { "en": "First, a private message to someone who is really looking. This is often better than a hundred posts.", "tl": "Una, private message sa taong talagang naghahanap. Madalas mas mabisa ito kaysa sandaang post.", "b": "1. A message to someone looking" },
+          { "en": "Second, your FLAME PH story, so members see it on their Home page.", "tl": "Pangalawa, ang FLAME PH story mo, para makita ng members sa Home nila.", "b": "2. Your FLAME PH story" },
+          { "en": "Third, your own Facebook page or community group, if the group allows it.", "tl": "Pangatlo, ang sarili mong Facebook page o community group, kung pinapayagan ng group.", "b": "3. Your page or group" } ] },
+        { "h": "What to write", "img": "hero:4:tl", "beats": [
+          { "en": "Keep your message short and honest. Here is a simple pattern.", "tl": "Gawing maikli at totoo ang mensahe. Ito ang simpleng pattern." },
+          { "en": "Say who it is for. For example, for a family who works in San Fernando.", "tl": "Sabihin kung para kanino. Halimbawa, para sa pamilyang nagtatrabaho sa San Fernando.", "b": "Who it is for" },
+          { "en": "Give two or three true facts, like the size, the location and the price on the page.", "tl": "Magbigay ng dalawa o tatlong totoong detalye, tulad ng laki, lokasyon at presyo sa page.", "b": "Two or three true facts" },
+          { "en": "Then invite them to ask a question using your link.", "tl": "Pagkatapos, imbitahan silang magtanong gamit ang link mo.", "b": "Invite a question" } ] },
+        { "h": "Never do this", "img": "hero:4:br", "no": true, "beats": [
+          { "en": "And please, never do these.", "tl": "At pakiusap, huwag gawin ang mga ito." },
+          { "en": "Do not promise loan approval or a sure profit.", "tl": "Huwag mangako ng sure approval sa loan o siguradong kita.", "b": "\"Sure approval\" or \"sure profit\"" },
+          { "en": "Do not change the price, or use photos of another property.", "tl": "Huwag baguhin ang presyo o gumamit ng litrato ng ibang property.", "b": "Changed prices or other photos" },
+          { "en": "Do not remove the broker's license line.", "tl": "Huwag alisin ang linya ng broker license.", "b": "Removing the license line" },
+          { "en": "Do not spam. One helpful message is better than ten copies.", "tl": "Huwag mag-spam. Mas mabuti ang isang makakatulong na mensahe kaysa sampung kopya.", "b": "Spamming groups" } ] }
+      ]
+    },
+    {
+      "slug": "talk-to-buyers", "title": "Find and talk to buyers", "fil": "Paano humanap at kumausap ng buyer", "image": "refer-buyer",
+      "about": "Where to start, five questions to ask, how to follow up, and how to respect privacy.",
+      "todo": [["Write down five people who may be looking", "/account/referrals"]],
+      "scenes": [
+        { "h": "Start with people you know", "img": "refer-buyer", "beats": [
+          { "en": "Your first buyer may already be in your phone.", "tl": "Baka nasa phone mo na ang una mong buyer." },
+          { "en": "Think of families who are renting, and new couples.", "tl": "Isipin ang mga pamilyang umuupa at mga bagong mag-asawa.", "b": "Families who rent, new couples" },
+          { "en": "Think of OFWs who want a home for their family.", "tl": "Isipin ang mga OFW na gustong magkabahay para sa pamilya.", "b": "OFWs planning a home" },
+          { "en": "And think of business owners who need a shop, an office or a warehouse.", "tl": "Isipin din ang mga negosyanteng kailangan ng shop, office o warehouse.", "b": "MSMEs who need a place" } ] },
+        { "h": "Five questions to ask", "img": "hero:1:tr", "beats": [
+          { "en": "Before you show anything, ask five friendly questions. Then listen.", "tl": "Bago magpakita ng kahit ano, magtanong ng limang magaan na tanong. Tapos makinig." },
+          { "en": "One. Who will use the property, and what for?", "tl": "Una. Sino ang gagamit ng property, at para saan?", "b": "1. Who is it for?" },
+          { "en": "Two. Which area do you prefer?", "tl": "Pangalawa. Saang lugar ang gusto ninyo?", "b": "2. Which area?" },
+          { "en": "Three. What monthly amount is comfortable for you?", "tl": "Pangatlo. Magkano kada buwan ang kaya at komportable?", "b": "3. What monthly amount?" },
+          { "en": "Four. How do you plan to pay?", "tl": "Pang-apat. Paano ninyo balak magbayad?", "b": "4. How will you pay?" },
+          { "en": "Five. When do you need it?", "tl": "Panglima. Kailan ninyo ito kailangan?", "b": "5. When do you need it?" } ] },
+        { "h": "Follow up with care", "img": "refer-seller", "beats": [
+          { "en": "Most people do not decide on the first day. Follow up kindly.", "tl": "Karamihan ay hindi nagdedesisyon sa unang araw. Mag-follow up nang maayos." },
+          { "en": "Reply quickly, even if you only say, let me ask the team.", "tl": "Sumagot agad, kahit ang sabihin mo lang ay, itatanong ko sa team.", "b": "Reply quickly" },
+          { "en": "Agree on a day for the next message, and keep it.", "tl": "Magkasundo sa araw ng susunod na mensahe, at tuparin ito.", "b": "Agree on the next message" },
+          { "en": "If they say no, thank them, and stop. A good impression brings referrals later.", "tl": "Kung ayaw nila, magpasalamat at huminto. Ang magandang impression ay nagdadala ng referral balang araw.", "b": "Accept a no" } ] },
+        { "h": "Respect their privacy", "img": "need-property", "beats": [
+          { "en": "Personal details are protected by the Data Privacy Act.", "tl": "Protektado ng Data Privacy Act ang personal na detalye.", "b": "Data Privacy Act" },
+          { "en": "Ask permission before you give anyone's name or number to the team.", "tl": "Humingi ng pahintulot bago ibigay ang pangalan o number ng kahit sino sa team.", "b": "Ask permission first" },
+          { "en": "Never post a buyer's ID, payslip or conversation.", "tl": "Huwag kailanman i-post ang ID, payslip o usapan ng buyer.", "b": "Never post IDs or chats" },
+          { "en": "It is better to send your link, so buyers can fill in their own details.", "tl": "Mas mabuting ipadala ang link mo, para buyer mismo ang maglagay ng detalye niya.", "b": "Let them fill in their own details" } ] }
+      ]
+    },
+    {
+      "slug": "how-buyers-pay", "title": "How buyers pay for a property", "fil": "Paano binabayaran ang property", "image": "need-property",
+      "about": "Pag-IBIG, bank, in-house and cash in plain words, plus the papers to prepare.",
+      "todo": [["Look at the buyer details form", "/real-estate-for-msmes/buyer-details"]],
+      "scenes": [
+        { "h": "Four common ways to pay", "img": "hero:4:bl", "beats": [
+          { "en": "Buyers often ask, can I afford it? You do not need to compute the loan. You only need to know the four common ways to pay.", "tl": "Madalas itanong ng buyer, kaya ko ba? Hindi mo kailangang mag-compute ng loan. Alamin lang ang apat na karaniwang paraan ng pagbabayad." },
+          { "en": "A Pag-IBIG housing loan.", "tl": "Pag-IBIG housing loan.", "b": "Pag-IBIG housing loan" },
+          { "en": "A bank housing loan.", "tl": "Bank housing loan.", "b": "Bank housing loan" },
+          { "en": "In-house financing, where the buyer pays the developer directly.", "tl": "In-house financing, kung saan direkta sa developer nagbabayad ang buyer.", "b": "In-house financing" },
+          { "en": "Or cash.", "tl": "O cash.", "b": "Cash" } ] },
+        { "h": "Pag-IBIG in plain words", "img": "need-property", "beats": [
+          { "en": "Many first-time buyers use Pag-IBIG. These are the usual guides, as of December 2026.", "tl": "Maraming first-time buyer ang gumagamit ng Pag-IBIG. Ito ang karaniwang gabay, as of December 2026." },
+          { "en": "The buyer has at least twenty-four monthly savings.", "tl": "May hindi bababa sa 24 na buwanang savings ang buyer.", "b": "At least 24 monthly savings" },
+          { "en": "The buyer is not more than sixty-five years old when applying.", "tl": "Hindi lalampas sa 65 anyos ang buyer kapag nag-apply.", "b": "Up to 65 years old when applying" },
+          { "en": "The monthly payment is usually not more than thirty-five percent of the gross monthly income.", "tl": "Karaniwang hindi lalampas sa 35% ng gross monthly income ang buwanang bayad.", "b": "Payment up to 35% of income" },
+          { "en": "Rules change, so let Pag-IBIG or the team confirm.", "tl": "Nagbabago ang rules, kaya ipakumpirma sa Pag-IBIG o sa team.", "b": "Always confirm the current rules" } ] },
+        { "h": "Bank, in-house or cash", "img": "hero:1:tr", "beats": [
+          { "en": "A bank checks income and credit history. Each bank has its own rules.", "tl": "Tinitingnan ng bangko ang income at credit history. Iba-iba ang rules ng bawat bangko.", "b": "Bank: income and credit history" },
+          { "en": "In-house terms are often easier to start, but the interest is often higher. Tell buyers to compare the total cost.", "tl": "Madalas mas madaling simulan ang in-house, pero madalas mas mataas ang interes. Sabihan ang buyer na ikumpara ang kabuuang gastos.", "b": "In-house: compare the total cost" },
+          { "en": "For cash, the buyer still needs to check the papers before paying.", "tl": "Kahit cash, kailangan pa ring i-check ng buyer ang papeles bago magbayad.", "b": "Cash: check the papers first" } ] },
+        { "h": "Help them prepare", "img": "refer-seller", "beats": [
+          { "en": "You can help buyers get ready early.", "tl": "Matutulungan mo ang buyer na maghanda nang maaga." },
+          { "en": "They usually need valid IDs, civil status papers, and proof of income.", "tl": "Karaniwang kailangan ang valid IDs, civil status papers, at patunay ng income.", "b": "IDs, civil status, proof of income" },
+          { "en": "Send them the buyer details form on flameph.org. It gives a first look at which way of paying may fit.", "tl": "Ipadala ang buyer details form sa flameph.org. Nagbibigay ito ng unang tingin kung aling paraan ng pagbabayad ang maaaring bagay.", "b": "Send the buyer details form" },
+          { "en": "Remember, it is only a guide. The lender always decides. Never say that approval is sure.", "tl": "Tandaan, gabay lang ito. Ang lender ang laging nagdedesisyon. Huwag sabihing sigurado ang approval.", "b": "Only the lender approves" } ] }
+      ]
+    },
+    {
+      "slug": "viewing-to-closing", "title": "From inquiry to viewing to closing", "fil": "Mula inquiry hanggang closing", "image": "need-property",
+      "about": "Each step, who does it, how money is paid safely, and the usual costs.",
+      "todo": [["Practice asking for a viewing on a property page", "/real-estate-for-msmes/properties"]],
+      "scenes": [
+        { "h": "The steps, one by one", "img": "need-property", "beats": [
+          { "en": "Here is the usual path of a sale.", "tl": "Ito ang karaniwang daan ng isang benta." },
+          { "en": "Step one, the inquiry. The person asks through your link.", "tl": "Step one, inquiry. Nagtatanong ang tao gamit ang link mo.", "b": "1. Inquiry through your link" },
+          { "en": "Step two, the viewing. The team sets the schedule and shows the property.", "tl": "Step two, viewing. Ang team ang nagse-schedule at nagpapakita ng property.", "b": "2. Viewing with the team" },
+          { "en": "Step three, the reservation. The buyer signs and pays the official seller or developer.", "tl": "Step three, reservation. Pumipirma at nagbabayad ang buyer sa opisyal na seller o developer.", "b": "3. Reservation" },
+          { "en": "Step four, the papers and the loan.", "tl": "Step four, mga papeles at loan.", "b": "4. Papers and loan" },
+          { "en": "Step five, the closing and the turnover.", "tl": "Step five, closing at turnover.", "b": "5. Closing and turnover" } ] },
+        { "h": "Your part at a viewing", "img": "hero:8:bl", "beats": [
+          { "en": "At the viewing, your job is to make people comfortable.", "tl": "Sa viewing, trabaho mong gawing komportable ang mga tao." },
+          { "en": "Confirm the time and the meeting place the day before.", "tl": "I-confirm ang oras at tagpuan isang araw bago.", "b": "Confirm the day before" },
+          { "en": "Meet in a public place, and tell someone where you are going.", "tl": "Magkita sa pampublikong lugar, at sabihan ang iba kung saan ka pupunta.", "b": "Stay safe: meet in public" },
+          { "en": "Let the broker or the accredited team explain the terms.", "tl": "Hayaan ang broker o accredited team na magpaliwanag ng terms.", "b": "Let the team explain the terms" } ] },
+        { "h": "Safe payments", "img": "sell-property", "beats": [
+          { "en": "This is the most important rule in this lesson. Money never passes through you.", "tl": "Ito ang pinakamahalagang rule sa lesson na ito. Hindi dumadaan sa iyo ang pera.", "b": "Money never passes through you" },
+          { "en": "The buyer pays only the official account of the developer or seller, and gets an official receipt.", "tl": "Sa opisyal na account lang ng developer o seller magbabayad ang buyer, at dapat may official receipt.", "b": "Official account, official receipt" },
+          { "en": "Before paying, the buyer confirms the price, the papers and the refund rules with Mapiles Realty.", "tl": "Bago magbayad, kinukumpirma ng buyer sa Mapiles Realty ang presyo, papeles at refund rules.", "b": "Confirm the refund rules first" } ] },
+        { "h": "Costs buyers forget", "img": "hero:4:bl", "beats": [
+          { "en": "The price is not the only cost. Tell buyers to ask for the full list early.", "tl": "Hindi lang presyo ang gastos. Sabihan ang buyer na hingin agad ang buong listahan." },
+          { "en": "The seller usually pays the capital gains tax.", "tl": "Karaniwang seller ang nagbabayad ng capital gains tax.", "b": "Seller, usually: capital gains tax" },
+          { "en": "The buyer usually pays the documentary stamp tax, the transfer tax and the registration fees.", "tl": "Karaniwang buyer ang nagbabayad ng documentary stamp tax, transfer tax at registration fees.", "b": "Buyer, usually: stamp, transfer, registration" },
+          { "en": "But they can agree on something else, so it must be written in the contract.", "tl": "Pero puwede silang magkasundo ng iba, kaya dapat nakasulat ito sa kontrata.", "b": "Whatever is agreed, write it down" },
+          { "en": "And for homes bought on installment, the Maceda Law gives buyers a grace period, and in some cases a refund. The team can explain it.", "tl": "At sa mga bahay na hulugan, binibigyan ng Maceda Law ang buyer ng palugit, at sa ilang kaso ay refund. Maipapaliwanag ito ng team.", "b": "Installment homes: Maceda Law" } ] }
+      ]
+    },
+    {
+      "slug": "your-first-30-days", "title": "Your first 30 days and how to grow", "fil": "Unang 30 araw at paano lumago", "image": "refer-seller",
+      "about": "A simple weekly plan, and what Marketing Associates and Sales Managers do.",
+      "todo": [["See the real estate career paths", "/real-estate-for-msmes/careers"], ["Look for the next training", "/trainings-webinars"]],
+      "scenes": [
+        { "h": "Your first 30 days", "img": "property-career", "beats": [
+          { "en": "You now know the basics. Here is a simple plan for your first thirty days.", "tl": "Alam mo na ang basics. Ito ang simpleng plano para sa unang 30 araw mo." },
+          { "en": "Week one. Finish this bootcamp and learn one property well.", "tl": "Week one. Tapusin ang bootcamp at kabisaduhin ang isang property.", "b": "Week 1: finish and learn one property" },
+          { "en": "Week two. Join a project seminar, and share with five people you know.", "tl": "Week two. Sumali sa project seminar, at mag-share sa limang kakilala.", "b": "Week 2: seminar, share with 5 people" },
+          { "en": "Week three. Follow up, and invite one person to a viewing.", "tl": "Week three. Mag-follow up, at mag-imbita ng isang tao sa viewing.", "b": "Week 3: follow up, invite to a viewing" },
+          { "en": "Week four. Look at what worked, and ask your team leader for advice.", "tl": "Week four. Tingnan kung ano ang gumana, at humingi ng payo sa team leader mo.", "b": "Week 4: review and ask for advice" } ] },
+        { "h": "Marketing Associate", "img": "part-time-partner", "beats": [
+          { "en": "There are two positions you can grow into. The first is Marketing Associate.", "tl": "May dalawang posisyon na puwede mong marating. Ang una ay Marketing Associate." },
+          { "en": "A Marketing Associate shares properties, finds people who are looking, and brings them to the team.", "tl": "Ang Marketing Associate ay nagshe-share ng property, humahanap ng naghahanap, at dinadala sila sa team.", "b": "Shares, finds and introduces" },
+          { "en": "This fits you if you like talking to people, and you want to learn on flexible time.", "tl": "Bagay ito kung mahilig kang makipag-usap at gusto mong matuto sa flexible na oras.", "b": "Good for people who like people" } ] },
+        { "h": "Sales Manager", "img": "hero:1:bl", "beats": [
+          { "en": "The second is Sales Manager.", "tl": "Ang pangalawa ay Sales Manager." },
+          { "en": "A Sales Manager builds a team, trains new associates, and helps them follow the rules.", "tl": "Ang Sales Manager ay bumubuo ng team, nagte-train ng bagong associate, at tumutulong na masunod ang rules.", "b": "Builds, trains and guides a team" },
+          { "en": "This fits you if you have sales experience, and you enjoy helping others improve.", "tl": "Bagay ito kung may experience ka sa sales at gusto mong tumulong na gumaling ang iba.", "b": "Good for leaders with experience" } ] },
+        { "h": "Grow the honest way", "img": "sell-property", "beats": [
+          { "en": "Can you earn in real estate? Many people do, but it takes time, and results are never guaranteed.", "tl": "Puwede bang kumita sa real estate? Marami ang kumikita, pero kailangan ng panahon, at hindi garantisado ang resulta.", "b": "It takes time. Nothing is guaranteed." },
+          { "en": "For pay and commissions, always refer to the agreement you signed.", "tl": "Para sa bayad at commission, laging tingnan ang pinirmahan mong agreement.", "b": "For pay: see your signed agreement" },
+          { "en": "If you want to become an accredited salesperson or a licensed broker, ask the Mapiles team about the PRC requirements.", "tl": "Kung gusto mong maging accredited salesperson o licensed broker, magtanong sa Mapiles team tungkol sa PRC requirements.", "b": "Want a license? Ask about the PRC steps" },
+          { "en": "Be honest, be patient, and take care of people. Congratulations, and welcome to the team.", "tl": "Maging tapat, matiyaga, at mapag-alaga sa tao. Congratulations, at welcome sa team!", "b": "Be honest, patient and helpful" } ] }
+      ]
+    }
+  ]
+}
