@@ -7,8 +7,10 @@ import { PageHero, Section } from "@/components/ui";
 import { memberForm } from "@/lib/form-prefill";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
+import { sharedMeta } from "@/lib/real-estate-share-meta";
 
-export const metadata = meta("Sell or Lease Out a Property", "Offer a lot, house, shop, warehouse or building for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/sell-property", "/real-estate/share/sell-property.jpg");
+const base = meta("Sell or Lease Out a Property", "Offer a lot, house, shop, warehouse or building for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/sell-property", "/real-estate/share/sell-property.jpg");
+export const generateMetadata = async ({ searchParams }: { searchParams: Promise<{ ref?: string; by?: string }> }) => sharedMeta(base, "/real-estate-for-msmes/sell-property", await searchParams);
 
 export default async function SellPropertyPage() {
   const member = await memberForm("/real-estate-for-msmes/sell-property");

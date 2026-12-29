@@ -8,28 +8,31 @@ import { InquireInChat } from "@/components/real-estate/InquireInChat";
 import { PropertyCard } from "@/components/real-estate/PropertyCard";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
-import { ShareAction } from "@/components/share/ShareAction";
+import { RealEstateShare } from "@/components/real-estate/RealEstateShare";
 import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/content";
+import { mapilesLink } from "@/lib/mapiles-link";
 import { OFFERS, PROPERTIES_PATH, PROPERTY_FACTS, dayText, needsCheck, placeText, priceText, propertyCaptions, propertyPath, sqm } from "@/lib/properties";
 import { getPartner, isPropertyPartner, liveProperties, propertyByCode } from "@/lib/properties-server";
-import { withReferrer } from "@/lib/property-referral";
-import { captionNote } from "@/lib/real-estate-roles";
+import { partnerTag, withReferrer } from "@/lib/property-referral";
+import { partnerRoleOf } from "@/lib/property-referral-server";
+import { sharedMeta } from "@/lib/real-estate-share-meta";
+import { agentCode, brokerText, captionNote } from "@/lib/real-estate-roles";
 import { PROPERTY_FORM_PATH } from "@/lib/real-estate-links";
 import { createAdminClient } from "@/lib/supabase/server";
 
-type Props = { params: Promise<{ code: string }> };
+type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ ref?: string; by?: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const p = await propertyByCode((await params).code);
   if (!p) return { robots: { index: false } };
   const title = `${p.title}, ${p.city}`;
-  const description = `${OFFERS[p.offer]}, ${priceText(p)}. ${p.property_type} in ${placeText(p)}.`;
+  const description = `${OFFERS[p.offer]}, ${priceText(p)}. ${p.property_type} in ${placeText(p)}. For affiliate marketing of Mapiles Realty. Licensed broker: ${brokerText(await getPartner())}.`;
   // The picture comes from opengraph-image.tsx beside this page.
-  return {
+  return sharedMeta({
     title, description, alternates: { canonical: propertyPath(p.code) }, ...(p.status === "live" ? {} : { robots: { index: false } }),
-    openGraph: { title, description, url: propertyPath(p.code), siteName: "FLAME PH" }, twitter: { card: "summary_large_image", title, description },
-  };
+    openGraph: { title, description, url: propertyPath(p.code), siteName: "FLAME PH" },
+  }, propertyPath(p.code), await searchParams);
 }
 
 /** One property. Phones: photos, price, facts, broker, then the question box, with Inquire and Share always in reach. */
@@ -42,9 +45,13 @@ export default async function PropertyPage({ params }: Props) {
   const db = user && !gone ? createAdminClient() : null;
   const canCopy = db && user ? await isPropertyPartner(db, user.id) : false;
   // An approved partner shares their own link, so the person who opens it is recorded to them (0084).
-  const { data: me } = canCopy && db && user ? await db.from("profiles").select("member_code").eq("id", user.id).maybeSingle() : { data: null };
-  const sharePath = withReferrer(propertyPath(p.code), me?.member_code);
-  const captions = propertyCaptions(p, (lang) => captionNote(partner, lang));
+  // Accredited: their Mapiles agent code. Affiliate marketer: their own code and the last 4 digits of the property's agent.
+  const [{ data: me }, role] = canCopy && db && user
+    ? await Promise.all([db.from("profiles").select("member_code").eq("id", user.id).maybeSingle(), partnerRoleOf(db, user.id)]) : [{ data: null }, null];
+  const source = agentCode(p.facts?.source_ref);
+  const tag = canCopy ? partnerTag(role, me?.member_code, source) : null;
+  const sharer = role && { kind: role.kind, title: role.title, agent: role.kind === "affiliate" ? source ?? role.code : role.code };
+  const captions = propertyCaptions(p, (lang) => captionNote(partner, lang, sharer));
   const others = live.filter((x) => x.code !== p.code).sort((a, b) => Number(b.property_type === p.property_type) - Number(a.property_type === p.property_type)).slice(0, 3);
   const facts: [string, string][] = [
     ["Kind of property", p.property_type],
@@ -96,7 +103,7 @@ export default async function PropertyPage({ params }: Props) {
             {!gone && (
               <div className="sticky bottom-[var(--bottom-bar)] z-20 -mx-4 mt-5 flex gap-2 border-t border-line bg-bg/95 px-4 py-2 backdrop-blur sm:mx-0 lg:hidden" data-property-bar>
                 <Link href={ask} className="btn btn-primary min-h-12 flex-1">Inquire in chat</Link>
-                {share && <ShareAction path={sharePath} title={p.title} captions={captions} heading="Share this property" className="btn btn-outline min-h-12 flex-1" />}
+                {share && <RealEstateShare path={propertyPath(p.code)} tag={tag} title={p.title} captions={captions} heading="Share this property" className="btn btn-outline min-h-12 flex-1" />}
               </div>
             )}
           </div>
@@ -107,10 +114,11 @@ export default async function PropertyPage({ params }: Props) {
               <div className="card p-5"><h2 className="text-xl font-extrabold text-primary">Ask about this property</h2><p className="mt-1 text-muted">Send your question and a Mapiles Realty specialist will contact you.</p>
                 <Link href={ask} className="btn btn-primary mt-3 min-h-12 w-full">Send a question</Link></div>
             ))}
-            {share && <ShareAction path={sharePath} title={p.title} captions={captions} heading="Share this property" className="btn btn-outline min-h-12 w-full max-lg:hidden" />}
-            {canCopy && <p className="text-sm text-muted" data-partner-share>Share uses your own partner link. See <Link href="/account/referrals" className="inline-flex min-h-11 items-center font-semibold text-primary underline">people you referred</Link>.</p>}
+            {share && <RealEstateShare path={propertyPath(p.code)} tag={tag} title={p.title} captions={captions} heading="Share this property" className="btn btn-outline min-h-12 w-full max-lg:hidden" />}
+            {canCopy && <div className="text-[15px]" data-partner-share>{tag ? <><p className="text-muted">Share uses your own link:</p><p className="mt-1 select-all rounded-lg bg-bg-soft px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]">www.flameph.org{withReferrer(propertyPath(p.code), tag)}</p></> : <p className="font-semibold">Add the Mapiles agent code of the person who invited you first, so your link shows where it comes from.</p>}
+              <Link href="/account/referrals" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{tag ? "My links and people I referred" : "Add the agent code"}</Link></div>}
             {canCopy && <CopyToStorefront code={p.code} from={propertyPath(p.code)} />}
-            <BrokerNote partner={partner} />
+            <BrokerNote partner={partner} agent={source} original={mapilesLink(p.facts?.source)} />
           </div>
         </div>
         {others.length > 0 && (

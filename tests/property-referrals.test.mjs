@@ -13,7 +13,7 @@ test("a partner's code goes only on real estate links, before the #part", () => 
   assert.equal(R.withReferrer("/real-estate-for-msmes/find-property?listing=RE-0001#property-form", "FP-1"), "/real-estate-for-msmes/find-property?listing=RE-0001&by=FP-1#property-form");
   assert.equal(R.withReferrer("/join", "FP-1"), "/join");
   assert.equal(R.withReferrer("/real-estate-for-msmesX", "FP-1"), "/real-estate-for-msmesX");
-  for (const bad of [null, "", "FP-", "10023", "FP-1&x=1", "FP-12345678901"]) assert.equal(R.withReferrer("/real-estate-for-msmes", bad), "/real-estate-for-msmes");
+  for (const bad of [null, "", "FP-", "10023", "FP-1-039", "FP-12345678901", "<b>"]) assert.equal(R.withReferrer("/real-estate-for-msmes", bad), "/real-estate-for-msmes");
 });
 
 test("the phone remembers a link for 30 days, and broken data is ignored", () => {
@@ -34,18 +34,18 @@ test("accredited or affiliate: an admin's choice, then the form, then the newest
   const row = (answers, at = "2026-12-01") => ({ answers, at });
   assert.equal(ROLES.partnerRole([], []), null);
   assert.equal(ROLES.partnerRole([row({ participation: "Not sure yet" })], []).kind, "affiliate");
-  assert.deepEqual(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Referral manager", partner_team: "Team A" })], []), { kind: "accredited", title: "Referral manager", team: "Team A" });
-  assert.deepEqual(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Referral manager", partner_kind: "affiliate" })], []), { kind: "affiliate", title: null, team: null });
+  assert.deepEqual(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Referral manager", partner_team: "Team A", mapiles_code: "12345678" })], []), { kind: "accredited", title: "Referral manager", team: "Team A", code: "12345678" });
+  assert.deepEqual(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Referral manager", partner_kind: "affiliate", mapiles_code: "12345678" })], []), { kind: "affiliate", title: null, team: null, code: null });
   assert.equal(ROLES.partnerRole([row({ participation: ROLES.SIGNED_ANSWER, partner_title: "Licensed broker" })], []).title, null, "only the three positions of the agreement");
   assert.equal(ROLES.partnerRole([row({}, "2026-11-01")], [row({}, "2026-12-01")]).kind, "accredited");
 });
 
 test("the notes say what the owner asked for", () => {
   const acc = JSON.stringify(ROLES.ROLE_NOTES.accredited), aff = JSON.stringify(ROLES.ROLE_NOTES.affiliate);
-  for (const w of ["accreditation agreement you signed", "bootcamps", "(PKS)", "referral sales associate, referral manager or referral director only", "not a licensed real estate broker or a licensed real estate salesperson"]) assert.ok(acc.includes(w), w);
-  for (const w of ["affiliate marketing agreement", "freelancer or part-timer", "not a licensed real estate broker"]) assert.ok(aff.includes(w), w);
+  for (const w of ["accreditation agreement you signed", "bootcamps", "(PKS)", "referral sales associate, referral manager or referral director", "Not all accredited partners are licensed real estate brokers or licensed real estate salespersons"]) assert.ok(acc.includes(w), w);
+  for (const w of ["affiliate marketing agreement", "freelancer or part-timer", "invited by a Mapiles Realty agent", "Not all affiliate marketers are licensed"]) assert.ok(aff.includes(w), w);
   const post = ROLES.postNotes(BROKER).join(" ");
-  for (const w of ["affiliate marketing of Mapiles Realty", "Sample Broker, PRC license no. 0000000", "not a licensed real estate broker"]) assert.ok(post.includes(w), w);
+  for (const w of ["affiliate marketing of Mapiles Realty", "Sample Broker, PRC license no. 0000000", "Not all referral partners are licensed real estate brokers or licensed real estate salespersons"]) assert.ok(post.includes(w), w);
   assert.ok(ROLES.brokerText(null).startsWith("Dr. Joliber Mapiles") && !/\d/.test(ROLES.brokerText(null)), "a license number is never guessed");
 });
 
@@ -54,12 +54,14 @@ test("the PRC license travels with every shared caption and storefront copy", ()
   for (const c of P.propertyCaptions(p, (l) => ROLES.captionNote(BROKER, l))) assert.match(c.text, /affiliate marketing.*PRC license no\. 0000000/s);
   const copy = P.storefrontText(p, { ...BROKER, dhsud_no: "" });
   assert.match(copy, /PRC license no\. 0000000/);
-  assert.match(copy, /affiliate marketing of Mapiles Realty.*not a licensed real estate broker/);
+  assert.match(copy, /affiliate marketing of Mapiles Realty.*Not all referral partners are licensed/);
+  const by = { text: ROLES.sharerText({ kind: "affiliate", agent: "12345678" }), agent: "12345678", path: "/real-estate-for-msmes/properties/RE-0001?by=FP-7-5678" };
+  assert.match(P.storefrontText(p, { ...BROKER, dhsud_no: "" }, by), /Posted by: FLAME PH affiliate marketer \(from Mapiles agent code ending 5678\)\. Property from Mapiles agent code 12345678\..*https:\/\/www\.flameph\.org\/real-estate-for-msmes\/properties\/RE-0001\?by=FP-7-5678/s);
 });
 
 test("one option on the partner form opens the accreditation questions", async () => {
   const forms = await read("src/lib/forms.ts"), links = await read("src/lib/real-estate-links.ts");
-  assert.equal(forms.match(/showIf: \{ field: "participation", equals: SIGNED_ANSWER \}/g).length, 2);
+  assert.equal(forms.match(/showIf: \{ field: "participation", equals: SIGNED_ANSWER \}/g).length, 3);
   assert.ok(links.includes(`accredited: { participation: "${ROLES.SIGNED_ANSWER}" }`));
 });
 
@@ -72,4 +74,36 @@ test("only the server records and reads referrals, and a problem there never sto
   assert.match(server, /if \(error\) \{ console\.error/);
   assert.ok(submit.indexOf('from("submissions").insert') < submit.indexOf("await recordReferral("), "the request is saved first");
   assert.doesNotMatch(page, /mobile|budget"|email/);
+});
+
+test("two kinds of links: the Mapiles code for accredited partners, code plus last 4 digits for freelancers", () => {
+  const acc = { kind: "accredited", code: "12345678" }, aff = { kind: "affiliate", code: "12345678" }, page = "/real-estate-for-msmes/properties/RE-0001";
+  assert.equal(R.withReferrer(page, R.partnerTag(acc, "FP-7", "87654321")), `${page}?ref=12345678`, "an accredited partner always uses their own code");
+  assert.equal(R.withReferrer(page, R.partnerTag(aff, "FP-7", "87654321")), `${page}?by=FP-7-4321`, "the property's agent when it is known");
+  assert.equal(R.withReferrer(page, R.partnerTag(aff, "FP-7")), `${page}?by=FP-7-5678`, "else the agent who invited them");
+  assert.equal(R.partnerTag({ kind: "affiliate", code: null }, "FP-7"), null, "no link without an origin");
+  assert.equal(R.partnerTag({ kind: "accredited", code: null }, "FP-7"), "FP-7");
+  assert.equal(R.partnerTag(null, "FP-7"), "FP-7");
+});
+
+test("links survive what social media apps do to them", () => {
+  const read = (q) => { const u = new URLSearchParams(q); return R.referrerIn({ ref: u.get("ref"), by: u.get("by") }); };
+  assert.equal(read("?ref=12345678&fbclid=IwAR0abc_x-9"), "12345678");
+  assert.equal(read("?by=fp-7-5678&utm_source=ig&igsh=abc"), "FP-7-5678");
+  for (const end of [".", ",", ")", "!", "%20", "%0A", "'", "/"]) { assert.equal(read(`?ref=12345678${end}`), "12345678", end); assert.equal(read(`?by=FP-7-5678${end}`), "FP-7-5678", end); }
+  assert.equal(read("?by=FP-7"), "FP-7", "links shared before 29 Dec 2026 still work");
+  for (const bad of ["?ref=123", "?ref=1234567890123", "?ref=12345678abc", "?by=FP-7-56789", "?ref[]=1", ""]) assert.equal(read(bad), null, bad);
+});
+
+test("an agent code is read from a pasted Mapiles link or a plain number", () => {
+  for (const v of ["https://mapiles.ai/?ref=12345678", "https://mapiles.ai/properties/a-b?x=1&ref=12345678#top", "Look: https://mapiles.ai/?ref=12345678 thanks", " 12345678 "]) assert.equal(ROLES.agentCode(v), "12345678", v);
+  for (const v of ["", null, "https://mapiles.ai/", "0917 123 4567", "FP-10023", "ref=abc", "12345"]) assert.equal(ROLES.agentCode(v), null, String(v));
+});
+
+test("the preview keeps the partner's code, search engines get the plain address, and the picture is small", async () => {
+  const [m, page, og] = await Promise.all(["src/lib/real-estate-share-meta.ts", "src/app/real-estate-for-msmes/properties/[code]/page.tsx", "src/app/real-estate-for-msmes/properties/[code]/opengraph-image.tsx"].map(read));
+  assert.match(m, /withReferrer\(path, by\?\.code\)/);
+  assert.match(page, /canonical: propertyPath\(p\.code\)/);
+  assert.match(og, /image\/jpeg/);
+  assert.match(og, /flameph-logo\.png/);
 });

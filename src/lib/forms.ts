@@ -1,6 +1,6 @@
 // Every public form is defined here. The API validates submissions against these definitions.
 import { CHAPTER_BUILDER_AGREEMENT } from "@/lib/policy";
-import { PARTNER_TITLES, SIGNED_ANSWER } from "@/lib/real-estate-roles";
+import { PARTNER_TITLES, PART_TIME_ANSWER, SIGNED_ANSWER } from "@/lib/real-estate-roles";
 
 export type Field = {
   name: string;
@@ -17,6 +17,8 @@ export type Field = {
   agreementVersion?: string;
   /** Show (and require) this field only when another field has this value, e.g. a checkbox ticked ("yes"). */
   showIf?: { field: string; equals: string };
+  /** A Mapiles agent code: a pasted mapiles.ai affiliate link or its number. The API keeps the number only. */
+  agentCode?: boolean;
   /** Not needed to send the form: shown inside "Add more details", closed at first. Keep these fields next to each other. */
   more?: boolean;
   /** Sits beside the next `half` field on tablets and computers. */
@@ -337,9 +339,13 @@ export const FORMS: Record<string, FormDef> = {
     submitLabel: "Submit Referral Partner Application",
     fields: [
       name, email, { ...mobile, required: true }, province, city,
-      { name: "participation", label: "How do you want to take part?", type: "select", required: true, options: ["Part-time or freelance referral partner only", SIGNED_ANSWER, "Referral partner now, maybe a career later", "Not sure yet"] },
+      { name: "participation", label: "How do you want to take part?", type: "select", required: true, options: [PART_TIME_ANSWER, SIGNED_ANSWER, "Referral partner now, maybe a career later", "Not sure yet"] },
       { name: "partner_title", label: "Your position in that agreement", type: "select", required: true, options: PARTNER_TITLES, showIf: { field: "participation", equals: SIGNED_ANSWER } },
       { name: "partner_team", label: "Your Mapiles team", required: true, placeholder: "Mapiles Realty Corporate H, or your team's name", showIf: { field: "participation", equals: SIGNED_ANSWER } },
+      { name: "mapiles_code", label: "Your Mapiles affiliate link or agent code", required: true, agentCode: true, placeholder: "https://mapiles.ai/?ref=12345678", showIf: { field: "participation", equals: SIGNED_ANSWER },
+        help: "Your links here will carry the same agent code." },
+      { name: "invited_by_code", label: "Mapiles affiliate link or agent code of the person who invited you", required: true, agentCode: true, placeholder: "https://mapiles.ai/?ref=12345678", showIf: { field: "participation", equals: PART_TIME_ANSWER },
+        help: "Ask the Mapiles associate, manager or director who invited you. Your links will show whose listings you share." },
       { name: "current_work_business", label: "Current work or business" },
       { name: "source", label: "How did you hear about this?", type: "select", required: true, options: ["FLAME PH", "Corporate H member", "Facebook", "Mapiles Realty", "Mapiles AI", "MarketplacePH", "Event / seminar", "Friend / family", "Other"] },
       { name: "referred_by", label: "Referred by (if applicable)" },

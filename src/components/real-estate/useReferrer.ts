@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { readSaved, referrerCode, type SavedReferrer } from "@/lib/property-referral";
+import { readSaved, readTag, referrerIn, type SavedReferrer } from "@/lib/property-referral";
 
 // Whose property link this visitor opened. Kept on this device only (no cookie) for 30 days, shown on every real estate
 // page and form, and removable with one tap. It is sent only with a property request or question. The newest link wins.
@@ -16,10 +16,10 @@ const set = (v: SavedReferrer | null) => {
 };
 
 async function look(search: string) {
-  const by = referrerCode(new URLSearchParams(search).get("by"));
+  const q = new URLSearchParams(search), by = referrerIn({ ref: q.get("ref"), by: q.get("by") });
   if (!by || by === current?.code) return;
   try {
-    const r = await fetch(`/api/real-estate/referrer?by=${by}`);
+    const r = await fetch(`/api/real-estate/referrer?${readTag(by).agent ? "ref" : "by"}=${by}`);
     const j = r.ok ? await r.json() as { name?: string; title?: string } : null;
     if (j?.name) set({ code: by, name: j.name, title: j.title ?? "", at: Date.now() });
   } catch { /* offline: nothing is remembered */ }

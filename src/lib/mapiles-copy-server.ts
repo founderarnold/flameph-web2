@@ -4,6 +4,7 @@ import { PROVINCES } from "@/content/ph-provinces";
 import { PROPERTY_TYPES } from "@/lib/forms";
 import { fetchLimited } from "@/lib/mapiles-fetch";
 import { mapilesDraft, mapilesLink, mapilesNote, readMapiles, type Places } from "@/lib/mapiles-link";
+import { agentCode } from "@/lib/real-estate-roles";
 import { TOWNS, matchTown } from "@/lib/ph-towns";
 import { cleanProperty, copyAllowed, manilaToday, propertyProblem, readPartner } from "@/lib/properties";
 import { PARTNER_KEY } from "@/lib/properties-server";
@@ -20,12 +21,15 @@ const places: Places = {
 
 export type CopyResult = { ok: true; id: string; code: string; title: string; photos: number } | { ok: false; problem: string; id?: string };
 
-/** The caller must have checked that this person may copy properties. */
-export async function copyMapilesProperty(db: SupabaseClient, pasted: unknown, userId: string): Promise<CopyResult> {
+/**
+ * The caller must have checked that this person may copy properties. The agent code in the pasted link says whose listing
+ * it is; without one, `agent` is used (the partner's own code, or the code of the agent who invited them).
+ */
+export async function copyMapilesProperty(db: SupabaseClient, pasted: unknown, userId: string, agent?: string | null): Promise<CopyResult> {
   const no = (problem: string, id?: string): CopyResult => ({ ok: false, problem, id });
   const { data: setting } = await db.from("settings").select("value").eq("key", PARTNER_KEY).maybeSingle();
   if (!copyAllowed(readPartner(setting?.value))) return no("mapiles_permission");
-  const url = mapilesLink(pasted);
+  const url = mapilesLink(pasted), from = agentCode(pasted) ?? agent ?? null;
   if (!url) return no("mapiles_link");
   const { data: twice, error: readError } = await db.from("property_listings").select("id").eq("facts->>source", url).limit(1);
   if (readError) return no(propertyProblem(readError.message));
@@ -56,7 +60,7 @@ export async function copyMapilesProperty(db: SupabaseClient, pasted: unknown, u
   const input = cleanProperty({ ...draft.raw, admin_note: mapilesNote(url, today, notes) }, PROPERTY_TYPES, today);
   if (!input.ok) return no("mapiles_incomplete");
   const { data, error } = await db.from("property_listings")
-    .insert({ ...input.value, facts: { ...input.value.facts, source: url }, photos, created_by: userId, updated_by: userId }).select("id, code").single();
+    .insert({ ...input.value, facts: { ...input.value.facts, source: url, ...(from ? { source_ref: from } : {}) }, photos, created_by: userId, updated_by: userId }).select("id, code").single();
   if (error || !data) return no(propertyProblem(error?.message));
   return { ok: true, id: data.id, code: data.code, title: input.value.title, photos: photos.length };
 }

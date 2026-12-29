@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { alertStaff } from "@/lib/alerts-server";
 import { requireUser } from "@/lib/auth";
 import { ASK_MAX } from "@/lib/property-referral";
+import { saveAgentCode } from "@/lib/property-referral-server";
+import { isPropertyPartner } from "@/lib/properties-server";
 import { createAdminClient } from "@/lib/supabase/server";
 
 const HERE = "/account/referrals";
@@ -20,4 +22,16 @@ export async function askToCheck(fd: FormData) {
   if (error || !data) return redirect(`${HERE}?err=failed`);
   await alertStaff({ title: "A partner asks you to check a referral", body: ask.slice(0, 200), url: "/admin/real-estate/referred", tag: `referral-ask-${id}` }, user.id);
   return redirect(`${HERE}?done=asked`);
+}
+
+/** An approved partner adds their missing Mapiles agent code (or the code of the agent who invited them), once. */
+export async function addAgentCode(fd: FormData) {
+  const { user } = await requireUser(HERE);
+  const db = createAdminClient();
+  if (!db || !(await isPropertyPartner(db, user.id))) return redirect(`${HERE}?err=failed`);
+  const r = await saveAgentCode(db, user.id, fd.get("agent"));
+  if (r !== "ok") return redirect(`${HERE}?err=${r}`);
+  await db.from("audit_log").insert({ actor_id: user.id, action: "partner_agent_code", table_name: "corporate_h_referral_partners", row_id: user.id, detail: { by: "partner" } });
+  await alertStaff({ title: "A partner added a Mapiles agent code", body: "Check that it is right in their application.", url: "/admin/real-estate/referrals", tag: `partner-code-${user.id}` }, user.id);
+  return redirect(`${HERE}?done=code`);
 }

@@ -6,7 +6,8 @@ import { MyRoleNotes } from "@/components/real-estate/PartnerRoleNotes";
 import { getAgreement, partnerRoleOf } from "@/lib/property-referral-server";
 import { requireUser } from "@/lib/auth";
 import { mediaUrl } from "@/lib/content";
-import { mapilesLink } from "@/lib/mapiles-link";
+import { mapilesFor, mapilesLink } from "@/lib/mapiles-link";
+import { agentCode } from "@/lib/real-estate-roles";
 import { PROPERTY_CODE, PROPERTY_PROBLEMS, copyAllowed, placeText, priceText, propertyPath, type Property } from "@/lib/properties";
 import { getPartner, isPropertyPartner, liveProperties } from "@/lib/properties-server";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -53,7 +54,7 @@ export default async function MapilesProperties({ searchParams }: { searchParams
       {err && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 font-semibold">{err}</p>}
       {sp.done && PROPERTY_CODE.test(sp.done) && <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">Copied as {sp.done}. Our team checks it with Mapiles first, then it shows on the website and in the list below.</p>}
       {copyAllowed(partner)
-        ? <MapilesLinkBox action={sendMapilesProperty} link={mapilesLink(sp.link) ?? undefined} after="Our team checks it before it shows on the website." />
+        ? <MapilesLinkBox action={sendMapilesProperty} link={mapilesLink(sp.link) ? mapilesFor(mapilesLink(sp.link)!, agentCode(sp.link)) : undefined} after="Our team checks it before it shows on the website." />
         : <p className="card p-4">Copying from mapiles.ai opens here once Mapiles Realty confirms its permission. You can already copy the properties below.</p>}
 
       {mine.length > 0 && (

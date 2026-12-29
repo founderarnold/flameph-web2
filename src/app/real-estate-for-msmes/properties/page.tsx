@@ -4,12 +4,13 @@ import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclai
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { PageHero, Section } from "@/components/ui";
 import { meta } from "@/lib/meta";
+import { sharedMeta } from "@/lib/real-estate-share-meta";
 import { OFFERS, PROPERTIES_PATH, matches, readFilter } from "@/lib/properties";
 import { liveProperties } from "@/lib/properties-server";
 import { PROPERTY_FORM_PATH } from "@/lib/real-estate-links";
 
-export async function generateMetadata() {
-  const base = meta("Properties for MSMEs", "Shops, offices, warehouses, lots and homes from Mapiles Realty Corporate H. See the photos and ask in chat.", PROPERTIES_PATH, "/real-estate/share/need-property.jpg");
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const base = await sharedMeta(meta("Properties for MSMEs", "Shops, offices, warehouses, lots and homes from Mapiles Realty Corporate H. See the photos and ask in chat.", PROPERTIES_PATH, "/real-estate/share/need-property.jpg"), PROPERTIES_PATH, await searchParams);
   // An empty list has nothing for search engines yet.
   return (await liveProperties()).length ? base : { ...base, robots: { index: false } };
 }

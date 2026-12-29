@@ -12,7 +12,7 @@ export function ReferredBy({ as }: { as: "strip" | "form" }) {
   if (!r) return null;
   if (as === "strip") {
     return (
-      <p className="border-b border-line bg-primary-soft text-sm" data-shared-by><span className="container-x block py-2"><b>Shared by {r.name}</b>, {r.title.replace(/^(Accredited|Referral)/, (m) => m.toLowerCase())}. Not a licensed real estate broker or salesperson.</span></p>
+      <p className="border-b border-line bg-primary-soft text-sm" data-shared-by><span className="container-x block py-2"><b>Shared by {r.name}</b>, {r.title.replace(/^Referral/, "referral")}. Not all referral partners are licensed brokers or salespersons.</span></p>
     );
   }
   return (
