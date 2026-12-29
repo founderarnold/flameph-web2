@@ -91,6 +91,8 @@ export async function middleware(request: NextRequest) {
     return finish(to);
   }
   if (chatHost) return finish(response);
+  // Academy videos and captions are for signed-in members only (owner, 29 Dec 2026), also when the file is opened directly.
+  if (!data.user && /^\/bootcamp\/.+\.(mp4|vtt)$/i.test(path)) return finish(new NextResponse("Please log in to flameph.org to watch this lesson.", { status: 401, headers: { "cache-control": "private, no-store" } }));
   if (isHome && data.user) {
     const to = NextResponse.redirect(new URL(MEMBER_HOME, request.url));
     response.cookies.getAll().forEach((c) => to.cookies.set(c));
@@ -117,5 +119,5 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Step 11: "/messages" (so the sign-in pass moves to the shared one there too) and every page on the chat address.
-  matcher: [{ source: "/((?!_next/static|_next/image).*)", has: [{ type: "header", key: "host", value: "chat\\..*" }] }, "/messages", "/messages/:path*", "/", "/home", "/group-order", "/new-post", "/more", "/workspace", "/fulfillment", "/pos", "/m/:path*", "/welcome", "/members/:path*", "/posts/:path*", "/report", "/friends", "/groups", "/groups/:path*", "/forum", "/forum/:path*", "/account/:path*", "/sso/:path*", "/admin/:path*", "/auth/:path*", "/api/:path*", "/bizconsult-ai", "/academy", "/volunteering", "/business-calculators", "/calculators/:path*", "/login", "/join"],
+  matcher: [{ source: "/((?!_next/static|_next/image).*)", has: [{ type: "header", key: "host", value: "chat\\..*" }] }, "/messages", "/messages/:path*", "/", "/home", "/group-order", "/new-post", "/more", "/workspace", "/fulfillment", "/pos", "/m/:path*", "/welcome", "/members/:path*", "/posts/:path*", "/report", "/friends", "/groups", "/groups/:path*", "/forum", "/forum/:path*", "/account/:path*", "/sso/:path*", "/admin/:path*", "/auth/:path*", "/api/:path*", "/bizconsult-ai", "/academy", "/academy/:path*", "/bootcamp/:path*", "/volunteering", "/business-calculators", "/calculators/:path*", "/login", "/join"],
 };

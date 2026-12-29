@@ -9,7 +9,7 @@ export function RealEstateTrack({ finished = false }: { finished?: boolean }) {
       <Image src={`${media(LESSONS[0].slug)}.webp`} alt="" width={960} height={540} sizes="(min-width: 640px) 320px, 100vw" className="aspect-video w-full object-cover sm:w-80" />
       <span className="flex flex-1 flex-col p-4 sm:p-5">
         <span className="text-xl font-extrabold text-primary">Real Estate Bootcamp</span>
-        <span className="mt-1 text-muted">For newly approved Marketing Associates, Sales Managers and affiliate marketers. {LESSONS.length} short videos, about {totalMinutes} minutes in all, with easy questions after each one.</span>
+        <span className="mt-1 text-muted">For newly approved Marketing Associates, Sales Managers and affiliate marketers. {LESSONS.length} short videos, about {totalMinutes} minutes in all, with easy questions after each one. Free for signed-in members.</span>
         <span className="mt-3 font-bold text-primary underline">{finished ? "✓ Finished. Watch again" : "Open the bootcamp"}</span>
       </span>
     </Link>
