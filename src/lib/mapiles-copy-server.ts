@@ -13,9 +13,12 @@ import { savePropertyPhoto } from "@/lib/property-photo-server";
 // "Paste a mapiles.ai link" (owner request, 28 Dec 2026). One property at a time, only after someone recorded that Mapiles
 // allows it, and always saved as a draft that an admin checks before it goes on the website.
 
-const places: Places = {
-  province: (name) => PROVINCES.find((p) => p.toLowerCase() === name.trim().toLowerCase()) ?? null,
-  city: matchTown,
+// Names mapiles.ai still writes the old way.
+const OLD: Record<string, string> = { ncr: "Metro Manila", baliuag: "Baliwag" };
+const now = (name: string) => OLD[name.trim().toLowerCase()] ?? name;
+export const places: Places = {
+  province: (name) => PROVINCES.find((p) => p.toLowerCase() === now(name).trim().toLowerCase()) ?? null,
+  city: (province, name) => matchTown(province, now(name)),
   towns: (province) => TOWNS[province] ?? [],
 };
 

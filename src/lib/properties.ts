@@ -13,11 +13,16 @@ export const PROPERTY_STATUS: Record<PropertyStatus, string> = { draft: "Draft",
 export type Property = {
   id: string; code: string; title: string; property_type: string; offer: Offer; price: number | null; price_on: string | null;
   province: string; city: string; area: string | null; floor_sqm: number | null; lot_sqm: number | null; description: string;
-  /** Also holds `source` (its mapiles.ai page) and `source_ref` (the Mapiles agent it comes from). */
+  /** Also holds `source` (its mapiles.ai page), `source_ref` (the Mapiles agent it comes from), `kind` (Mapiles' own word for it) and, for a property that follows mapiles.ai, `source_hash`. */
   facts: Record<string, string>; photos: string[]; status: PropertyStatus; checked_on: string | null; published_at: string | null;
 };
 /** The columns a visitor may read. The office note and who edited the row are not among them. */
 export const PROPERTY_COLS = "id, code, title, property_type, offer, price, price_on, province, city, area, floor_sqm, lot_sqm, description, facts, photos, status, checked_on, published_at";
+
+/** "House and lot" for a Mapiles property, else the kind of property the admin chose. */
+export const kindText = (p: Pick<Property, "property_type" | "facts">) => p.facts?.kind || p.property_type;
+/** It is compared with its mapiles.ai page every day. */
+export const followsMapiles = (p: Pick<Property, "facts">) => Boolean(p.facts?.source_hash);
 
 /** What a small business asks before it visits. Empty ones are not shown. */
 export const PROPERTY_FACTS: { key: string; label: string; example: string }[] = [
@@ -34,7 +39,7 @@ export const PROPERTY_FACTS: { key: string; label: string; example: string }[] =
 ];
 /** What a property page, the side-by-side view and the poster list, in the same order and words. */
 export const propertyFacts = (p: Pick<Property, "property_type" | "floor_sqm" | "lot_sqm" | "facts">): [string, string][] => [
-  ["Kind of property", p.property_type],
+  ["Kind of property", kindText(p)],
   ...(p.floor_sqm ? [["Floor area", sqm(p.floor_sqm)] as [string, string]] : []),
   ...(p.lot_sqm ? [["Lot area", sqm(p.lot_sqm)] as [string, string]] : []),
   ...PROPERTY_FACTS.filter((f) => p.facts?.[f.key]).map((f) => [f.label, p.facts[f.key]] as [string, string]),
@@ -63,17 +68,31 @@ export const placeText = (p: Pick<Property, "area" | "city" | "province">) => [p
 
 // ---- Looking for a property -------------------------------------------------------------------------------------
 
-export type PropertyFilter = { type: string; offer: Offer | ""; province: string; max: number | null };
+export type PropertyFilter = { q: string; type: string; offer: Offer | ""; province: string; max: number | null };
+export const PER_PAGE = 24;
+const plain = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function readFilter(sp: Record<string, string | string[] | undefined>): PropertyFilter {
   const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim().slice(0, 80) : "");
   const max = Number(s("max").replace(/[₱,\s]/g, ""));
   const offer = s("offer");
-  return { type: s("type"), offer: offer === "lease" || offer === "sale" ? offer : "", province: s("province"), max: Number.isFinite(max) && max > 0 ? max : null };
+  return { q: s("q"), type: s("type"), offer: offer === "lease" || offer === "sale" ? offer : "", province: s("province"), max: Number.isFinite(max) && max > 0 ? max : null };
 }
 /** A property without a posted price stays in the list: the person can still ask. */
 export const matches = (p: Property, f: PropertyFilter) =>
-  (!f.type || p.property_type === f.type) && (!f.offer || p.offer === f.offer) && (!f.province || p.province === f.province)
+  (!f.q || plain(f.q).split(/\s+/).every((w) => plain(`${p.code} ${p.title} ${placeText(p)} ${kindText(p)} ${p.facts?.developer ?? ""}`).includes(w)))
+  && (!f.type || kindText(p) === f.type || p.property_type === f.type) && (!f.offer || p.offer === f.offer) && (!f.province || p.province === f.province)
   && (!f.max || p.price == null || Number(p.price) <= f.max);
+
+/** One page of a list, and the page numbers around it. */
+export function pageOf<T>(list: T[], page: unknown, size = PER_PAGE) {
+  const pages = Math.max(1, Math.ceil(list.length / size)), at = Math.min(pages, Math.max(1, Math.floor(Number(page)) || 1));
+  return { items: list.slice((at - 1) * size, at * size), at, pages };
+}
+/** The same list address with other answers. Empty ones are left out. */
+export function listHref(f: PropertyFilter, page = 1, path = PROPERTIES_PATH): string {
+  const q = new URLSearchParams(Object.entries({ q: f.q, offer: f.offer, type: f.type, province: f.province, max: f.max ? String(f.max) : "", page: page > 1 ? String(page) : "" }).filter(([, v]) => v));
+  return `${path}${q.size ? `?${q}` : ""}`;
+}
 
 // ---- Inquire in chat --------------------------------------------------------------------------------------------
 
@@ -172,6 +191,7 @@ export const PROPERTY_PROBLEMS: Record<string, string> = {
   mapiles_sold: "mapiles.ai says this property is already sold, so it was not copied.",
   mapiles_incomplete: "That page has no title, place, or for sale or rent. Please add the property by hand.",
   mapiles_limit: "You copied 10 properties today, the most for one day. Please continue tomorrow.",
+  license_to_sell: "Tick that Mapiles confirmed the License to Sell of these developers. Nothing was changed.",
   mapiles_partner: "Only approved Mapiles partners can copy properties.",
   not_found: "We couldn't find that property.",
   unavailable: "Properties open after the next database update. Nothing was saved.",

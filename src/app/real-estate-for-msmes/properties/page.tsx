@@ -6,7 +6,9 @@ import { SavedLink } from "@/components/real-estate/SaveProperty";
 import { PageHero, Section } from "@/components/ui";
 import { meta } from "@/lib/meta";
 import { sharedMeta } from "@/lib/real-estate-share-meta";
-import { OFFERS, PROPERTIES_PATH, matches, readFilter } from "@/lib/properties";
+import { ListPager } from "@/components/real-estate/ListPager";
+import { PartnerTools } from "@/components/real-estate/PartnerTools";
+import { OFFERS, PROPERTIES_PATH, kindText, listHref, matches, pageOf, readFilter } from "@/lib/properties";
 import { liveProperties } from "@/lib/properties-server";
 import { PROPERTY_FORM_PATH } from "@/lib/real-estate-links";
 
@@ -22,9 +24,10 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
   const [sp, all] = await Promise.all([searchParams, liveProperties()]);
   const f = readFilter(sp);
   const found = all.filter((p) => matches(p, f));
-  const types = [...new Set(all.map((p) => p.property_type))].sort();
+  const types = [...new Set(all.map(kindText))].sort();
   const provinces = [...new Set(all.map((p) => p.province))].sort();
-  const filtered = Boolean(f.type || f.offer || f.province || f.max);
+  const filtered = Boolean(f.q || f.type || f.offer || f.province || f.max);
+  const { items, at, pages } = pageOf(found, sp.page);
   const budgets = f.offer ? BUDGETS[f.offer] : [...BUDGETS.lease, ...BUDGETS.sale];
   return (
     <>
@@ -40,8 +43,10 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
           </div>
         ) : (
           <>
-            <SavedLink />
-            <form className="card grid grid-cols-2 gap-3 p-4 lg:grid-cols-5 lg:items-end" aria-label="Narrow the list" data-property-filter>
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><SavedLink /><PartnerTools /></div>
+            <form className="card grid grid-cols-2 gap-3 p-4 lg:grid-cols-6 lg:items-end" aria-label="Narrow the list" data-property-filter>
+              <label className="label col-span-2">Town, project or developer
+                <input name="q" type="search" enterKeyHint="search" maxLength={80} defaultValue={f.q} placeholder="Example: Angeles" className="input mt-1 min-h-11 text-base" /></label>
               <label className="label">Lease or buy
                 <select name="offer" defaultValue={f.offer} className="input mt-1 min-h-11 text-base"><option value="">Both</option>{Object.entries(OFFERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <label className="label">Kind of property
@@ -50,11 +55,12 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
                 <select name="province" defaultValue={f.province} className="input mt-1 min-h-11 text-base"><option value="">All provinces</option>{provinces.map((t) => <option key={t}>{t}</option>)}</select></label>
               <label className="label">Budget up to
                 <select name="max" defaultValue={f.max && budgets.includes(f.max) ? f.max : ""} className="input mt-1 min-h-11 text-base"><option value="">Any price</option>{budgets.map((b) => <option key={b} value={b}>₱{b.toLocaleString("en-PH")}</option>)}</select></label>
-              <button className="btn btn-primary col-span-2 min-h-12 lg:col-span-1">Show</button>
+              <button className="btn btn-primary col-span-2 min-h-12 lg:col-span-6 lg:justify-self-start lg:px-10">Show properties</button>
             </form>
-            <p className="mt-5 font-bold" role="status">{found.length === 1 ? "1 property" : `${found.length} properties`}{filtered && <> · <Link href={PROPERTIES_PATH} className="inline-flex min-h-11 items-center text-primary underline">Show all {all.length}</Link></>}</p>
+            <p className="mt-5 font-bold" role="status">{found.length === 1 ? "1 property" : `${found.length.toLocaleString("en-PH")} properties`}{pages > 1 && `, page ${at} of ${pages}`}{filtered && <> · <Link href={PROPERTIES_PATH} className="inline-flex min-h-11 items-center text-primary underline">Show all {all.length.toLocaleString("en-PH")}</Link></>}</p>
             {found.length > 0 ? (
-              <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{found.map((p) => <li key={p.code}><PropertyCard p={p} /></li>)}</ul>
+              <><ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((p) => <li key={p.code}><PropertyCard p={p} /></li>)}</ul>
+                <ListPager at={at} pages={pages} href={(n) => listHref(f, n)} /></>
             ) : (
               <div className="card mt-3 p-5">
                 <p className="font-bold">Nothing posted matches that yet.</p>

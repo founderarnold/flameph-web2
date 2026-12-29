@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { mediaUrl } from "@/lib/content";
 import { SaveProperty } from "./SaveProperty";
-import { OFFERS, placeText, priceText, propertyPath, sqm, type Property } from "@/lib/properties";
+import { OFFERS, kindText, placeText, priceText, propertyPath, sqm, type Property } from "@/lib/properties";
 
 /** One property in a list. The whole card opens its page, and the heart saves it. */
 export function PropertyCard({ p }: { p: Property }) {
@@ -18,7 +18,7 @@ export function PropertyCard({ p }: { p: Property }) {
         <span className="text-xl font-extrabold text-primary">{priceText(p)}</span>
         <span className="mt-1 font-bold leading-snug [overflow-wrap:anywhere]">{p.title}</span>
         <span className="mt-1 text-sm text-muted">{placeText(p)}</span>
-        <span className="mt-auto pt-2 text-sm text-muted">{[p.property_type, size].filter(Boolean).join(" · ")}</span>
+        <span className="mt-auto pt-2 text-sm text-muted">{[kindText(p), size].filter(Boolean).join(" · ")}</span>
       </span>
     </Link><SaveProperty code={p.code} title={p.title} on="card" /></div>
   );

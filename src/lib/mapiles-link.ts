@@ -72,7 +72,7 @@ export function readMapiles(html: string): MapilesPage | null {
 
 /** The names flameph.org uses for places. Passed in so this file stays free of imports. */
 export type Places = { province: (name: string) => string | null; city: (province: string, name: string) => string | null; towns: (province: string) => readonly string[] };
-export type MapilesDraft = { problem: "mapiles_sold" | "mapiles_incomplete"; raw?: undefined; notes?: undefined } | { problem?: undefined; raw: Record<string, string>; notes: string[] };
+export type MapilesDraft = { problem: "mapiles_sold" | "mapiles_incomplete"; raw?: undefined; notes?: undefined } | { problem?: undefined; raw: Record<string, string>; notes: string[]; presell: boolean; check: boolean };
 
 function kindOf(type: string, words: string): string | null {
   const t = type.toLowerCase();
@@ -123,37 +123,45 @@ export function mapilesDraft(page: MapilesPage, url: string, places: Places, tod
   const provinceText = d.Province ?? "", cityText = d["City / Town"] ?? "";
   if (!offer || title.length < 5 || provinceText.length < 2 || cityText.length < 2) return { problem: "mapiles_incomplete" };
   const notes: string[] = [];
+  // `check`: the page contradicts itself or misses something, so a person must look before it is posted.
+  let check = false;
+  const ask = (note: string) => { notes.push(note); check = true; };
 
   const kind = kindOf(d["Property Type"] ?? "", `${title} ${page.description}`.toLowerCase());
-  if (!kind) notes.push(`Choose the kind of property. The page says "${(d["Property Type"] ?? "nothing").slice(0, 60)}".`);
+  if (!kind) ask(`Choose the kind of property. The page says "${(d["Property Type"] ?? "nothing").slice(0, 60)}".`);
 
   const province = places.province(provinceText) ?? provinceText.slice(0, 80);
   const city = places.city(province, cityText) ?? cityText.slice(0, 80);
-  if (!places.towns(province).includes(city)) notes.push(`Choose the province and city again. The page says "${cityText.slice(0, 60)}, ${provinceText.slice(0, 60)}".`);
+  if (!places.towns(province).includes(city)) ask(`Choose the province and city again. The page says "${cityText.slice(0, 60)}, ${provinceText.slice(0, 60)}".`);
   const bare = (t: string) => t.toLowerCase().replace(/\bcity\b/g, "").trim();
   const address = ` ${(d.Location ?? "").toLowerCase().replace(/[^a-zñ0-9]+/g, " ")} `;
   const said = (t: string) => address.includes(` ${bare(t)} `);
   if (address.trim() && !said(city)) {
     const other = places.towns(province).filter((t) => t !== city && bare(t) !== bare(province) && said(t));
-    if (other.length) notes.push(`The page says ${city}, but its address says ${other.slice(0, 2).join(" or ")}. Check which city is right.`);
+    if (other.length) ask(`The page says ${city}, but its address says ${other.slice(0, 2).join(" or ")}. Check which city is right.`);
   }
 
   let price = page.price;
-  if (offer === "lease" && price && price >= 1e6) {
-    notes.push(`The page says For Rent, but the price is ${peso(price)}. It was left empty. Ask Mapiles for the monthly price.`);
+  const home = /house|town|condo|apartment/i.test(d["Property Type"] ?? "");
+  if (offer === "sale" && price && price < 1e5) {
+    ask(`The page says ${peso(price)}. That is too low for the whole property, so it was left empty. It may be the price per sqm. Ask Mapiles.`);
+    price = null;
+  } else if (offer === "lease" && price && price >= (home ? 3e5 : 1e6)) {
+    ask(`The page says For Rent, but the price is ${peso(price)}. It was left empty. Ask Mapiles for the monthly price.`);
     price = null;
   } else if (!price) notes.push("The page has no price. Leave it empty to show \"Ask for the price\", or ask Mapiles.");
   else {
     const other = otherPrices(`${page.description}\n${page.sample}`, price);
-    if (other.length) notes.push(`The page shows ${peso(price)}, but also ${other.map(peso).join(" and ")}. Ask Mapiles which price is right.`);
+    if (other.length) ask(`The page shows ${peso(price)}, but also ${other.map(peso).join(" and ")}. Ask Mapiles which price is right.`);
   }
-  if (offer === "lease" && /for sale/i.test(`${title} ${page.description}`)) notes.push("The page says For Rent, but the words say FOR SALE. Check which is right.");
+  if (offer === "lease" && /for sale/i.test(`${title} ${page.description}`)) ask("The page says For Rent, but the words say FOR SALE. Check which is right.");
 
   const about = cleanDescription(page.description);
   if (about.removed) notes.push("Phone numbers, emails, links or lot numbers in the description were left out. People ask in chat instead.");
   const saleType = d["Sale Type"] ?? "";
-  if (/pre-?\s?selling/i.test(saleType)) notes.push("This is pre-selling. Ask Mapiles for the developer's License to Sell before you post it.");
-  if (!page.photos.length) notes.push("No photos were found on the page. Add them below.");
+  const presell = /pre-?\s?selling/i.test(saleType);
+  if (presell) notes.push("This is pre-selling. Ask Mapiles for the developer's License to Sell before you post it.");
+  if (!page.photos.length) ask("No photos were found on the page. Add them below.");
 
   const { sizes: z } = page;
   const more = [
@@ -162,7 +170,7 @@ export function mapilesDraft(page: MapilesPage, url: string, places: Places, tod
   ].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n");
   const room = 4000 - more.length - 2;
   return {
-    notes,
+    notes, presell, check,
     raw: {
       title, property_type: kind ?? "Other", offer, price: price ? String(price) : "", price_on: price ? today : "", province, city, area: (d.Project ?? "").slice(0, 120),
       floor_sqm: z.floor ? String(z.floor) : "", lot_sqm: z.lot ? String(z.lot) : "",

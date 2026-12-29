@@ -11,7 +11,11 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [360, 640, 1024, 1600],
-    remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost }] : [],
+    // Photos of Mapiles Realty properties stay on mapiles.ai and are made small enough for phones here.
+    remotePatterns: [
+      ...(supabaseHost ? [{ protocol: "https" as const, hostname: supabaseHost }] : []),
+      ...["mapiles.ai", "mapilesai.b-cdn.net"].map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/uploads/photos/**" })),
+    ],
   },
   experimental: {
     serverActions: { bodySizeLimit: "10mb" }, // admin uploads of photos and proof documents
