@@ -1,15 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 import { PROPERTIES_PATH } from "@/lib/properties";
-import { COMPARE_MAX, compareHref } from "@/lib/property-saved";
+import { COMPARE_MAX, SAVED_PATH, compareHref } from "@/lib/property-saved";
 import { toggleSaved, useSaved } from "./useSaved";
 
 /** The properties saved on this device. Tick two or three to see them side by side. `live`: the cards, made by the server. */
-export function SavedList({ live }: { live: { code: string; title: string; card: ReactNode }[] }) {
+export function SavedList({ live, asked }: { asked: string[] | null; live: { code: string; title: string; card: ReactNode }[] }) {
   const saved = useSaved();
   const [picked, setPicked] = useState<string[]>([]);
-  if (!saved) return <p className="text-muted" role="status">Loading your saved properties…</p>;
+  const router = useRouter();
+  const need = Boolean(saved?.length && !saved.every((c) => asked?.includes(c)));
+  useEffect(() => { if (need && saved) router.replace(`${SAVED_PATH}?p=${saved.join(",")}`, { scroll: false }); }, [need, saved, router]);
+  if (!saved || need) return <p className="text-muted" role="status">Loading your saved properties…</p>;
   const list = saved.flatMap((c) => live.find((p) => p.code === c) ?? []), gone = saved.filter((c) => !live.some((p) => p.code === c));
   const chosen = picked.filter((c) => list.some((p) => p.code === c)), full = chosen.length >= COMPARE_MAX;
   return (

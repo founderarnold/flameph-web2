@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { alertStaff } from "@/lib/alerts-server";
 import { copyMapilesProperty } from "@/lib/mapiles-copy-server";
+import { setStorefront } from "@/lib/mapiles-storefront-server";
 import { mapilesFor, mapilesLink } from "@/lib/mapiles-link";
 import { partnerRoleOf } from "@/lib/property-referral-server";
 import { agentCode } from "@/lib/real-estate-roles";
@@ -28,4 +29,15 @@ export async function sendMapilesProperty(fd: FormData) {
   await db.from("audit_log").insert({ actor_id: user.id, action: "property_copy", table_name: "property_listings", row_id: r.id, detail: { code: r.code, title: r.title, photos: r.photos, from: link } });
   await alertStaff({ title: "A Mapiles property is waiting for your check", body: `${r.code}: ${r.title}`, url: `/admin/real-estate/listings/${r.id}`, tag: `property-${r.id}` }, user.id);
   return back({ done: r.code });
+}
+
+/** "Show all Mapiles properties on my MarketplacePH storefront", on or off. */
+export async function switchStorefront(fd: FormData) {
+  const { user } = await requireUser(`${HERE}#storefront`);
+  const db = createAdminClient(), on = fd.get("switch") === "on";
+  if (!db) return redirect(`${HERE}?err=failed`);
+  if (on && !(await isPropertyPartner(db, user.id))) return redirect(`${HERE}?err=mapiles_partner`);
+  if (!(await setStorefront(db, user.id, on))) return redirect(`${HERE}?err=failed`);
+  await db.from("audit_log").insert({ actor_id: user.id, action: on ? "storefront_properties_on" : "storefront_properties_off", table_name: "settings", row_id: user.id, detail: {} });
+  return redirect(`${HERE}?store=${on ? "on" : "off"}#storefront`);
 }

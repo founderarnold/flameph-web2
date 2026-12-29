@@ -23,7 +23,8 @@ export default async function RealEstateAdminHome() {
         <p className="mt-2 max-w-3xl text-muted">Review property requests, referral-partner applications and career applications. Every record shown here is stored in the secure production Supabase database.</p>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Link href="/admin/real-estate/listings" className="btn btn-primary min-h-12">Properties on the website</Link>
+        <Link href="/admin/real-estate/listings#mapiles" className="btn btn-primary min-h-12">Update properties from mapiles.ai</Link>
+        <Link href="/admin/real-estate/listings#list" className="btn btn-outline min-h-12">Properties on the website</Link>
         <Link href="/admin/real-estate/referred" className="btn btn-outline min-h-12">Who referred whom</Link>
         <Link href="/admin/real-estate/buyers" className="btn btn-outline min-h-12">Buyer details</Link>
         <Link href="/admin/real-estate/viewings" className="btn btn-outline min-h-12">Property viewings</Link>

@@ -83,7 +83,7 @@ export default async function RealEstateForMsmesPage() {
           <h2 id="properties-now-title" className="text-3xl font-extrabold text-primary sm:text-4xl">Properties you can ask about now</h2>
           <p className="mt-3 max-w-3xl text-muted">Posted by Mapiles Realty Corporate H. Open one to see the photos and ask in chat.</p>
           <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{live.slice(0, 3).map((p) => <li key={p.code}><PropertyCard p={p} /></li>)}</ul>
-          {live.length > 3 && <p className="mt-5"><Link href={PROPERTIES_PATH} className="btn btn-outline min-h-12 w-full sm:w-auto">See all {live.length} properties</Link></p>}
+          {live.length > 3 && <p className="mt-5"><Link href={PROPERTIES_PATH} className="btn btn-outline min-h-12 w-full sm:w-auto">See all {live.length.toLocaleString("en-PH")} properties</Link></p>}
         </section>
       )}
 

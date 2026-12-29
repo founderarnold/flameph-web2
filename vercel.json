@@ -13,6 +13,7 @@
     { "path": "/api/cron/share-earn", "schedule": "15 * * * *" },
     { "path": "/api/cron/call-spend", "schedule": "25 * * * *" },
     { "path": "/api/cron/follow-ups", "schedule": "0 23 * * *" },
+    { "path": "/api/cron/mapiles", "schedule": "30 21 * * *" },
     { "path": "/api/cron/viewings", "schedule": "0 9,23 * * *" }
   ]
 }

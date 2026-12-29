@@ -100,6 +100,8 @@ test("a rental with a selling price has its price left empty", () => {
   assert.equal(d.raw.offer, "lease");
   assert.equal(d.raw.price, "");
   assert.match(d.notes.join(" "), /price/i);
+  // A house for ₱960,592 a month and a lot for ₱2,500 are both on mapiles.ai: a person checks them first.
+  for (const o of [{ price: "₱ 960,592.00", sample: "", details: { "Offer Type": "For Rent", "Property Type": "Townhouse" } }, { price: "₱ 2,500.00", sample: "" }]) { const x = draft(o); assert.equal(x.raw.price, ""); assert.equal(x.check, true); }
   assert.equal(draft({ price: "₱ 25,000.00", sample: "", details: { "Offer Type": "For Rent" } }).raw.price, "25000");
 });
 

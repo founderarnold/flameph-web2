@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
 import { createAdminClient, createPublicClient } from "@/lib/supabase/server";
-import { PROPERTY_CODE, PROPERTY_COLS, manilaToday, partnerReady, readPartner, type Partner, type Property } from "@/lib/properties";
+import { fetchAll } from "@/lib/paging";
+import { PROPERTY_CODE, PROPERTY_COLS, PROPERTY_FACTS, manilaToday, partnerReady, readPartner, type Partner, type Property } from "@/lib/properties";
 
 export const PARTNER_KEY = "real_estate_partner";
 
@@ -17,27 +18,41 @@ export const getPartner = unstable_cache(
   { revalidate: 300, tags: ["properties"] },
 );
 
-/** Live and no-longer-available properties, newest first, read the way a visitor can. Before 0083 the list is empty. */
+const LIST_COLS = PROPERTY_COLS.replace(" description,", "");
+const LIST_FACTS = ["source_ref", "source_hash", "kind", "developer", ...PROPERTY_FACTS.map((f) => f.key)];
+/**
+ * Live properties, newest first, read the way a visitor can, for lists and cards: one photo and no description, because
+ * the whole Mapiles list must fit in the 2 MB the cache takes. Before 0083 the list is empty.
+ */
 const publicRows = unstable_cache(
   async (): Promise<Property[]> => {
     const db = createPublicClient();
     if (!db) return [];
-    const { data, error } = await db.from("property_listings").select(PROPERTY_COLS).order("published_at", { ascending: false }).limit(300);
-    return error ? [] : ((data ?? []) as unknown as Property[]);
+    const rows = await fetchAll<Omit<Property, "description">>((a, b) => db.from("property_listings").select(LIST_COLS).eq("status", "live").order("published_at", { ascending: false }).order("code", { ascending: false }).range(a, b)
+      .returns<Omit<Property, "description">[]>(), 5000);
+    return rows.map((p) => ({ ...p, description: "", photos: p.photos.slice(0, 1), facts: Object.fromEntries(LIST_FACTS.flatMap((k) => (p.facts?.[k] ? [[k, k === "source_hash" ? "1" : p.facts[k]]] : []))) }));
   },
-  ["property-listings"],
+  ["property-list"],
+  { revalidate: 300, tags: ["properties"] },
+);
+/** One live or no-longer-available property with everything a visitor may read. */
+const publicRow = unstable_cache(
+  async (code: string): Promise<Property | null> => {
+    const db = createPublicClient();
+    if (!db) return null;
+    const { data } = await db.from("property_listings").select(PROPERTY_COLS).eq("code", code).maybeSingle();
+    return (data as unknown as Property | null) ?? null;
+  },
+  ["property-one"],
   { revalidate: 300, tags: ["properties"] },
 );
 
 /** Nothing shows while the broker's details are missing or expired. */
-async function shown(): Promise<Property[]> {
-  const partner = await getPartner();
-  return partnerReady(partner, manilaToday()) ? publicRows() : [];
-}
-export const liveProperties = async () => (await shown()).filter((p) => p.status === "live");
+const open = async () => partnerReady(await getPartner(), manilaToday());
+export const liveProperties = async (): Promise<Property[]> => ((await open()) ? publicRows() : []);
 export async function propertyByCode(code: string): Promise<Property | null> {
   const c = code.toUpperCase();
-  return PROPERTY_CODE.test(c) ? (await shown()).find((p) => p.code === c) ?? null : null;
+  return PROPERTY_CODE.test(c) && (await open()) ? publicRow(c) : null;
 }
 
 /**

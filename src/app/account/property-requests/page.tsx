@@ -70,7 +70,7 @@ export default async function MyPropertyRequests() {
                     <Link href="/account/follow-ups" className="btn btn-outline min-h-12">Who to contact today</Link>
                     <Link href="/account/viewings" className="btn btn-outline min-h-12">Property viewings</Link>
                     <Link href="/real-estate-for-msmes/properties" className="btn btn-outline min-h-12">Share a property</Link>
-                    <Link href="/account/mapiles-properties" className="btn btn-outline min-h-12">Copy properties to my storefront</Link>
+                    <Link href="/account/mapiles-properties#storefront" className="btn btn-outline min-h-12">Show properties on my MarketplacePH store</Link>
                   </div>
                 ) : r.next.link && <Link href={r.next.link.href} className="btn btn-outline mt-3 min-h-12 w-full sm:w-auto">{r.next.link.label}</Link>}
                 {r.updates.length > 0 && (

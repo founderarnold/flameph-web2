@@ -14,7 +14,7 @@ import { RealEstateShare } from "@/components/real-estate/RealEstateShare";
 import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/content";
 import { mapilesLink } from "@/lib/mapiles-link";
-import { OFFERS, PROPERTIES_PATH, dayText, manilaToday, needsCheck, placeText, priceText, propertyFacts, propertyPath, type Property } from "@/lib/properties";
+import { OFFERS, PROPERTIES_PATH, dayText, followsMapiles, kindText, manilaToday, needsCheck, placeText, priceText, propertyFacts, propertyPath, type Property } from "@/lib/properties";
 import { getPartner, liveProperties, propertyByCode } from "@/lib/properties-server";
 import { whoAnswers } from "@/lib/property-chat-server";
 import { withReferrer } from "@/lib/property-referral";
@@ -54,7 +54,9 @@ export default async function PropertyPage({ params }: Props) {
   const db = user && !gone ? createAdminClient() : null;
   // An approved partner shares their own link, so the person who opens it is recorded to them (0084).
   const { canCopy, tag, source, captions } = await propertyShare(db, user?.id, p);
-  const others = live.filter((x) => x.code !== p.code).sort((a, b) => Number(b.property_type === p.property_type) - Number(a.property_type === p.property_type)).slice(0, 3);
+  // Same town and kind first, then the same province.
+  const near = (x: Property) => Number(x.province === p.province) * 2 + Number(x.city === p.city) * 2 + Number(kindText(x) === kindText(p)) + Number(x.offer === p.offer);
+  const others = live.filter((x) => x.code !== p.code).sort((a, b) => near(b) - near(a)).slice(0, 3);
   const facts = propertyFacts(p);
   const people = gone ? [] : await answerers(p);
   const formHref = `${PROPERTY_FORM_PATH}?listing=${p.code}#property-form`;
@@ -93,7 +95,7 @@ export default async function PropertyPage({ params }: Props) {
               <>
                 {p.price && p.price_on && <p className="mt-3 text-sm text-muted">Price as of {dayText(p.price_on)}. It may change.</p>}
                 <p className={`mt-1 text-[15px] ${old ? "rounded-xl bg-warn-soft p-3 font-semibold" : "text-muted"}`} data-checked>
-                  {p.checked_on ? `Last checked by Mapiles Realty on ${dayText(p.checked_on)}.` : ""}{old ? " Please ask if it is still available." : ""}
+                  {p.checked_on ? `${followsMapiles(p) ? "Same as on mapiles.ai on" : "Last checked by Mapiles Realty on"} ${dayText(p.checked_on)}.` : ""}{old ? " Please ask if it is still available." : ""}
                 </p>
               </>
             )}

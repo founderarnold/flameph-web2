@@ -39,7 +39,9 @@ test("properties show only while the broker's details are confirmed and not expi
   assert.equal(P.partnerReady(p, TODAY), true);
   assert.equal(P.partnerReady(p, "2026-12-29"), false);
   assert.equal(P.partnerReady(P.readPartner(null), TODAY), false);
-  assert.match(server, /partnerReady\(partner, manilaToday\(\)\) \? publicRows\(\) : \[\]/);
+  assert.match(server, /const open = async \(\) => partnerReady\(await getPartner\(\), manilaToday\(\)\)/);
+  assert.match(server, /\(await open\(\)\) \? publicRows\(\) : \[\]/);
+  assert.match(server, /&& \(await open\(\)\) \? publicRow\(c\) : null/);
   // No license number is written into the code or the database update: only an admin types it.
   assert.doesNotMatch(partnerPage + actions + migration, /PRC[^\n]{0,20}\d{5,}/);
 });
@@ -59,7 +61,18 @@ test("filters: a property without a price stays in the list", () => {
   assert.equal(P.matches(p, f({ max: "10000" })), false);
   assert.equal(P.matches({ ...p, price: null }, f({ max: "10000" })), true);
   assert.equal(P.matches(p, f({ type: "Warehouse" })), false);
-  assert.deepEqual(f({ offer: "swap", max: "lots", type: ["a", "b"] }), { type: "", offer: "", province: "", max: null });
+  assert.deepEqual(f({ offer: "swap", max: "lots", type: ["a", "b"] }), { q: "", type: "", offer: "", province: "", max: null });
+  const home = { ...p, code: "RE-0009", title: "Sample Townhouse", city: "Parañaque City", area: "Green Homes", facts: { kind: "Townhouse", developer: "Sample Land" }, property_type: "Residential property" };
+  for (const q of ["paranaque", "green sample", "re-0009", "TOWNHOUSE pampanga"]) assert.equal(P.matches(home, f({ q })), true, q);
+  assert.equal(P.matches(home, f({ q: "cebu" })), false);
+  assert.ok(P.matches(home, f({ type: "Townhouse" })) && P.matches(home, f({ type: "Residential property" })), "old shared links still work");
+});
+
+test("a long list has pages, and the page links keep the answers", () => {
+  const list = Array.from({ length: 50 }, (_, i) => i);
+  assert.deepEqual([P.pageOf(list, "3").items, P.pageOf(list, "99").at, P.pageOf(list, "x").at, P.pageOf([], 1).pages], [[48, 49], 3, 1, 1]);
+  assert.equal(P.listHref(P.readFilter({ q: "angeles", offer: "sale" }), 2), "/real-estate-for-msmes/properties?q=angeles&offer=sale&page=2");
+  assert.equal(P.listHref(P.readFilter({})), "/real-estate-for-msmes/properties");
 });
 
 test("Inquire in chat names the property, keeps the person's words, and never sends by itself", () => {
