@@ -7,10 +7,10 @@ import { PROPERTIES_PATH, dayText, manilaToday, partnerReady, propertyPath } fro
 import { getPartner, isPropertyPartner } from "@/lib/properties-server";
 import { ASK_MAX, COUNT_DAYS, LINK_DAYS, PROGRESS, RESULT_TEXT, SOURCE_TEXT, partnerTag, withReferrer } from "@/lib/property-referral";
 import { getAgreement, myReferrals, partnerRoleOf, type MyReferral } from "@/lib/property-referral-server";
-import { captionNote, type PartnerKind } from "@/lib/real-estate-roles";
+import { LICENSE_ANSWERS, LICENSE_KIND, captionNote, licenseShows, type OwnLicense, type PartnerKind } from "@/lib/real-estate-roles";
 import { SHARE_ORIGIN } from "@/lib/real-estate-share-meta";
 import { createAdminClient } from "@/lib/supabase/server";
-import { addAgentCode, askToCheck } from "./actions";
+import { addAgentCode, askToCheck, saveLicense } from "./actions";
 
 export const metadata = { title: "People I referred", robots: { index: false } };
 
@@ -22,8 +22,8 @@ const LINKS = [
 /** Accredited partners invite freelancers with the same agent code, so the form already knows who invited them. */
 const INVITE = { path: "/real-estate-for-msmes/referral-partner", title: "Invite a freelancer or part-timer", text: "They apply as a FLAME PH affiliate marketer, with you as the person who invited them.", tl: "Gusto mo bang mag-refer ng properties, part-time o freelance? Mag-apply dito bilang FLAME PH affiliate marketer.", en: "Want to refer properties part-time or as a freelancer? Apply here as a FLAME PH affiliate marketer." };
 const TONE = { counted: "bg-ok-soft text-ok", earlier: "bg-warn-soft text-warn", removed: "bg-bg-soft text-muted" } as const;
-const DONE: Record<string, string> = { asked: "Sent. Our team will check it and answer here.", code: "Saved. Your links are ready below." };
-const ERR: Record<string, string> = { empty: "Please write what we should check.", code: "That isn't a Mapiles agent code. Paste the mapiles.ai link that ends in ?ref= and a number, or type that number.", taken: "Another partner already uses that agent code. Please check it, or message our team.", failed: "That didn't send. Please try again." };
+const DONE: Record<string, string> = { asked: "Sent. Our team will check it and answer here.", code: "Saved. Your links are ready below.", license: "Saved. It shows on your posts once our team checks it with the PRC." };
+const ERR: Record<string, string> = { empty: "Please write what we should check.", code: "That isn't a Mapiles agent code. Paste the mapiles.ai link that ends in ?ref= and a number, or type that number.", taken: "Another partner already uses that agent code. Please check it, or message our team.", license: "Please choose your license, type the number as it is on your PRC ID, and choose a valid-until date that has not passed.", failed: "That didn't send. Please try again." };
 
 /** One person: first name, what they need, the progress in plain words, and a way to ask when the record looks wrong. */
 function Person({ r }: { r: MyReferral }) {
@@ -61,6 +61,26 @@ function CodeBox({ kind }: { kind: PartnerKind }) {
   );
 }
 
+/** Only for accredited partners who hold their own license. Everyone's posts already show the license of Dr. Joliber Mapiles. */
+function LicenseBox({ license, open }: { license?: OwnLicense; open: boolean }) {
+  const status = !license ? "Only if you have one. Your posts already show the license of Dr. Joliber Mapiles."
+    : licenseShows(license) ? "Checked. It shows on your posts beside the license of Dr. Joliber Mapiles."
+    : license.checked ? "This date has passed, so it no longer shows on your posts. Please update it." : "Waiting for our team to check it with the PRC. It does not show on your posts yet.";
+  const kind = license ? LICENSE_ANSWERS[license.kind] : "";
+  return (
+    <details id="license" open={open} className="card scroll-mt-24 p-4" data-license={license ? (licenseShows(license) ? "shown" : "waiting") : "none"}>
+      <summary className="flex min-h-11 cursor-pointer flex-col justify-center"><span className="text-lg font-extrabold text-primary">Your own PRC license</span>
+        {license && <span className="font-semibold">{LICENSE_KIND[license.kind].replace(/^l/, "L")}, no. {license.no}</span>}<span className="text-[15px] text-muted">{status}</span></summary>
+      <form action={saveLicense} className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="label block sm:col-span-2">Which license do you have?<select name="own_license" required defaultValue={kind} className="input mt-1 min-h-12 w-full text-base"><option value="" disabled>Choose one</option><option>{LICENSE_ANSWERS.broker}</option><option>{LICENSE_ANSWERS.salesperson}</option>{license && <option value={LICENSE_ANSWERS.none}>I no longer have one. Remove it.</option>}</select></label>
+        <label className="label block">License or accreditation number<input name="own_prc_no" defaultValue={license?.no} maxLength={20} autoComplete="off" className="input mt-1 min-h-12 w-full text-base" /></label>
+        <label className="label block">Valid until<input name="own_prc_until" type="date" defaultValue={license?.until} className="input mt-1 min-h-12 w-full text-base" /></label>
+        <button className="btn btn-primary min-h-12 w-full sm:col-span-2 sm:w-auto sm:justify-self-start">Save my license</button>
+      </form>
+    </details>
+  );
+}
+
 /** For real estate partners: who they are here, their links, and the people they referred. Tracking only, no money. */
 export default async function Referrals({ searchParams }: { searchParams: Promise<{ done?: string; err?: string }> }) {
   const [{ supabase, user }, sp] = await Promise.all([requireUser("/account/referrals"), searchParams]);
@@ -70,7 +90,7 @@ export default async function Referrals({ searchParams }: { searchParams: Promis
     getPartner(), supabase.from("profiles").select("member_code").eq("id", user.id).maybeSingle(),
   ]);
   const tag = partnerTag(role, me?.member_code as string | undefined);
-  const sharer = role && { kind: role.kind, title: role.title, agent: role.code };
+  const sharer = role && { kind: role.kind, title: role.title, agent: role.code, license: role.license };
   const links = role?.kind === "accredited" && role.code ? [...LINKS, INVITE] : LINKS;
   const ready = partnerReady(partner, manilaToday());
   const counted = (list ?? []).filter((r) => r.result === "counted");
@@ -86,6 +106,8 @@ export default async function Referrals({ searchParams }: { searchParams: Promis
       {!allowed && <EmptyState title="Your partner links open after approval." text="Apply as a referral partner first. Once you are approved, your own links show here and the people who use them are recorded to you." cta={{ href: "/real-estate-for-msmes/referral-partner", label: "Apply as a referral partner" }} />}
       {allowed && (role ? <MyRoleNotes role={role} agreement={agreement} /> : <section aria-label="The two kinds of partners"><BothRoles /></section>)}
 
+      {allowed && role?.kind === "accredited" && <LicenseBox license={role.license} open={sp.err === "license"} />}
+
       {allowed && (
         <section aria-labelledby="my-links"><h2 id="my-links" className="text-xl font-extrabold text-primary">Your partner links</h2>
           {role && !role.code && <CodeBox kind={role.kind} />}
@@ -100,6 +122,7 @@ export default async function Referrals({ searchParams }: { searchParams: Promis
                     captions={[{ lang: "tl", text: ready ? `${l.tl}\n\n${captionNote(partner, "tl", sharer)}` : l.tl }, { lang: "en", text: ready ? `${l.en}\n\n${captionNote(partner, "en", sharer)}` : l.en }]} /></div>
                 </li>
               ))}</ul>
+              <Link href="/account/buyers" className="btn btn-outline mt-3 min-h-12 w-full sm:w-auto">Buyer details form and my buyers</Link>
               <p className="mt-3">Does the owner prefer that you send it? <Link href="/real-estate-for-msmes/refer-seller" className="inline-flex min-h-11 items-center font-bold text-primary underline">Refer a property owner</Link></p>
             </>
           ) : role && !role.code ? null : <p className="mt-2 text-muted">Your member code is not ready yet. Open <Link href="/account" className="font-semibold text-primary underline">My account</Link> once, then come back.</p>}

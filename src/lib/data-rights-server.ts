@@ -40,6 +40,7 @@ const PARTS: Q[] = [
   { label: "share_link_opens", table: "share_link_opens", column: "member_id", select: "kind, ref, day, opens" },
   { label: "property_referrals_made", table: "property_referrals", column: "referrer_id", select: "who, source, property_code, result, ask, answer, created_at" },
   { label: "property_questions_from_a_partner_link", table: "property_referrals", column: "client_id", select: "source, property_code, created_at" },
+  { label: "buyer_details_forms_sent", table: "property_buyers", column: "buyer_id", select: "property_code, payment, consent_version, consent_at, delete_on, created_at" },
   { label: "milestones", table: "member_milestones", column: "user_id" },
   { label: "notifications", table: "member_notifications", column: "user_id" },
   { label: "ai_conversations", table: "ai_conversations", column: "user_id" },
@@ -176,6 +177,8 @@ export async function runPrivacyJobs(admin: SupabaseClient) {
     (r.ok ? erased : failed).push(d.request_id ?? "closed_1_year");
   }
   // Phase 13: error reports 90 days, speed readings 30 days (0030). Missing before that update: ignored.
+  // Buyer details past their 180 days (0085). Missing before that update: ignored.
+  const { data: buyers } = await admin.from("property_buyers").delete().lte("delete_on", new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)).select("id");
   const { data: monitor } = await admin.rpc("release_monitor_cleanup");
-  return { retention: rErr ? { error: rErr.message } : retention, monitor: monitor ?? null, closed: closed.length, erased: erased.length, failed: failed.length };
+  return { retention: rErr ? { error: rErr.message } : retention, monitor: monitor ?? null, buyer_details: buyers?.length ?? 0, closed: closed.length, erased: erased.length, failed: failed.length };
 }

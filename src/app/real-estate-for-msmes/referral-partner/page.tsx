@@ -3,6 +3,7 @@ import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclai
 import { BothRoles } from "@/components/real-estate/PartnerRoleNotes";
 import { RealEstatePartnerNote } from "@/components/real-estate/RealEstatePartnerNote";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
+import { SignInFirst } from "@/components/SignInFirst";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { PageHero, Section } from "@/components/ui";
 import { memberForm } from "@/lib/form-prefill";
@@ -13,6 +14,7 @@ import { agentCode } from "@/lib/real-estate-roles";
 import { partnerDefaults } from "@/lib/real-estate-links";
 
 const base = meta("Property Referral Partner", "Apply for orientation about approved property referral opportunities through Mapiles Realty Corporate H.", "/real-estate-for-msmes/referral-partner", "/real-estate/share/refer-buyer.jpg");
+const HERE = "/real-estate-for-msmes/referral-partner";
 export const generateMetadata = async ({ searchParams }: { searchParams: Promise<{ ref?: string; by?: string }> }) => sharedMeta(base, "/real-estate-for-msmes/referral-partner", await searchParams);
 
 export default async function ReferralPartnerPage({ searchParams }: { searchParams: Promise<{ as?: string; ref?: string; by?: string }> }) {
@@ -20,6 +22,8 @@ export default async function ReferralPartnerPage({ searchParams }: { searchPara
   // A Mapiles agent's invitation link (?ref=) fills in who invited this person.
   const inviter = agentCode(sp.ref);
   const defaults = partnerDefaults(sp.as ?? (inviter ? "part-time" : undefined));
+  // Kept through sign-up, so nobody has to open the invitation again.
+  const back = new URLSearchParams(Object.entries({ as: sp.as, ref: inviter ?? undefined }).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
   const prefill = { ...member.prefill, ...(inviter ? { invited_by_code: inviter } : {}) };
   return (
     <>
@@ -33,12 +37,14 @@ export default async function ReferralPartnerPage({ searchParams }: { searchPara
         </div>
       </Section>
       <Section title="Which one are you?" intro="There are two kinds of real estate partners on flameph.org. What you can earn, and who explains it, depends on which one you are." className="!pt-0"><BothRoles /></Section>
-      <Section title="Referral pathway" intro="Orientation, review, and approval come before active participation.">
+      <Section title="How it goes" intro="One sign-up. Your Mapiles agent code is saved from it, so your links open by themselves once you are approved.">
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {["Apply", "Attend orientation", "Complete requirements", "Receive approval if qualified", "Submit consented referrals"].map((step, index) => <li key={step} className="card p-4 text-center"><span className="font-extrabold text-primary">{index + 1}</span><p className="mt-2 font-bold">{step}</p></li>)}
+          {["Sign up with your Mapiles code, or the code of the agent who invited you", "Attend orientation", "Complete requirements", "Receive approval if qualified", "Share your own links"].map((step, index) => <li key={step} className="card p-4 text-center"><span className="font-extrabold text-primary">{index + 1}</span><p className="mt-2 font-bold">{step}</p></li>)}
         </ol>
       </Section>
-      <Section id="apply" className="scroll-mt-20 !pt-0"><div className="mx-auto max-w-3xl"><RealEstatePartnerNote who="referral" /><SubmissionForm def={FORMS["real-estate-referral-partner"]} context={{ source: "Real Estate for MSMEs — Referral" }} defaults={defaults} {...member} prefill={prefill} /></div></Section>
+      <Section id="apply" className="scroll-mt-20 !pt-0"><div className="mx-auto max-w-3xl"><RealEstatePartnerNote who="referral" />{member.loginHref
+        ? <SignInFirst id="partner" title="Real Estate Partner Sign-Up" back={`${HERE}${back ? `?${back}` : ""}#apply`} />
+        : <SubmissionForm def={FORMS["real-estate-referral-partner"]} context={{ source: "Real Estate for MSMEs — Referral" }} defaults={defaults} {...member} prefill={prefill} />}</div></Section>
       <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><Link className="inline-flex min-h-11 items-center font-bold text-primary underline" href="/real-estate-for-msmes/careers">Looking for a professional career instead?</Link></p></Section>
     </>
   );

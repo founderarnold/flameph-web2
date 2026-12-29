@@ -3,14 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { alertApplicant } from "@/lib/alerts-server";
 import { isPropertyPartner, liveProperties } from "@/lib/properties-server";
 import { firstName, readTag, referrerCode, shortName, type Referrer, type ReferralResult, type ReferralSource } from "@/lib/property-referral";
-import { CODE_KEY, agentCode, lastFour, partnerRole, sharerText, type PartnerRole } from "@/lib/real-estate-roles";
+import { CODE_KEY, LICENSE_ANSWERS, agentCode, lastFour, ownLicense, partnerRole, sharerText, type PartnerRole } from "@/lib/real-estate-roles";
 
 /** Referral partner statuses and career statuses that mean "approved". */
 const REFERRALS = "corporate_h_referral_partners", CAREERS = "corporate_h_applications";
 const REFERRAL_OK = ["approved", "active"], CAREER_OK = ["company_approved", "onboarded"];
 
 /** Accredited with Mapiles, or a FLAME PH affiliate marketer. Null when the member has no approved record. */
-export async function partnerRoleOf(db: SupabaseClient, userId: string): Promise<PartnerRole | null> {
+async function recordedRole(db: SupabaseClient, userId: string): Promise<PartnerRole | null> {
   const [a, b] = await Promise.all([
     db.from(REFERRALS).select("id, application, created_at").eq("user_id", userId).in("status", REFERRAL_OK).order("created_at", { ascending: false }).limit(20),
     db.from(CAREERS).select("id, application, created_at").eq("user_id", userId).in("status", CAREER_OK).order("created_at", { ascending: false }).limit(5),
@@ -18,9 +18,24 @@ export async function partnerRoleOf(db: SupabaseClient, userId: string): Promise
   const rows = (d: unknown, table: string) => ((d ?? []) as { id: string; application: Record<string, unknown> | null; created_at: string }[]).map((r) => ({ answers: r.application, at: r.created_at ?? "", record: `${table}:${r.id}` }));
   return partnerRole(rows(a.data, REFERRALS), rows(b.data, CAREERS));
 }
+export async function partnerRoleOf(db: SupabaseClient, userId: string): Promise<PartnerRole | null> {
+  const role = await recordedRole(db, userId);
+  // An affiliate marketer without a saved code: the accredited partner whose invite they joined FLAME PH with.
+  return role?.kind === "affiliate" && !role.code ? { ...role, code: await inviterCode(db, userId) } : role;
+}
+
+/** The Mapiles agent code of the accredited partner who invited this member to FLAME PH, if any. */
+export async function inviterCode(db: SupabaseClient, userId: string): Promise<string | null> {
+  const { data } = await db.from("profiles").select("referred_by").eq("id", userId).maybeSingle();
+  if (!data?.referred_by || data.referred_by === userId || !(await isPropertyPartner(db, data.referred_by))) return null;
+  const by = await recordedRole(db, data.referred_by);
+  return by?.kind === "accredited" ? by.code : null;
+}
+/** Is another approved partner already using this Mapiles code as their own? */
+export const codeInUse = async (db: SupabaseClient, code: string | undefined, userId: string) => Boolean(code) && (await membersWithCode(db, code!)).some((u) => u !== userId);
 
 /** Approved members whose own Mapiles agent code this is. Normally one. */
-async function membersWithCode(db: SupabaseClient, code: string): Promise<string[]> {
+export async function membersWithCode(db: SupabaseClient, code: string): Promise<string[]> {
   const [a, b] = await Promise.all([
     db.from(REFERRALS).select("user_id").eq("application->>mapiles_code", code).in("status", REFERRAL_OK).not("user_id", "is", null).order("created_at").limit(5),
     db.from(CAREERS).select("user_id").eq("application->>mapiles_code", code).in("status", CAREER_OK).not("user_id", "is", null).order("created_at").limit(5),
@@ -50,7 +65,7 @@ export async function findReferrer(db: SupabaseClient, code: unknown): Promise<(
     const listed = [...new Set((await liveProperties()).flatMap((p) => agentCode(p.facts?.source_ref) ?? []))].filter((c) => lastFour(c) === digits);
     if (listed.length === 1) from = listed[0];
   }
-  return { id: data.id, code: tag, agent: from, name: shortName(data.full_name), title: role ? sharerText({ kind: role.kind, title: role.title, agent: from }) : "Referral partner" };
+  return { id: data.id, code: tag, agent: from, name: shortName(data.full_name), title: role ? sharerText({ kind: role.kind, title: role.title, agent: from, license: role.license }) : "Referral partner" };
 }
 
 /** Saves a partner's missing Mapiles code in their approved application. Once saved, only an admin changes it. */
@@ -64,6 +79,23 @@ export async function saveAgentCode(db: SupabaseClient, userId: string, pasted: 
   const { data } = await db.from(table).select("application").eq("id", id).maybeSingle();
   if (!data) return "failed";
   const application = { ...(data.application as Record<string, unknown> | null), [CODE_KEY[role.kind]]: code };
+  const { error } = await db.from(table).update({ application, updated_at: new Date().toISOString() }).eq("id", id);
+  return error ? "failed" : "ok";
+}
+
+/**
+ * An accredited partner's own PRC license, beside the license of Dr. Joliber Mapiles. It shows on their posts only after
+ * an admin checks it with the PRC, so every change takes the check off again. `none` removes it.
+ */
+export async function saveOwnLicense(db: SupabaseClient, userId: string, v: { kind: unknown; no: unknown; until: unknown }): Promise<"ok" | "license" | "failed"> {
+  const role = await recordedRole(db, userId);
+  const [table, id] = (role?.record ?? "").split(":");
+  if (role?.kind !== "accredited" || (table !== REFERRALS && table !== CAREERS)) return "failed";
+  const next = v.kind === LICENSE_ANSWERS.none ? null : ownLicense({ own_license: v.kind, own_prc_no: v.no, own_prc_until: v.until });
+  if (v.kind !== LICENSE_ANSWERS.none && (!next || next.until < new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10))) return "license";
+  const { data } = await db.from(table).select("application").eq("id", id).maybeSingle();
+  if (!data) return "failed";
+  const application = { ...(data.application as Record<string, unknown> | null), own_license: v.kind, own_prc_no: next?.no ?? null, own_prc_until: next?.until ?? null, own_prc_checked: null };
   const { error } = await db.from(table).update({ application, updated_at: new Date().toISOString() }).eq("id", id);
   return error ? "failed" : "ok";
 }

@@ -55,6 +55,7 @@
         { "label": "Refer a property owner", "href": "/real-estate-for-msmes/refer-seller" },
         { "label": "My property requests", "href": "/account/property-requests" },
         { "label": "People I referred (real estate)", "href": "/account/referrals" },
+        { "label": "My buyers (real estate partners)", "href": "/account/buyers" },
         { "label": "Mapiles properties for partners", "href": "/account/mapiles-properties" },
         { "label": "Real estate referral partners", "href": "/real-estate-for-msmes/referral-partner" },
         { "label": "Real estate careers", "href": "/real-estate-for-msmes/careers" }
@@ -230,6 +231,8 @@
     "/get-involved/sponsor-event/applications/[app_id]": "One sponsor's own application and offer; opened from Your sponsor applications on Sponsor an Event (Workshop Pilot Phase 5).",
     "/account/campaigns": "Workshop Pilot campaign builder (Phase 6), behind the campaigns switch; opened from a confirmed sponsor application and Sponsor an Event. Not in menus during the pilot (no menu changes).",
     "/account/campaigns/new": "Step of the campaign builder; opened from My campaigns (/account/campaigns).",
+    "/account/buyers/[id]": "One buyer's details, for the partner that buyer named; opened from My buyers (/account/buyers).",
+    "/real-estate-for-msmes/buyer-details": "The buyer details form; opened from the link a real estate partner sends to a buyer.",
     "/account/campaigns/[id]": "One member's own campaign; opened from My campaigns (/account/campaigns).",
     "/partner-us/signature/batches/[id]": "One toll manufacturer's own batch record; opened from FLAME Signature (/partner-us/signature).",
     "/partner-us/complaints/new": "Starts a complaint; opened from the Complaints page (/partner-us/complaints), which is listed.",

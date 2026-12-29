@@ -2,9 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { getRealEstateAdminSection, humanizeRealEstateField, propertyRequestKind } from "@/lib/real-estate-admin";
-import { KIND_LABEL, PARTNER_TITLES, partnerRole } from "@/lib/real-estate-roles";
+import { KIND_LABEL, LICENSE_KIND, PARTNER_TITLES, licenseShows, ownLicense, partnerRole } from "@/lib/real-estate-roles";
 import { setRealEstateStatus } from "../../actions";
-import { setPartnerKind } from "../referred/actions";
+import { checkLicense, setPartnerKind } from "../referred/actions";
 
 type AdminRow = Record<string, unknown> & {
   id: string;
@@ -69,6 +69,7 @@ export default async function RealEstateAdminList({
       {rows.map((row) => {
         const details = (row[config.dataColumn] ?? {}) as Record<string, unknown>;
         const role = section === "referrals" ? partnerRole([{ answers: details, at: row.created_at }], []) : null;
+        const license = section === "referrals" || section === "careers" ? ownLicense(details) : null;
         return (
           <details key={row.id} className="card p-4">
             <summary className="cursor-pointer list-none">
@@ -117,6 +118,15 @@ export default async function RealEstateAdminList({
                   <label className="block text-sm font-bold">Mapiles agent code<input name="partner_code" defaultValue={role.code ?? ""} maxLength={2000} placeholder="https://mapiles.ai/?ref=12345678" className="input mt-1 w-full" /><span className="mt-1 block text-sm font-normal text-muted">Accredited: their own. Affiliate marketer: the agent who invited them.</span></label>
                   <p className="text-sm text-muted">Check the signed accreditation agreement before choosing accredited.</p>
                   <button className="btn btn-outline w-full">Save kind</button>
+                </form>
+              )}
+              {license && (
+                <form action={checkLicense} className="space-y-2 rounded-xl bg-bg-soft p-4" data-license-check={licenseShows(license) ? "shown" : "waiting"}>
+                  <input type="hidden" name="partner_id" value={row.id} /><input type="hidden" name="section" value={section} /><input type="hidden" name="license_no" value={license.no} />
+                  <p className="text-sm font-bold">Their own PRC license</p>
+                  <p>{LICENSE_KIND[license.kind].replace(/^l/, "L")}<br /><b>No. {license.no}</b>, valid until {license.until}</p>
+                  <p className="text-sm text-muted">{licenseShows(license) ? "Checked. It shows on their posts." : license.checked ? "This date has passed. It does not show on their posts." : "Not checked yet. It does not show on their posts. Check the name and number with the PRC first."}</p>
+                  <button name="license_ok" value={license.checked ? "no" : "yes"} className="btn btn-outline w-full">{license.checked ? "Take the check off" : "I checked it with the PRC"}</button>
                 </form>
               )}
               </div>

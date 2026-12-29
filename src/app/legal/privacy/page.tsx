@@ -13,6 +13,7 @@ const COLLECT: [string, string, string][] = [
   ["Posts, comments, messages, follows, friends, group memberships", "Running the community features you use", "Contract"],
   ["Transaction records and ratings", "Only if you turn on consent 2", "Consent"],
   ["Business documents for vetting", "Only if you turn on consent 4", "Consent"],
+  ["Real estate buyer details you send: age, marital status, work, income and co-borrower", "Helping you find a way to pay for a property. Seen only by the partner named in the form, Mapiles Realty Corporate H and FLAME PH admins, and deleted after 180 days", "Consent"],
   ["Badge and record counts shared with MarketplacePH and NegosyoDepot", "Only if you turn on consent 3", "Consent"],
   ["Alerts from NegosyoDepot: what happened (for example a new quote) and the listing title, never the message", "Showing it in your FLAME PH Inbox and notifying you as you chose in Settings", "Contract (your membership)"],
   ["FLAME POS Plus: whether your points unlock it, and the daily sales summary you turn on (business name, totals, best seller)", "Opening POS Plus extras and sending the summary to your phone or email as you chose in Settings", "Contract (your membership)"],

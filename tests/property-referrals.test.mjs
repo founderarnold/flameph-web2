@@ -42,26 +42,29 @@ test("accredited or affiliate: an admin's choice, then the form, then the newest
 
 test("the notes say what the owner asked for", () => {
   const acc = JSON.stringify(ROLES.ROLE_NOTES.accredited), aff = JSON.stringify(ROLES.ROLE_NOTES.affiliate);
-  for (const w of ["accreditation agreement you signed", "bootcamps", "(PKS)", "referral sales associate, referral manager or referral director", "Not all accredited partners are licensed real estate brokers or licensed real estate salespersons"]) assert.ok(acc.includes(w), w);
-  for (const w of ["affiliate marketing agreement", "freelancer or part-timer", "invited by a Mapiles Realty agent", "Not all affiliate marketers are licensed"]) assert.ok(aff.includes(w), w);
+  for (const w of ["accreditation agreement you signed", "bootcamps", "(PKS)", "referral sales associate, referral manager or referral director", "Some accredited partners are also licensed real estate brokers or licensed real estate salespersons"]) assert.ok(acc.includes(w), w);
+  for (const w of ["affiliate marketing agreement", "freelancer or part-timer", "invited by a Mapiles Realty agent"]) assert.ok(aff.includes(w), w);
   const post = ROLES.postNotes(BROKER).join(" ");
-  for (const w of ["affiliate marketing of Mapiles Realty", "Sample Broker, PRC license no. 0000000", "Not all referral partners are licensed real estate brokers or licensed real estate salespersons"]) assert.ok(post.includes(w), w);
+  for (const w of ["affiliate marketing of Mapiles Realty", "Sample Broker, PRC license no. 0000000", "Some are accredited licensed brokers or licensed salespersons. Others are referral partners or affiliate marketers."]) assert.ok(post.includes(w), w);
+  assert.doesNotMatch(acc + aff + post, /not all|you are not a licensed/i, "owner, 29 Dec 2026");
   assert.ok(ROLES.brokerText(null).startsWith("Dr. Joliber Mapiles") && !/\d/.test(ROLES.brokerText(null)), "a license number is never guessed");
 });
 
 test("the PRC license travels with every shared caption and storefront copy", () => {
   const p = { code: "RE-0001", title: "Shop", property_type: "Office", offer: "lease", price: 1000, price_on: "2026-12-01", province: "Pampanga", city: "Angeles City", area: null, floor_sqm: null, lot_sqm: null, description: "x", facts: {}, photos: [] };
   for (const c of P.propertyCaptions(p, (l) => ROLES.captionNote(BROKER, l))) assert.match(c.text, /affiliate marketing.*PRC license no\. 0000000/s);
+  for (const c of P.propertyCaptions(p, (l) => ROLES.captionNote(BROKER, l))) assert.doesNotMatch(c.text, /not all|hindi lahat/i, "the broker's license is enough in a caption");
   const copy = P.storefrontText(p, { ...BROKER, dhsud_no: "" });
   assert.match(copy, /PRC license no\. 0000000/);
-  assert.match(copy, /affiliate marketing of Mapiles Realty.*Not all referral partners are licensed/);
+  assert.match(copy, /affiliate marketing of Mapiles Realty/);
   const by = { text: ROLES.sharerText({ kind: "affiliate", agent: "12345678" }), agent: "12345678", path: "/real-estate-for-msmes/properties/RE-0001?by=FP-7-5678" };
   assert.match(P.storefrontText(p, { ...BROKER, dhsud_no: "" }, by), /Posted by: FLAME PH affiliate marketer \(from Mapiles agent code ending 5678\)\. Property from Mapiles agent code 12345678\..*https:\/\/www\.flameph\.org\/real-estate-for-msmes\/properties\/RE-0001\?by=FP-7-5678/s);
 });
 
 test("one option on the partner form opens the accreditation questions", async () => {
   const forms = await read("src/lib/forms.ts"), links = await read("src/lib/real-estate-links.ts");
-  assert.equal(forms.match(/showIf: \{ field: "participation", equals: SIGNED_ANSWER \}/g).length, 3);
+  assert.match(forms, /const signed = \{ field: "participation", equals: SIGNED_ANSWER \};/);
+  for (const n of ["partner_title", "partner_team", "mapiles_code", "own_license"]) assert.match(forms, new RegExp(`name: "${n}"[^\\n]*showIf: signed`), n);
   assert.ok(links.includes(`accredited: { participation: "${ROLES.SIGNED_ANSWER}" }`));
 });
 
@@ -106,4 +109,31 @@ test("the preview keeps the partner's code, search engines get the plain address
   assert.match(page, /canonical: propertyPath\(p\.code\)/);
   assert.match(og, /image\/jpeg/);
   assert.match(og, /flameph-logo\.png/);
+});
+
+test("a partner's own license shows only after an admin checked it, and only while it is valid", () => {
+  const a = { own_license: ROLES.LICENSE_ANSWERS.broker, own_prc_no: "0001234", own_prc_until: "2027-06-30" };
+  const l = ROLES.ownLicense(a);
+  assert.deepEqual(l, { kind: "broker", no: "0001234", until: "2027-06-30", checked: null });
+  assert.equal(ROLES.licenseShows(l, "2026-12-29"), false, "typed, not checked");
+  assert.equal(ROLES.licenseShows({ ...l, checked: "2026-12-29" }, "2026-12-29"), true);
+  assert.equal(ROLES.licenseShows({ ...l, checked: "2026-12-29" }, "2027-07-01"), false, "expired");
+  assert.equal(ROLES.ownLicense({ ...a, own_license: ROLES.LICENSE_ANSWERS.none }), null);
+  assert.equal(ROLES.ownLicense({ ...a, own_prc_no: "abc" }), null);
+  const until = "2999-01-01", s = { kind: "accredited", title: "Referral manager", agent: "12345678" };
+  assert.match(ROLES.sharerText({ ...s, license: { ...l, until, checked: "2026-12-29" } }), /accredited with Mapiles Realty, licensed real estate broker, PRC license no\. 0001234 \(agent code 12345678\)/);
+  assert.doesNotMatch(ROLES.sharerText({ ...s, license: { ...l, until } }), /0001234/);
+  assert.match(ROLES.captionNote(BROKER, "en", { ...s, license: { ...l, until, checked: "2026-12-29" } }), /0001234.*Sample Broker, PRC license no\. 0000000/, "always beside the broker's own license");
+});
+
+test("a visitor's question has its own box, reaches the poster, and codes are saved at sign-up", async () => {
+  const [forms, submit, who, ui] = await Promise.all(["src/lib/forms.ts", "src/app/api/submit/route.ts", "src/lib/property-chat-server.ts", "src/components/real-estate/InquireInChat.tsx"].map(read));
+  const q = forms.slice(forms.indexOf('"real-estate-question"'));
+  assert.match(q.slice(0, 1500), /name: "question"[^\n]*type: "textarea"[^\n]*required: true/);
+  assert.match(submit, /tellPoster\(/);
+  const note = await read("src/components/real-estate/ReferredBy.tsx");
+  assert.match(note, /They will see your name, contact details and question/, "the form never says the partner sees less than they do");
+  assert.match(submit, /inviterCode\(/);
+  assert.match(who, /isPropertyPartner|approved/);
+  assert.match(ui, /Send it without an account/);
 });
