@@ -83,7 +83,7 @@ test("the short address on posters opens the real estate pages", async () => {
 
 test("the sender gets the reference number the database made", async () => {
   const [submit, form] = await Promise.all([read("src/app/api/submit/route.ts"), read("src/components/SubmissionForm.tsx")]);
-  assert.match(submit, /select\("reference_number"\)\.eq\("submission_id", saved\.id\)/);
+  assert.match(submit, /select\("id, reference_number"\).eq\("submission_id", saved\.id\)/);
   assert.match(submit, /Reference number: \$\{reference\}/);
   assert.match(form, /Your reference number/);
 });

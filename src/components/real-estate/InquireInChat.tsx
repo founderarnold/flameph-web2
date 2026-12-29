@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { askAboutProperty } from "@/app/account/message-actions";
 import { MSG_ERRORS } from "@/lib/messages";
+import { ReferredBy } from "./ReferredBy";
+import { useReferrer } from "./useReferrer";
 import { TEAM_ERRORS } from "@/lib/team-inbox";
 import { QUESTION_MAX, REPORT_START, propertyPath, quickQuestions, type Offer } from "@/lib/properties";
 
@@ -19,6 +21,7 @@ export function InquireInChat({ code, offer, signedIn }: { code: string; offer: 
   const box = useRef<HTMLTextAreaElement>(null);
   const sendId = useRef("");
   const router = useRouter();
+  const referrer = useReferrer();
 
   useEffect(() => { try { setText(localStorage.getItem(key) ?? ""); } catch { /* private window */ } }, [key]);
   const change = (v: string) => {
@@ -38,7 +41,7 @@ export function InquireInChat({ code, offer, signedIn }: { code: string; offer: 
     setBusy(true); setError("");
     sendId.current ||= crypto.randomUUID(); // the same message sent twice by a weak signal is saved once
     try {
-      const r = await askAboutProperty(code, text, sendId.current);
+      const r = await askAboutProperty(code, text, sendId.current, referrer?.code);
       if (r.ok) {
         try { localStorage.removeItem(key); } catch { /* private window */ }
         router.push(`/messages/${r.chat}`);
@@ -63,6 +66,7 @@ export function InquireInChat({ code, offer, signedIn }: { code: string; offer: 
       </div>
       <label htmlFor="property-question" className="label mt-4">Your question</label>
       <textarea ref={box} id="property-question" value={text} onChange={(e) => change(e.target.value)} rows={3} maxLength={QUESTION_MAX} className="input text-base" aria-describedby="property-question-note" />
+      {referrer && <div className="mt-3"><ReferredBy as="form" /></div>}
       {error && <p role="alert" className="mt-2 font-semibold text-danger">{error}</p>}
       {signedIn ? (
         <button type="submit" disabled={busy} className="btn btn-primary mt-3 min-h-12 w-full">{busy ? "Sending…" : "Send in chat"}</button>

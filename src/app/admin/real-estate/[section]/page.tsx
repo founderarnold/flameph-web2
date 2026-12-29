@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { getRealEstateAdminSection, humanizeRealEstateField, propertyRequestKind } from "@/lib/real-estate-admin";
+import { KIND_LABEL, PARTNER_TITLES, partnerRole } from "@/lib/real-estate-roles";
 import { setRealEstateStatus } from "../../actions";
+import { setPartnerKind } from "../referred/actions";
 
 type AdminRow = Record<string, unknown> & {
   id: string;
@@ -65,6 +67,7 @@ export default async function RealEstateAdminList({
       {!error && rows.length === 0 && <div className="card p-6 text-muted">No {config.label.toLowerCase()} found.</div>}
       {rows.map((row) => {
         const details = (row[config.dataColumn] ?? {}) as Record<string, unknown>;
+        const role = section === "referrals" ? partnerRole([{ answers: details, at: row.created_at }], []) : null;
         return (
           <details key={row.id} className="card p-4">
             <summary className="cursor-pointer list-none">
@@ -92,6 +95,7 @@ export default async function RealEstateAdminList({
                   </div>
                 ))}
               </dl>
+              <div className="space-y-3">
               <form action={setRealEstateStatus} className="h-fit rounded-xl bg-bg-soft p-4">
                 <input type="hidden" name="id" value={row.id} />
                 <input type="hidden" name="section" value={section} />
@@ -101,6 +105,19 @@ export default async function RealEstateAdminList({
                 </select>
                 <button className="btn btn-primary mt-3 w-full">Save status</button>
               </form>
+              {role && (
+                <form action={setPartnerKind} className="space-y-2 rounded-xl bg-bg-soft p-4" data-partner-kind={role.kind}>
+                  <input type="hidden" name="partner_id" value={row.id} />
+                  <label className="block text-sm font-bold">Kind of partner
+                    <select name="partner_kind" defaultValue={role.kind} className="input mt-1 w-full"><option value="affiliate">{KIND_LABEL.affiliate}</option><option value="accredited">{KIND_LABEL.accredited}</option></select></label>
+                  <label className="block text-sm font-bold">Position (accredited only)
+                    <select name="partner_title" defaultValue={role.title ?? ""} className="input mt-1 w-full"><option value="">Not set</option>{PARTNER_TITLES.map((t) => <option key={t}>{t}</option>)}</select></label>
+                  <label className="block text-sm font-bold">Mapiles team (accredited only)<input name="partner_team" defaultValue={role.team ?? ""} maxLength={120} className="input mt-1 w-full" /></label>
+                  <p className="text-sm text-muted">Check the signed accreditation agreement before choosing accredited.</p>
+                  <button className="btn btn-outline w-full">Save kind</button>
+                </form>
+              )}
+              </div>
             </div>
           </details>
         );

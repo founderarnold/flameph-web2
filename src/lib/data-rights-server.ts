@@ -38,6 +38,8 @@ const PARTS: Q[] = [
   { label: "rewards_redeemed", table: "reward_redemptions", column: "user_id" },
   { label: "share_links", table: "share_links", column: "member_id", select: "token, campaign_id, created_at" },
   { label: "share_link_opens", table: "share_link_opens", column: "member_id", select: "kind, ref, day, opens" },
+  { label: "property_referrals_made", table: "property_referrals", column: "referrer_id", select: "who, source, property_code, result, ask, answer, created_at" },
+  { label: "property_questions_from_a_partner_link", table: "property_referrals", column: "client_id", select: "source, property_code, created_at" },
   { label: "milestones", table: "member_milestones", column: "user_id" },
   { label: "notifications", table: "member_notifications", column: "user_id" },
   { label: "ai_conversations", table: "ai_conversations", column: "user_id" },

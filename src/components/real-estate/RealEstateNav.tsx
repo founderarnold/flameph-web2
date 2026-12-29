@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ReferredBy } from "./ReferredBy";
 
 const LINKS = [
   { href: "/real-estate-for-msmes", label: "Overview" },
@@ -14,6 +15,7 @@ const LINKS = [
 export function RealEstateNav() {
   const pathname = usePathname();
   return (
+    <>
     <nav aria-label="Real Estate for MSMEs" className="border-b border-line bg-bg-soft">
       <div className="container-x flex justify-between gap-1 py-2 sm:justify-start">
         {LINKS.map((link) => {
@@ -27,5 +29,7 @@ export function RealEstateNav() {
         })}
       </div>
     </nav>
+    <ReferredBy as="strip" />
+    </>
   );
 }

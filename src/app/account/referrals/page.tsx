@@ -1,0 +1,114 @@
+import Link from "next/link";
+import { EmptyState } from "@/components/ui";
+import { BothRoles, MyRoleNotes } from "@/components/real-estate/PartnerRoleNotes";
+import { ShareAction } from "@/components/share/ShareAction";
+import { requireUser } from "@/lib/auth";
+import { PROPERTIES_PATH, dayText, manilaToday, partnerReady, propertyPath } from "@/lib/properties";
+import { getPartner, isPropertyPartner } from "@/lib/properties-server";
+import { ASK_MAX, COUNT_DAYS, LINK_DAYS, PROGRESS, RESULT_TEXT, SOURCE_TEXT, withReferrer } from "@/lib/property-referral";
+import { getAgreement, myReferrals, partnerRoleOf, type MyReferral } from "@/lib/property-referral-server";
+import { captionNote } from "@/lib/real-estate-roles";
+import { ORG } from "@/lib/site";
+import { createAdminClient } from "@/lib/supabase/server";
+import { askToCheck } from "./actions";
+
+export const metadata = { title: "People I referred", robots: { index: false } };
+
+const LINKS = [
+  { path: PROPERTIES_PATH, title: "Properties for lease and sale", text: "For anyone who wants to look around.", tl: "Naghahanap ka ba ng pwesto o property? Tingnan ang mga property ng Mapiles Realty Corporate H.", en: "Looking for a place or a property? See the properties of Mapiles Realty Corporate H." },
+  { path: "/real-estate-for-msmes/find-property", title: "Someone who needs a property", text: "They send what they are looking for.", tl: "Naghahanap ka ba ng pwesto o property? Sabihin mo lang dito ang kailangan mo at may specialist na tutulong.", en: "Need a place or a property? Say what you need here and a specialist will help." },
+  { path: "/real-estate-for-msmes/sell-property", title: "Someone who wants to sell or lease out", text: "The owner sends the property details.", tl: "May property ka bang ibebenta o ipapaupa? Ipadala dito ang detalye at may specialist na tatawag sa iyo.", en: "Have a property to sell or lease out? Send the details here and a specialist will call you." },
+];
+const TONE = { counted: "bg-ok-soft text-ok", earlier: "bg-warn-soft text-warn", removed: "bg-bg-soft text-muted" } as const;
+const DONE: Record<string, string> = { asked: "Sent. Our team will check it and answer here." };
+const ERR: Record<string, string> = { empty: "Please write what we should check.", failed: "That didn't send. Please try again." };
+
+/** One person: first name, what they need, the progress in plain words, and a way to ask when the record looks wrong. */
+function Person({ r }: { r: MyReferral }) {
+  return (
+    <li className="card p-4" data-referral={r.result}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0"><p className="text-lg font-bold [overflow-wrap:anywhere]">{r.name}</p><p className="text-sm text-muted">{r.who === "buyer" ? "Looking for a property" : "Selling or leasing out"} · {SOURCE_TEXT[r.source]}</p></div>
+        <span className={`rounded-full px-3 py-1 text-sm font-semibold ${TONE[r.result]}`}>{RESULT_TEXT[r.result].text}</span>
+      </div>
+      <p className="mt-2">Progress: <b>{PROGRESS[r.status] ?? "In progress"}</b></p>
+      <p className="text-sm text-muted">{dayText(manilaToday(new Date(r.at)))}{r.property && <> · <Link href={propertyPath(r.property)} className="font-semibold text-primary underline">{r.property}</Link></>}</p>
+      {RESULT_TEXT[r.result].why && <p className="mt-2 text-[15px]">{RESULT_TEXT[r.result].why}</p>}
+      {r.answer && <p className="mt-2 rounded-xl bg-bg-soft p-3 text-[15px] [overflow-wrap:anywhere]"><b>Our answer:</b> {r.answer}</p>}
+      {r.result !== "counted" && !r.answer && (r.asked ? <p className="mt-2 text-[15px] font-semibold">You asked us to check this. We will answer here.</p> : (
+        <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary underline">I think this is wrong</summary>
+          <form action={askToCheck} className="space-y-2 pb-1"><input type="hidden" name="referral" value={r.id} />
+            <label className="label block">What should we check?<textarea name="ask" required rows={3} maxLength={ASK_MAX} className="input mt-1 w-full text-base" placeholder="Example: I introduced this person at the seminar on 3 December." /></label>
+            <button className="btn btn-outline min-h-12 w-full sm:w-auto">Ask our team to check</button></form></details>
+      ))}
+    </li>
+  );
+}
+
+/** For real estate partners: who they are here, their links, and the people they referred. Tracking only, no money. */
+export default async function Referrals({ searchParams }: { searchParams: Promise<{ done?: string; err?: string }> }) {
+  const [{ supabase, user }, sp] = await Promise.all([requireUser("/account/referrals"), searchParams]);
+  const db = createAdminClient();
+  const [allowed, role, list, agreement, partner, { data: me }] = await Promise.all([
+    db ? isPropertyPartner(db, user.id) : false, db ? partnerRoleOf(db, user.id) : null, db ? myReferrals(db, user.id) : null, db ? getAgreement(db) : null,
+    getPartner(), supabase.from("profiles").select("member_code").eq("id", user.id).maybeSingle(),
+  ]);
+  const code = me?.member_code as string | undefined;
+  const ready = partnerReady(partner, manilaToday());
+  const counted = (list ?? []).filter((r) => r.result === "counted");
+  return (
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-3xl font-extrabold text-primary">People I referred</h1>
+        <p className="mt-2 text-muted">Buyers and property owners you introduced to Mapiles Realty Corporate H, and how far each one is.</p>
+      </div>
+      {sp.done && DONE[sp.done] && <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">{DONE[sp.done]}</p>}
+      {sp.err && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 font-semibold">{ERR[sp.err] ?? ERR.failed}</p>}
+
+      {!allowed && <EmptyState title="Your partner links open after approval." text="Apply as a referral partner first. Once you are approved, your own links show here and the people who use them are recorded to you." cta={{ href: "/real-estate-for-msmes/referral-partner", label: "Apply as a referral partner" }} />}
+      {allowed && (role ? <MyRoleNotes role={role} agreement={agreement} /> : <section aria-label="The two kinds of partners"><BothRoles /></section>)}
+
+      {allowed && (
+        <section aria-labelledby="my-links"><h2 id="my-links" className="text-xl font-extrabold text-primary">Your partner links</h2>
+          {code ? (
+            <>
+              <p className="mt-1 text-muted">Whoever sends a request or a question after opening your link is recorded to you. The Share button on each <Link href={PROPERTIES_PATH} className="font-semibold text-primary underline">property</Link> uses your link too.</p>
+              <ul className="mt-3 space-y-3">{LINKS.map((l) => (
+                <li key={l.path} className="card p-4" data-partner-link>
+                  <h3 className="font-bold">{l.title}</h3><p className="text-sm text-muted">{l.text}</p>
+                  <p className="mt-2 select-all rounded-lg bg-bg-soft px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]">{ORG.url.replace(/^https:\/\//, "")}{withReferrer(l.path, code)}</p>
+                  <div className="mt-3"><ShareAction url={`${ORG.url}${withReferrer(l.path, code)}`} title={l.title} heading={l.title} className="btn btn-primary min-h-12 w-full sm:w-auto"
+                    captions={[{ lang: "tl", text: ready ? `${l.tl}\n\n${captionNote(partner, "tl")}` : l.tl }, { lang: "en", text: ready ? `${l.en}\n\n${captionNote(partner, "en")}` : l.en }]} /></div>
+                </li>
+              ))}</ul>
+              <p className="mt-3">Does the owner prefer that you send it? <Link href="/real-estate-for-msmes/refer-seller" className="inline-flex min-h-11 items-center font-bold text-primary underline">Refer a property owner</Link></p>
+            </>
+          ) : <p className="mt-2 text-muted">Your member code is not ready yet. Open <Link href="/account" className="font-semibold text-primary underline">My account</Link> once, then come back.</p>}
+        </section>
+      )}
+
+      {(allowed || (list?.length ?? 0) > 0) && (
+        <section aria-labelledby="people"><h2 id="people" className="text-xl font-extrabold text-primary">People</h2>
+          {list === null ? <p className="card mt-3 p-4">Recording starts soon. Your links already work, and each request already says who referred it.</p>
+            : list.length === 0 ? <p className="card mt-3 p-4 text-muted">No one yet. Share a link above to start.</p> : (
+              <>
+                <dl className="mt-3 grid grid-cols-2 gap-3">{([["Buyers and tenants", "buyer"], ["Property owners", "seller"]] as const).map(([label, who]) => (
+                  <div key={who} className="card flex flex-col-reverse justify-end p-3"><dt className="text-sm text-muted">{label} recorded to you</dt><dd className="text-3xl font-extrabold tabular-nums text-primary">{counted.filter((r) => r.who === who).length}</dd></div>
+                ))}</dl>
+                <ul className="mt-3 space-y-3">{list.map((r) => <Person key={r.id} r={r} />)}</ul>
+              </>
+            )}
+        </section>
+      )}
+
+      <section aria-labelledby="how" className="rounded-2xl bg-bg-soft p-4 text-[15px]"><h2 id="how" className="font-extrabold">How it is recorded</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>The first introduction of a person counts for {COUNT_DAYS} days.</li>
+          <li>Your link is remembered for {LINK_DAYS} days on the phone or computer that opened it.</li>
+          <li>The person sees your name before they send, and can remove it.</li>
+          <li>You see a first name and the progress only, never their number, budget or messages.</li>
+          <li>This page records introductions only. It does not show or promise any pay.</li>
+        </ul></section>
+    </div>
+  );
+}

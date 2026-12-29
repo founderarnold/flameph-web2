@@ -25,6 +25,7 @@ const CAREER_CHOICES: Record<string, Record<string, string>> = {
 
 const PARTNER_CHOICES: Record<string, Record<string, string>> = {
   "part-time": { participation: "Part-time or freelance referral partner only" },
+  accredited: { participation: "I already signed an accreditation agreement with Mapiles Realty" },
 };
 
 const pick = (from: Record<string, Record<string, string>>, key: unknown) =>

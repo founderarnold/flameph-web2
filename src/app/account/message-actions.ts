@@ -17,6 +17,7 @@ import { thankYouText } from "@/lib/share-kit";
 import { ORG } from "@/lib/site";
 import { PROPERTIES_PATH, QUESTION_MAX, inquiryText, propertyPath } from "@/lib/properties";
 import { getPartner, propertyByCode } from "@/lib/properties-server";
+import { findReferrer, recordReferral } from "@/lib/property-referral-server";
 
 // Member-to-member messages. Every rule is enforced by the database (0021); these only ask and send the member back.
 
@@ -239,7 +240,7 @@ export async function sendThanks(key: string): Promise<{ ok: true; chat: string 
  * question with the property's number and link. `clientId` is made once per message, so a double tap sends it once.
  * New accounts can't send links on their first day; their question goes without the link, and still names the property.
  */
-export async function askAboutProperty(code: string, question: string, clientId: string): Promise<{ ok: true; chat: string } | { ok: false; code: string }> {
+export async function askAboutProperty(code: string, question: string, clientId: string, by?: string): Promise<{ ok: true; chat: string } | { ok: false; code: string }> {
   const p = await propertyByCode(String(code ?? "").slice(0, 12));
   const { supabase, user } = await requireUser(p ? `${propertyPath(p.code)}#ask` : PROPERTIES_PATH);
   const cid = uuid(String(clientId ?? "").slice(0, 40));
@@ -261,5 +262,12 @@ export async function askAboutProperty(code: string, question: string, clientId:
   if (sent?.code === "23505") return { ok: true, chat: conv };
   if (sent) return { ok: false, code: msgErrorCode(sent.message) };
   tellOther(supabase, user.id, conv, body);
+  // Came from a partner's link (0084): record who introduced this member. One row per member and property.
+  const admin = by ? createAdminClient() : null;
+  const from = admin ? await findReferrer(admin, by) : null;
+  if (admin && from && from.id !== user.id) {
+    const { data: me } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+    await recordReferral(admin, { referrer: from.id, source: "chat", client: user.id, property: p.code, clientName: me?.full_name });
+  }
   return { ok: true, chat: conv };
 }

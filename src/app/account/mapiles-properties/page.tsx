@@ -2,6 +2,8 @@ import Link from "next/link";
 import { EmptyState } from "@/components/ui";
 import { CopyToStorefront } from "@/components/real-estate/CopyToStorefront";
 import { MapilesLinkBox } from "@/components/real-estate/MapilesLinkBox";
+import { MyRoleNotes } from "@/components/real-estate/PartnerRoleNotes";
+import { getAgreement, partnerRoleOf } from "@/lib/property-referral-server";
 import { requireUser } from "@/lib/auth";
 import { mediaUrl } from "@/lib/content";
 import { mapilesLink } from "@/lib/mapiles-link";
@@ -34,9 +36,10 @@ export default async function MapilesProperties({ searchParams }: { searchParams
       </div>
     );
   }
-  const [partner, live, { data }] = await Promise.all([
+  const [partner, live, { data }, role, agreement] = await Promise.all([
     getPartner(), liveProperties(),
     db.from("property_listings").select("id, code, title, status, photos").eq("created_by", user.id).order("created_at", { ascending: false }).limit(50),
+    partnerRoleOf(db, user.id), getAgreement(db),
   ]);
   const mine = ((data ?? []) as Mine[]).filter((p) => p.status !== "live");
   const err = sp.err === "twice" ? "That property was already copied. If it is not in the list below yet, it is waiting for our check." : sp.err ? PROPERTY_PROBLEMS[sp.err] ?? PROPERTY_PROBLEMS.failed : null;
@@ -45,6 +48,7 @@ export default async function MapilesProperties({ searchParams }: { searchParams
       <div>
         <h1 className="text-3xl font-extrabold text-primary">Mapiles properties for partners</h1>
         <p className="mt-2 text-muted">Copy a property from mapiles.ai to flameph.org, then to your own MarketplacePH storefront. No retyping.</p>
+        <Link href="/account/referrals" className="inline-flex min-h-11 items-center font-bold text-primary underline">My partner links and people I referred</Link>
       </div>
       {err && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 font-semibold">{err}</p>}
       {sp.done && PROPERTY_CODE.test(sp.done) && <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">Copied as {sp.done}. Our team checks it with Mapiles first, then it shows on the website and in the list below.</p>}
@@ -59,6 +63,8 @@ export default async function MapilesProperties({ searchParams }: { searchParams
           ))}</ul>
         </section>
       )}
+
+      {role && <MyRoleNotes role={role} agreement={agreement} />}
 
       <section aria-labelledby="live"><h2 id="live" className="text-xl font-extrabold text-primary">Copy to your MarketplacePH storefront</h2>
         {live.length === 0 ? <p className="card mt-3 p-4 text-muted">No properties are on the website yet. They show here as soon as our team posts them.</p> : (

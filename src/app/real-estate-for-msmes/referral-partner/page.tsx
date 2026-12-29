@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
+import { BothRoles } from "@/components/real-estate/PartnerRoleNotes";
 import { RealEstatePartnerNote } from "@/components/real-estate/RealEstatePartnerNote";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
@@ -25,6 +26,7 @@ export default async function ReferralPartnerPage({ searchParams }: { searchPara
           <div className="card border-flame p-6"><h3 className="text-xl font-extrabold text-flame-strong">Not automatically authorized</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-muted"><li>Do not represent yourself as a broker, agent, or accredited salesperson.</li><li>Do not promise price, returns, approval, availability, or income.</li><li>Do not collect confidential client data without consent.</li><li>Do not negotiate or perform regulated acts without proper authority.</li></ul></div>
         </div>
       </Section>
+      <Section title="Which one are you?" intro="There are two kinds of real estate partners on flameph.org. What you can earn, and who explains it, depends on which one you are." className="!pt-0"><BothRoles /></Section>
       <Section title="Referral pathway" intro="Orientation, review, and approval come before active participation.">
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {["Apply", "Attend orientation", "Complete requirements", "Receive approval if qualified", "Submit consented referrals"].map((step, index) => <li key={step} className="card p-4 text-center"><span className="font-extrabold text-primary">{index + 1}</span><p className="mt-2 font-bold">{step}</p></li>)}

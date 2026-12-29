@@ -48,6 +48,8 @@ export default async function MyPropertyRequests() {
                   <span className={`rounded-full px-3 py-1 text-sm font-semibold ${TONE[r.status.tone]}`}>{r.status.text}</span>
                 </div>
                 {(r.group === "referrals" || r.group === "careers") && r.status.tone === "ok" && <Link href="/account/mapiles-properties" className="inline-flex min-h-11 items-center font-bold text-primary underline">Copy Mapiles properties to my storefront</Link>}
+                {(r.group === "referrals" || r.group === "careers") && r.status.tone === "ok" && <Link href="/account/referrals" className="flex min-h-11 items-center font-bold text-primary underline">My partner links, notes and people I referred</Link>}
+                {r.group === "refer_seller" && <Link href="/account/referrals" className="flex min-h-11 items-center font-bold text-primary underline">See everyone I referred</Link>}
                 {r.summary && <p className="mt-1 [overflow-wrap:anywhere]">{r.summary}</p>}
                 {r.status.step !== null && (
                   <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label="Progress">

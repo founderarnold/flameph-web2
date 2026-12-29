@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { mediaUrl } from "@/lib/content";
 import { photoData } from "@/lib/og-photo";
 import { OFFERS, priceText } from "@/lib/properties";
-import { propertyByCode } from "@/lib/properties-server";
+import { getPartner, propertyByCode } from "@/lib/properties-server";
 
 export const runtime = "nodejs";
 export const size = { width: 1200, height: 630 };
@@ -15,6 +15,7 @@ const plain = (s: string) => s.replace(/₱/g, "PHP ").replace(/[\p{Extended_Pic
 /** The chat preview picture of a property link: its first photo, price, title and city. */
 export default async function PropertyPreview({ params }: { params: Promise<{ code: string }> }) {
   const p = await propertyByCode((await params).code);
+  const partner = p ? await getPartner() : null;
   const photo = p ? await photoData(mediaUrl(p.photos[0])) : null;
   const img = new ImageResponse(
     (
@@ -28,7 +29,10 @@ export default async function PropertyPreview({ params }: { params: Promise<{ co
             <div style={{ display: "flex", fontSize: (p?.title.length ?? 0) > 50 ? 34 : 42, fontWeight: 700, color: "#111", lineHeight: 1.15 }}>{plain(p?.title ?? "Properties for your business")}</div>
             {p && <div style={{ display: "flex", fontSize: 28, color: "#444" }}>{plain(`${p.city}, ${p.province}`)}</div>}
           </div>
-          <div style={{ display: "flex", fontSize: 24, color: "#555" }}>Mapiles Realty Corporate H</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 22, color: "#555" }}>
+            <div style={{ display: "flex" }}>Mapiles Realty Corporate H</div>
+            {partner?.prc_no && <div style={{ display: "flex" }}>{plain(`Licensed broker: ${partner.broker_name}, PRC no. ${partner.prc_no}`)}</div>}
+          </div>
         </div>
       </div>
     ),
