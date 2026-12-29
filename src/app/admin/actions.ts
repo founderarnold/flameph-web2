@@ -10,6 +10,8 @@ import { adminContext } from "@/lib/admin/guard";
 import { isTier, paidUntilFromForm } from "@/lib/paid-calls";
 import { pilotSettings } from "@/lib/workshops";
 import { getAdminTable, PK, type AdminField } from "@/lib/admin/config";
+import { tellReferrer } from "@/lib/property-referral-server";
+import { PROGRESS } from "@/lib/property-referral";
 import { REQUEST_TITLE, requestGroup, requestStatus } from "@/lib/property-requests";
 import { getRealEstateAdminSection } from "@/lib/real-estate-admin";
 import { autoReviewWaiting } from "@/lib/listing-auto-review";
@@ -169,6 +171,7 @@ export async function setRealEstateStatus(fd: FormData) {
       email: { subject: `Your FLAME PH property request: ${now}`, text },
     }, ctx.user.id);
   }
+  if (!result.error && section === "properties" && row && PROGRESS[String(row.status)] !== PROGRESS[status]) await tellReferrer(ctx.db, id, PROGRESS[status] ?? "In progress", ctx.user.id);
   revalidatePath("/admin");
   revalidatePath("/admin/real-estate");
   revalidatePath(`/admin/real-estate/${section}`);

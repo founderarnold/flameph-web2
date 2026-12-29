@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
+import { ROLE_NOTES } from "@/lib/real-estate-roles";
 import { RealEstatePartnerNote } from "@/components/real-estate/RealEstatePartnerNote";
 import { RealEstateNav } from "@/components/real-estate/RealEstateNav";
 import { SubmissionForm } from "@/components/SubmissionForm";
@@ -34,6 +35,9 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {["Initial screening", "Interview or orientation if required", "Training and document verification", "Appropriate agreement and accreditation before activation"].map((step, index) => <li key={step} className="card p-4"><span className="font-extrabold text-flame-strong">Step {index + 1}</span><p className="mt-2 font-bold">{step}</p></li>)}
         </ol>
+      </Section>
+      <Section title="If you sign the accreditation agreement" className="!pt-0">
+        <dl className="grid gap-4 lg:grid-cols-2" data-accredited-notes>{ROLE_NOTES.accredited.notes.map((n) => <div key={n.title} className="card p-5"><dt className="font-extrabold text-primary">{n.title}</dt><dd className="mt-2 text-muted">{n.text}</dd></div>)}</dl>
       </Section>
       <Section id="apply" className="scroll-mt-20 !pt-0"><div className="mx-auto max-w-3xl"><RealEstatePartnerNote who="career" /><SubmissionForm def={FORMS["real-estate-career"]} context={{ source: "Real Estate for MSMEs — Careers" }} defaults={defaults} {...member} /></div></Section>
       <Section className="!pt-0"><RealEstateDisclaimer /><p className="mt-6 text-center"><span className="text-muted">Need property instead? </span><Link className="inline-flex min-h-11 items-center font-bold text-primary underline" href="/real-estate-for-msmes/find-property">Submit a property requirement</Link></p></Section>

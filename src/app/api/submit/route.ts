@@ -8,6 +8,8 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { REAL_ESTATE_REFERENCE_TABLES } from "@/lib/real-estate-admin";
 import { PROPERTY_CODE } from "@/lib/properties";
+import { findReferrer, recordReferral } from "@/lib/property-referral-server";
+import { shortName } from "@/lib/property-referral";
 import { RE_PARTNER } from "@/lib/real-estate-partner";
 import { refreshMemberShell } from "@/lib/member-shell-cache";
 
@@ -68,25 +70,36 @@ export async function POST(req: Request) {
 
   const { name, email, mobile, ...rest } = clean;
   const savedType = def.saveAs ?? def.type;
+  // Real estate referral tracking (0084): a signed-in member who refers an owner, or the approved partner whose link was opened.
+  let referredBy: { id: string; name: string; code: string } | null = null;
+  if (savedType === "real-estate-property") {
+    if (def.kind === "refer_seller" && userId) {
+      const { data: me } = await admin.from("profiles").select("full_name, member_code").eq("id", userId).maybeSingle();
+      referredBy = { id: userId, name: shortName(me?.full_name), code: me?.member_code ?? "" };
+    } else if (def.kind !== "refer_seller") {
+      const from = await findReferrer(admin, body.context?.by);
+      if (from && from.id !== userId) referredBy = from;
+    }
+  }
   const { data: saved, error } = await admin.from("submissions").insert({
     type: savedType, name: name ?? null, email: email ?? null, mobile: mobile ?? null,
-    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...(def.notificationAudience === "real-estate" ? { handled_by: RE_PARTNER } : {}), ...(property ? { property } : {}), ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
+    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...(def.notificationAudience === "real-estate" ? { handled_by: RE_PARTNER } : {}), ...(property ? { property } : {}), ...(referredBy ? { referred_by: `${referredBy.name} (${referredBy.code})` } : {}), ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
   }).select("id").single();
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page
 
   // Real estate forms get a reference number from the database. The form is already saved, so a failed read only leaves it out.
   const refTable = REAL_ESTATE_REFERENCE_TABLES[savedType];
-  const reference: string | null = refTable
-    ? (await admin.from(refTable).select("reference_number").eq("submission_id", saved.id).maybeSingle()).data?.reference_number ?? null
-    : null;
+  const record = refTable ? (await admin.from(refTable).select("id, reference_number").eq("submission_id", saved.id).maybeSingle()).data : null;
+  const reference: string | null = record?.reference_number ?? null;
+  if (referredBy && record?.id) await recordReferral(admin, { referrer: referredBy.id, source: def.kind === "refer_seller" ? "form" : "link", inquiry: record.id, property, clientName: name });
 
   if (def.type === "event-registration" && eventId && supabase) {
     // Same seat rules as the event cards: verified account, no double booking, waitlist when full (0045).
     await supabase.rpc("event_take_seat", { p_event: eventId });
   }
 
-  const lines = Object.entries({ ...clean, ...(property ? { property } : {}) }).map(([k, v]) => `${k}: ${v}`).join("\n");
+  const lines = Object.entries({ ...clean, ...(property ? { property } : {}), ...(referredBy ? { referred_by: `${referredBy.name} (${referredBy.code})` } : {}) }).map(([k, v]) => `${k}: ${v}`).join("\n");
   await sendEmail({
     to: def.notificationAudience === "real-estate" ? REAL_ESTATE_NOTIFY_TO : NOTIFY_TO,
     cc: def.partnership ? [PARTNER_CC] : undefined,

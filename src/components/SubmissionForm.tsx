@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MULTI_SEPARATOR, type FormDef } from "@/lib/forms";
 import { Turnstile } from "@/components/Turnstile";
+import { ReferredBy } from "@/components/real-estate/ReferredBy";
+import { useReferrer } from "@/components/real-estate/useReferrer";
 
 /** Renders any form from lib/forms. Drafts are saved locally so a dropped connection doesn't lose typing. */
 /** `prefill` fills text boxes with what a signed-in member already told us; `track` is where they follow it; `loginHref` invites visitors to log in first. */
@@ -11,13 +13,16 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
   const key = `flameph-draft:${def.type}:${context?.event_id ?? ""}`;
   const formRef = useRef<HTMLFormElement>(null);
   const moreRef = useRef<HTMLDetailsElement>(null);
+  // Property requests carry the partner whose link brought the visitor (0084), shown above the send button.
+  const referrer = useReferrer();
+  const referable = def.type === "real-estate-property" || def.type === "real-estate-seller";
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Answers that decide whether a follow-up field (showIf) is shown.
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>(defaults ?? {});
   const readAnswers = () => {
     if (!formRef.current) return;
     const fd = new FormData(formRef.current);
@@ -82,7 +87,7 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
       const res = await fetch("/api/submit", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: def.type, data, context: { ...context, turnstileToken } }),
+        body: JSON.stringify({ type: def.type, data, context: { ...context, turnstileToken, ...(referable && referrer ? { by: referrer.code } : {}) } }),
       });
       const json = await res.json().catch(() => ({}));
       setTurnstileReset((n) => n + 1);
@@ -190,6 +195,7 @@ export function SubmissionForm({ def, context, title, compact = false, doneHref,
         )}
         {firstMore && visible.filter((f) => !f.more && !before.includes(f)).map(renderField)}
       </div>
+      {referable && <ReferredBy as="form" />}
       {/* Honeypot: hidden from people, filled by bots */}
       <div className="hidden" aria-hidden><label>Website<input type="text" name="website" tabIndex={-1} autoComplete="off" /></label></div>
       <label className="flex min-h-11 items-start gap-2 py-1 text-[15px]">

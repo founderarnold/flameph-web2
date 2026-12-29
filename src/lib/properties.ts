@@ -83,9 +83,10 @@ export const REPORT_START = "I think something here is wrong or outdated: ";
 export const inquiryText = (question: string, p: Pick<Property, "code" | "title">, url?: string) =>
   `About ${p.code}, ${p.title}\n\n${question.trim()}${url ? `\n\n${url}` : ""}`;
 
-export const propertyCaptions = (p: Property) => [
-  { lang: "tl" as const, text: `Baka ito na ang hinahanap mong pwesto: ${p.title}, ${p.city}. ${OFFERS[p.offer]}, ${priceText(p)}. Tingnan ang photos at magtanong sa Mapiles Realty Corporate H:` },
-  { lang: "en" as const, text: `This might be the place you are looking for: ${p.title}, ${p.city}. ${OFFERS[p.offer]}, ${priceText(p)}. See the photos and ask Mapiles Realty Corporate H:` },
+/** With the broker's recorded details, each caption also carries the affiliate marketing note and the PRC license. */
+export const propertyCaptions = (p: Property, note?: (lang: "tl" | "en") => string) => [
+  { lang: "tl" as const, text: `Baka ito na ang hinahanap mong pwesto: ${p.title}, ${p.city}. ${OFFERS[p.offer]}, ${priceText(p)}. Tingnan ang photos at magtanong sa Mapiles Realty Corporate H.${note ? `\n\n${note("tl")}` : ""}` },
+  { lang: "en" as const, text: `This might be the place you are looking for: ${p.title}, ${p.city}. ${OFFERS[p.offer]}, ${priceText(p)}. See the photos and ask Mapiles Realty Corporate H.${note ? `\n\n${note("en")}` : ""}` },
 ];
 
 // ---- Broker details (settings row "real_estate_partner") ----------------------------------------------------------
@@ -128,6 +129,7 @@ export function storefrontText(p: Omit<Property, "id" | "photos" | "status" | "c
   ].filter(Boolean).join("\n");
   const end = [
     `Handled by Mapiles Realty Corporate H. Licensed broker: ${partner.broker_name}, PRC license no. ${partner.prc_no}${partner.dhsud_no ? `, DHSUD registration no. ${partner.dhsud_no}` : ""}.`,
+    "This post is for affiliate marketing of Mapiles Realty. The person who posted it is a referral partner, not a licensed real estate broker or a licensed real estate salesperson.",
     "Never pay a reservation or deposit before you visit and see the papers.",
     `Full details: https://www.flameph.org${propertyPath(p.code)}`,
   ].join("\n");

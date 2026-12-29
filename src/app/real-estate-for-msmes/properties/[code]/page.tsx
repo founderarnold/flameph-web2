@@ -13,6 +13,8 @@ import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/content";
 import { OFFERS, PROPERTIES_PATH, PROPERTY_FACTS, dayText, needsCheck, placeText, priceText, propertyCaptions, propertyPath, sqm } from "@/lib/properties";
 import { getPartner, isPropertyPartner, liveProperties, propertyByCode } from "@/lib/properties-server";
+import { withReferrer } from "@/lib/property-referral";
+import { captionNote } from "@/lib/real-estate-roles";
 import { PROPERTY_FORM_PATH } from "@/lib/real-estate-links";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -39,6 +41,10 @@ export default async function PropertyPage({ params }: Props) {
   const old = needsCheck(p.checked_on);
   const db = user && !gone ? createAdminClient() : null;
   const canCopy = db && user ? await isPropertyPartner(db, user.id) : false;
+  // An approved partner shares their own link, so the person who opens it is recorded to them (0084).
+  const { data: me } = canCopy && db && user ? await db.from("profiles").select("member_code").eq("id", user.id).maybeSingle() : { data: null };
+  const sharePath = withReferrer(propertyPath(p.code), me?.member_code);
+  const captions = propertyCaptions(p, (lang) => captionNote(partner, lang));
   const others = live.filter((x) => x.code !== p.code).sort((a, b) => Number(b.property_type === p.property_type) - Number(a.property_type === p.property_type)).slice(0, 3);
   const facts: [string, string][] = [
     ["Kind of property", p.property_type],
@@ -90,7 +96,7 @@ export default async function PropertyPage({ params }: Props) {
             {!gone && (
               <div className="sticky bottom-[var(--bottom-bar)] z-20 -mx-4 mt-5 flex gap-2 border-t border-line bg-bg/95 px-4 py-2 backdrop-blur sm:mx-0 lg:hidden" data-property-bar>
                 <Link href={ask} className="btn btn-primary min-h-12 flex-1">Inquire in chat</Link>
-                {share && <ShareAction path={propertyPath(p.code)} title={p.title} captions={propertyCaptions(p)} heading="Share this property" className="btn btn-outline min-h-12 flex-1" />}
+                {share && <ShareAction path={sharePath} title={p.title} captions={captions} heading="Share this property" className="btn btn-outline min-h-12 flex-1" />}
               </div>
             )}
           </div>
@@ -101,7 +107,8 @@ export default async function PropertyPage({ params }: Props) {
               <div className="card p-5"><h2 className="text-xl font-extrabold text-primary">Ask about this property</h2><p className="mt-1 text-muted">Send your question and a Mapiles Realty specialist will contact you.</p>
                 <Link href={ask} className="btn btn-primary mt-3 min-h-12 w-full">Send a question</Link></div>
             ))}
-            {share && <ShareAction path={propertyPath(p.code)} title={p.title} captions={propertyCaptions(p)} heading="Share this property" className="btn btn-outline min-h-12 w-full max-lg:hidden" />}
+            {share && <ShareAction path={sharePath} title={p.title} captions={captions} heading="Share this property" className="btn btn-outline min-h-12 w-full max-lg:hidden" />}
+            {canCopy && <p className="text-sm text-muted" data-partner-share>Share uses your own partner link. See <Link href="/account/referrals" className="inline-flex min-h-11 items-center font-semibold text-primary underline">people you referred</Link>.</p>}
             {canCopy && <CopyToStorefront code={p.code} from={propertyPath(p.code)} />}
             <BrokerNote partner={partner} />
           </div>

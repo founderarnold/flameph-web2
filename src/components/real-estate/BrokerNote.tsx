@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { RE_PARTNER } from "@/lib/real-estate-partner";
+import { postNotes } from "@/lib/real-estate-roles";
 import type { Partner } from "@/lib/properties";
 
 /** Who is responsible for a property. The same on every property, set once by an admin and never typed per listing. */
@@ -18,6 +19,7 @@ export function BrokerNote({ partner }: { partner: Partner }) {
         <div><dt className="inline text-muted">PRC license no.: </dt><dd className="inline font-bold">{partner.prc_no}</dd></div>
         {partner.dhsud_no && <div><dt className="inline text-muted">DHSUD registration no.: </dt><dd className="inline font-bold">{partner.dhsud_no}</dd></div>}
       </dl>
+      <div className="mt-3 border-t border-line pt-3" data-post-notes><p className="font-extrabold">Before you deal with anyone</p><ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">{postNotes(partner).map((n) => <li key={n}>{n}</li>)}</ul></div>
       <p className="mt-3 text-sm text-muted">Never pay a reservation or deposit before you visit and see the papers. FLAME PH does not collect payments for properties.</p>
     </section>
   );

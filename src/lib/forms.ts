@@ -1,5 +1,6 @@
 // Every public form is defined here. The API validates submissions against these definitions.
 import { CHAPTER_BUILDER_AGREEMENT } from "@/lib/policy";
+import { PARTNER_TITLES, SIGNED_ANSWER } from "@/lib/real-estate-roles";
 
 export type Field = {
   name: string;
@@ -336,7 +337,9 @@ export const FORMS: Record<string, FormDef> = {
     submitLabel: "Submit Referral Partner Application",
     fields: [
       name, email, { ...mobile, required: true }, province, city,
-      { name: "participation", label: "How do you want to take part?", type: "select", required: true, options: ["Part-time or freelance referral partner only", "Referral partner now, maybe a career later", "Not sure yet"] },
+      { name: "participation", label: "How do you want to take part?", type: "select", required: true, options: ["Part-time or freelance referral partner only", SIGNED_ANSWER, "Referral partner now, maybe a career later", "Not sure yet"] },
+      { name: "partner_title", label: "Your position in that agreement", type: "select", required: true, options: PARTNER_TITLES, showIf: { field: "participation", equals: SIGNED_ANSWER } },
+      { name: "partner_team", label: "Your Mapiles team", required: true, placeholder: "Mapiles Realty Corporate H, or your team's name", showIf: { field: "participation", equals: SIGNED_ANSWER } },
       { name: "current_work_business", label: "Current work or business" },
       { name: "source", label: "How did you hear about this?", type: "select", required: true, options: ["FLAME PH", "Corporate H member", "Facebook", "Mapiles Realty", "Mapiles AI", "MarketplacePH", "Event / seminar", "Friend / family", "Other"] },
       { name: "referred_by", label: "Referred by (if applicable)" },
