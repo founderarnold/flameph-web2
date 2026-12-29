@@ -24,7 +24,8 @@ export default async function MyBuyers({ searchParams }: { searchParams: Promise
   return (
     <div className="max-w-3xl space-y-6">
       <div><h1 className="text-3xl font-extrabold text-primary">My buyers</h1>
-        <p className="mt-2 text-muted">Send a buyer the short form. You then see if Pag-IBIG, a bank, in-house or cash may fit them, and what they should prepare.</p></div>
+        <p className="mt-2 text-muted">Send a buyer the short form. You then see if Pag-IBIG, a bank, in-house or cash may fit them, and what they should prepare.</p>
+        <Link href="/account/follow-ups" className="btn btn-outline mt-3 min-h-12 w-full sm:w-auto">Who to contact today</Link></div>
       {sp.deleted && <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">Deleted.</p>}
       {!ready ? <p className="card p-5 font-bold" data-buyer-soon>The buyer form opens soon.</p> : (
         <section className="card p-4 sm:p-5" aria-labelledby="send"><h2 id="send" className="text-xl font-extrabold text-primary">Send the form</h2>
