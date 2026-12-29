@@ -1,0 +1,100 @@
+{
+  "welcome": [
+    ["Who handles the properties and the transactions?", "Sino ang humahawak ng mga property at transaction?", ["Mapiles Realty Corporate H", "Any member of FLAME PH", "The buyer's family"], "Mapiles Realty is the real estate partner. FLAME PH gives the community and the tools."],
+    ["Who is the licensed broker?", "Sino ang licensed broker?", ["Dr. Joliber Mapiles", "Every referral partner", "FLAME PH"], "The PRC license of Dr. Joliber Mapiles is shown on every property."],
+    ["What makes a partner accredited?", "Ano ang dahilan kung bakit accredited ang isang partner?", ["They signed an accreditation agreement with a Mapiles team", "They shared one post", "They joined a Facebook group"], "Accredited partners signed an agreement with Mapiles Realty Corporate H or another Mapiles team."],
+    ["You are accredited. Where do you read about your commission?", "Accredited ka. Saan mo mababasa ang tungkol sa commission mo?", ["In the agreement I signed", "In a group chat", "In a post by a friend"], "All the details are in the agreement you signed."],
+    ["What should you do after each lesson?", "Ano ang gagawin pagkatapos ng bawat lesson?", ["The small task below the video", "Nothing", "Ask a buyer for money"], "One small task after each lesson helps you remember it."]
+  ],
+  "your-role": [
+    ["Which law covers real estate service in the Philippines?", "Anong batas ang tungkol sa real estate service sa Pilipinas?", ["Republic Act 9646", "The Labor Code", "The Fire Code"], "RA 9646 is the Real Estate Service Act."],
+    ["Which of these can a referral partner do?", "Alin dito ang puwedeng gawin ng referral partner?", ["Introduce a buyer to the team", "Sign the contract for the buyer", "Set a new price"], "Share, introduce and help people send a request."],
+    ["A buyer wants a lower price. What do you do?", "Gusto ng buyer ng mas mababang presyo. Ano ang gagawin mo?", ["Bring them to the licensed team", "Agree to a price myself", "Change the price in my post"], "Price and terms are for the licensed broker and the accredited team."],
+    ["A buyer hands you a reservation fee. What do you do?", "Inaabot sa iyo ng buyer ang reservation fee. Ano ang gagawin mo?", ["Do not take it, and call the team", "Keep it for a day", "Put it in my own account"], "Never receive any payment, not even a reservation fee."],
+    ["What must every property post show?", "Ano ang dapat makita sa bawat property post?", ["The broker's PRC license", "My home address", "The buyer's name"], "The Share button adds the license line for you. Never delete it."]
+  ],
+  "know-the-property": [
+    ["You are new. How many properties should you learn first?", "Bago ka pa lang. Ilang property ang dapat aralin muna?", ["One, and know it well", "All of them in one day", "None"], "Start with one property and know it well."],
+    ["What is a PKS?", "Ano ang PKS?", ["A product knowledge seminar", "A kind of bank loan", "A government ID"], "You learn the units, terms and promos of a project there."],
+    ["Which paper should a new subdivision or condo project have?", "Anong papel ang dapat mayroon ang bagong subdivision o condo project?", ["A License to Sell from DHSUD", "A barangay ID", "A driver's license"], "It must cover the exact project and phase being offered."],
+    ["Which one is a warning sign?", "Alin dito ang babala?", ["Payment goes to a personal account", "The buyer asks about papers", "The team joins the viewing"], "Stop and ask the team when payment goes to a personal account."],
+    ["You are not sure about a promo. What do you do?", "Hindi ka sigurado sa promo. Ano ang gagawin mo?", ["Ask the team before I answer", "Guess", "Promise it anyway"], "Prices and promos change, so ask first."]
+  ],
+  "share-the-right-way": [
+    ["Why should you use your own link?", "Bakit dapat gamitin ang sarili mong link?", ["So the system knows the person came from me", "So the price goes down", "So the photo looks bigger"], "Your link carries your code."],
+    ["What do you do before you press Share?", "Ano ang gagawin bago pindutin ang Share?", ["Sign in to flameph.org", "Log out", "Delete the license line"], "Sign in, open a property, then press Share."],
+    ["What makes a good message?", "Ano ang magandang mensahe?", ["Short, with true facts", "Very long, with promises", "Only the word \"SALE\""], "Say who it is for, give two or three true facts, and invite a question."],
+    ["Which words should you never use?", "Aling mga salita ang hindi dapat gamitin?", ["\"Sure loan approval\"", "\"Two bedrooms\"", "\"Near the market\""], "Never promise loan approval or a sure profit."],
+    ["What is better than posting the same thing ten times?", "Ano ang mas mabuti kaysa sampung beses na pag-post?", ["One helpful message to someone looking", "Twenty more posts", "Posting in groups that do not allow it"], "One helpful message is better than ten copies."]
+  ],
+  "talk-to-buyers": [
+    ["Who can you talk to first?", "Sino ang una mong puwedeng kausapin?", ["People I know who may be looking", "Only strangers", "Only other agents"], "Your first buyer may already be in your phone."],
+    ["What do you do before showing a property?", "Ano ang gagawin bago magpakita ng property?", ["Ask friendly questions and listen", "Ask for a payment", "Send ten links"], "Ask the five questions, then listen."],
+    ["Which is one of the five questions?", "Alin ang isa sa limang tanong?", ["Which area do you prefer?", "What is your bank password?", "Who did you vote for?"], "Ask who it is for, the area, the monthly amount, how they will pay, and when."],
+    ["The buyer says no. What do you do?", "Ayaw ng buyer. Ano ang gagawin mo?", ["Thank them and stop", "Message them every hour", "Get angry"], "A good impression can bring referrals later."],
+    ["What do you do before giving someone's number to the team?", "Ano ang gagawin bago ibigay ang number ng isang tao sa team?", ["Ask their permission", "Post it online", "Nothing"], "Personal details are protected by the Data Privacy Act."]
+  ],
+  "how-buyers-pay": [
+    ["Which of these is a common way to pay?", "Alin dito ang karaniwang paraan ng pagbabayad?", ["A Pag-IBIG housing loan", "Reward points", "A gift card"], "The four are Pag-IBIG, bank, in-house and cash."],
+    ["How many monthly savings does Pag-IBIG usually ask for?", "Ilang buwanang savings ang karaniwang hinihingi ng Pag-IBIG?", ["At least 24", "Only 1", "At least 500"], "At least 24 monthly savings is the usual guide."],
+    ["What is in-house financing?", "Ano ang in-house financing?", ["The buyer pays the developer over time", "The buyer borrows from a neighbor", "The house is free"], "Compare the total cost, because the interest is often higher."],
+    ["Who decides if a loan is approved?", "Sino ang nagdedesisyon kung approved ang loan?", ["The lender", "The referral partner", "The seller's friend"], "Never say that approval is sure."],
+    ["A buyer pays in cash. What should they still do?", "Cash ang bayad ng buyer. Ano pa rin ang dapat gawin?", ["Check the papers before paying", "Skip the papers", "Pay a personal account"], "Papers matter for every way of paying."]
+  ],
+  "viewing-to-closing": [
+    ["What is the first step?", "Ano ang unang hakbang?", ["The inquiry", "The turnover", "The closing"], "Inquiry, viewing, reservation, papers and loan, then closing."],
+    ["Who explains the terms at a viewing?", "Sino ang nagpapaliwanag ng terms sa viewing?", ["The broker or the accredited team", "A stranger", "Nobody"], "Your job is to make people comfortable."],
+    ["Where should you meet a buyer?", "Saan dapat makipagkita sa buyer?", ["In a public place", "Alone in an empty house", "Anywhere at midnight"], "Meet in public, and tell someone where you are going."],
+    ["Where does the buyer's payment go?", "Saan napupunta ang bayad ng buyer?", ["To the official account of the developer or seller", "To the referral partner", "To a group chat admin"], "Money never passes through you. The buyer gets an official receipt."],
+    ["Who usually pays the capital gains tax?", "Sino ang karaniwang nagbabayad ng capital gains tax?", ["The seller", "The referral partner", "The bank guard"], "Usually the seller, but whatever is agreed must be written in the contract."]
+  ],
+  "your-first-30-days": [
+    ["What do you do in week one?", "Ano ang gagawin sa week one?", ["Finish the bootcamp and learn one property", "Build a team of 20", "Sign contracts for buyers"], "Start small and learn one property well."],
+    ["What does a Marketing Associate do?", "Ano ang ginagawa ng Marketing Associate?", ["Shares properties and introduces people to the team", "Approves loans", "Prints land titles"], "Shares, finds and introduces."],
+    ["What does a Sales Manager do?", "Ano ang ginagawa ng Sales Manager?", ["Builds, trains and guides a team", "Works alone only", "Sets the tax rates"], "A Sales Manager helps associates learn and follow the rules."],
+    ["Is income in real estate guaranteed?", "Garantisado ba ang kita sa real estate?", ["No, it takes time and effort", "Yes, on the first day", "Yes, for everyone"], "Many people earn, but results are never guaranteed."],
+    ["You want to become a licensed broker. What do you do?", "Gusto mong maging licensed broker. Ano ang gagawin mo?", ["Ask the Mapiles team about the PRC requirements", "Print my own license", "Just use the title"], "A broker must pass the exam and hold a PRC license."]
+  ],
+  "mapiles-1-what-is-real-estate": [
+    ["What is real estate made of?", "Ano ang bumubuo sa real estate?", ["Land and the buildings on it", "Cars and phones", "Only money in a bank"], "It is land, the structures on it, and natural resources like plants, minerals and water."],
+    ["How many kinds of real estate are in the video?", "Ilang uri ng real estate ang nasa video?", ["Four", "Two", "Ten"], "Residential, commercial, industrial and land."],
+    ["Which one is residential?", "Alin dito ang residential?", ["A house or condominium", "A factory", "A shopping mall"], "Houses, apartments and condominiums are residential."],
+    ["Which kind should a beginner focus on first?", "Aling uri ang unang tututukan ng baguhan?", ["Residential", "Industrial", "Farm land only"], "The video says to start with residential, such as houses, condos and lots."],
+    ["What kind of company is Mapiles?", "Anong klaseng kumpanya ang Mapiles?", ["A real estate brokerage", "A bank", "A construction supply store"], "It is accredited with developers, so its accredited associates can market their projects."]
+  ],
+  "mapiles-2-your-income-goal": [
+    ["According to the video, what does your income depend on?", "Ayon sa video, saan nakabase ang kikitain mo?", ["My own skill and effort", "Luck only", "My age"], "The video says it depends on your skill and effort."],
+    ["You set a bigger goal. What do you need?", "Mas malaki ang target mo. Ano ang kailangan?", ["More effort", "Less work", "A new phone"], "A bigger target needs a bigger effort."],
+    ["In the video, what price is the commission based on?", "Sa video, saang presyo nakabase ang commission?", ["The net selling price", "The price of the lot next door", "The buyer's salary"], "Developers normally show the net selling price in their reservation document."],
+    ["What is taken out before the net commission?", "Ano ang binabawas bago makuha ang net commission?", ["Withholding and VAT", "The buyer's grocery bill", "Nothing at all"], "The video takes out the developer withholding and the VAT. The BIR may ask for other taxes."],
+    ["Are the amounts in the video a promise?", "Pangako ba ang mga halaga sa video?", ["No, they are only examples", "Yes, for everyone", "Yes, every month"], "Results are never guaranteed. The agreement you signed is what counts."]
+  ],
+  "mapiles-3-company-profile": [
+    ["When was Mapiles Realty founded?", "Kailan itinatag ang Mapiles Realty?", ["October 8, 2014", "January 1, 1990", "June 12, 2025"], "It was founded on October 8, 2014."],
+    ["What is its advocacy?", "Ano ang adhikain nito?", ["To fight poverty", "To sell cars", "To build ships"], "\"Sugpuin ang kahirapan\" means to fight poverty."],
+    ["Where is the main office?", "Nasaan ang main office?", ["City of San Fernando, Pampanga", "Davao City", "Baguio City"], "It is in Greenville Subdivision, Barangay San Jose, City of San Fernando, Pampanga."],
+    ["What is the vision of Mapiles Realty?", "Ano ang vision ng Mapiles Realty?", ["To be the best real estate integrator in the country", "To be the biggest bank", "To open a school in every town"], "The vision is to be the best real estate integrator in the country."],
+    ["Who is the president and CEO?", "Sino ang president at CEO?", ["Joliber P. Mapiles", "The buyer", "A bank manager"], "He is also a real estate broker."]
+  ],
+  "mapiles-4-the-teams": [
+    ["What does this video show?", "Ano ang ipinapakita ng video?", ["The teams of Mapiles Realty and their leaders", "How to cook", "How to apply for a loan"], "It introduces the teams one by one."],
+    ["Which group is shown first?", "Aling grupo ang unang ipinakita?", ["The Board of Mentors", "The buyers", "The security guards"], "The Board of Mentors comes first."],
+    ["Which Mapiles team is the partner of FLAME PH?", "Aling Mapiles team ang partner ng FLAME PH?", ["Corporate H", "Corporate Z", "Team Bakery"], "Mapiles Realty Corporate H is the real estate partner of FLAME PH."],
+    ["Which of these is a team in the video?", "Alin dito ang team sa video?", ["Phoenix", "Titanic", "Jollibee"], "Phoenix is one of the teams, with a bird as its logo."],
+    ["You have a question about your work. Who can you ask first?", "May tanong ka sa trabaho mo. Sino ang una mong tatanungin?", ["The leader of my own team", "A stranger online", "Nobody"], "Every team has leaders who can guide you."]
+  ],
+  "mapiles-5-marketing-associate": [
+    ["What does an associate use to find clients?", "Ano ang ginagamit ng associate para makahanap ng client?", ["Social media", "A telescope", "A land title"], "The video says to use social media to find prospects."],
+    ["A person sends an inquiry. What do you do?", "May nagpadala ng inquiry. Ano ang gagawin mo?", ["Answer it", "Ignore it", "Block them"], "Answering inquiries is one of the first jobs in the video."],
+    ["What is \"tripping\"?", "Ano ang \"tripping\"?", ["Taking a client to see the property", "Falling down", "Going on vacation"], "Tripping means visiting the property with the client."],
+    ["What else can an associate help with?", "Ano pa ang puwedeng itulong ng associate?", ["Papers, the loan application and moving in", "Approving the loan", "Painting the house"], "The associate helps. The lender decides, and the licensed team handles the contracts."],
+    ["What must an associate also do?", "Ano pa ang dapat gawin ng associate?", ["Attend meetings and follow the company rules", "Skip all meetings", "Make their own rules"], "Join meetings and activities, and follow the policies of Mapiles Realty."]
+  ],
+  "mapiles-6-message-from-the-ceo": [
+    ["Who does the CEO thank?", "Sino ang pinasalamatan ng CEO?", ["The employees, leaders and associates", "Only the buyers", "Nobody"], "He thanks everyone who supports the associates."],
+    ["What is the reason behind their work?", "Ano ang dahilan ng kanilang trabaho?", ["To change the lives of many people", "To win a contest", "To travel"], "They want to change lives and fight poverty."],
+    ["What does he ask the leaders to do?", "Ano ang bilin niya sa mga leader?", ["Reach out to all the associates", "Work alone", "Stop the trainings"], "He asks leaders to reach every associate."],
+    ["Associates come from different cultures. How should leaders treat them?", "Iba-iba ang pinanggalingan ng mga associate. Paano sila dapat tratuhin ng mga leader?", ["With care and an open hand", "With anger", "They should ignore them"], "Reach out your hand so they feel that you care."],
+    ["What does he tell the associates?", "Ano ang sinabi niya sa mga associate?", ["We will not turn our backs on you", "Please go home", "Do not ask for help"], "\"Hindi namin kayo tatalikuran.\" You are not alone, so ask for help."]
+  ]
+}

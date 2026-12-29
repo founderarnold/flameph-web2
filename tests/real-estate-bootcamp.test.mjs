@@ -11,21 +11,24 @@ const toUrl = (js) => `data:text/javascript;base64,${Buffer.from(js).toString("b
 const js = (src) => ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const json = await read("src/content/real-estate-bootcamp.json");
 const data = JSON.parse(json);
+const mapilesJson = await read("src/content/real-estate-bootcamp-mapiles.json"), quizJson = await read("src/content/real-estate-bootcamp-quiz.json");
 const lib = js(await read("src/lib/real-estate-bootcamp.ts"))
   .replace('"@/content/real-estate-bootcamp.json"', `"${toUrl(`export default ${json}`)}"`)
+  .replace('"@/content/real-estate-bootcamp-mapiles.json"', `"${toUrl(`export default ${mapilesJson}`)}"`)
+  .replace('"@/content/real-estate-bootcamp-quiz.json"', `"${toUrl(`export default ${quizJson}`)}"`)
   .replace('"@/content/real-estate-bootcamp-times"', `"${toUrl(js(await read("src/content/real-estate-bootcamp-times.ts")))}"`);
 const B = await import(toUrl(lib));
 
-test("eight lessons, each with a video, a picture, two caption files and a length", async () => {
-  assert.equal(B.SLUGS.length, 8);
-  assert.equal(new Set(B.SLUGS).size, 8);
-  for (const s of B.SLUGS) {
+test("eight starter lessons, each with a video, a picture, two caption files and a length", async () => {
+  assert.equal(B.STARTER.length, 8);
+  for (const l of B.STARTER) {
+    const s = l.slug;
     const f = `public${B.media(s)}`;
     const { size } = await stat(at(`${f}.mp4`));
     assert.ok(size > 200_000 && size < 8_000_000, `${s} ${size}`);
     await access(at(`${f}.webp`));
-    assert.match(B.minutes(s), /^[1-9]\d* min$/);
-    const l = data.lessons.find((x) => x.slug === s), beats = l.scenes.flatMap((x) => x.beats);
+    assert.match(B.minutes(l), /^[1-9]\d* min$/);
+    const beats = l.scenes.flatMap((x) => x.beats);
     for (const [lang, key] of [["en", "en"], ["fil", "tl"]]) {
       const vtt = await read(`${f}.${lang}.vtt`);
       assert.ok(vtt.startsWith("WEBVTT"));
@@ -36,8 +39,31 @@ test("eight lessons, each with a video, a picture, two caption files and a lengt
   }
 });
 
+test("the six Mapiles Realty videos come after the starter lessons", async () => {
+  assert.deepEqual(B.MAPILES.map((l) => l.youtube), ["U-BMMfmEx-A", "7AS4Kuvw_Nk", "muj053k6UCg", "fAV_VvmfAvU", "w6DJyhOge-I", "Zb2hvQEiBQo"]);
+  assert.deepEqual(B.SLUGS.slice(8), B.MAPILES.map((l) => l.slug));
+  assert.equal(new Set(B.SLUGS).size, 14);
+  for (const l of B.MAPILES) { await access(at(`public${B.picture(l)}`)); assert.match(B.minutes(l), /^[1-9]\d* min$/); }
+  assert.match(B.MAPILES[1].note, /not a promise/);
+});
+
+test("every lesson ends with at least five questions, and mixing the answers keeps the right one", () => {
+  const quiz = JSON.parse(quizJson);
+  assert.deepEqual(Object.keys(quiz), B.SLUGS);
+  for (const s of B.SLUGS) {
+    const qs = B.questions(s);
+    assert.ok(qs.length >= 5, s);
+    qs.forEach((q, i) => {
+      assert.ok(q.en && q.tl && q.why, `${s} ${i}`);
+      assert.equal(q.options.length, 3); assert.equal(new Set(q.options).size, 3);
+      assert.equal(q.options[q.answer], quiz[s][i][2][0]);
+    });
+    assert.ok(new Set(qs.map((q) => q.answer)).size > 1, `${s}: the right answer is always in the same place`);
+  }
+});
+
 test("the words follow the owner's rules: no pay amounts, no director, no promises", () => {
-  const words = data.lessons.flatMap((l) => [l.title, l.about, ...l.scenes.flatMap((s) => [s.h, ...s.beats.flatMap((b) => [b.en, b.tl, b.b ?? "", b.b2 ?? ""])])]).join("\n");
+  const words = data.lessons.flatMap((l) => [l.title, l.about, ...l.scenes.flatMap((s) => [s.h, ...s.beats.flatMap((b) => [b.en, b.tl, b.b ?? "", b.b2 ?? ""])])]).join("\n") + JSON.stringify([B.MAPILES, JSON.parse(quizJson)]);
   assert.doesNotMatch(words, /director/i);
   assert.doesNotMatch(words, /₱|\bPHP\b|\bpesos?\b/i);
   assert.doesNotMatch(words, /PRC (license )?(no\.|number) ?\d/i);
@@ -46,7 +72,7 @@ test("the words follow the owner's rules: no pay amounts, no director, no promis
 });
 
 test("the small tasks open pages that exist", async () => {
-  for (const [, href] of data.lessons.flatMap((l) => l.todo)) await access(at(`src/app${href}/page.tsx`));
+  for (const [, href] of B.LESSONS.flatMap((l) => l.todo)) await access(at(`src/app${href}/page.tsx`));
 });
 
 test("saved progress keeps only real lessons, in order", () => {

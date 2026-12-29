@@ -56,3 +56,9 @@ export function LessonMark({ slug, finished }: { slug: string; finished: boolean
   const { done } = useBootcampProgress();
   return finished || done?.includes(slug) ? <span className="rounded-full bg-ok-soft px-2.5 py-0.5 text-sm font-bold text-ok">✓ Done</span> : null;
 }
+
+/** What a lesson card offers: the first watch, or watching it again. */
+export function WatchLabel({ slug, finished }: { slug: string; finished: boolean }) {
+  const { done } = useBootcampProgress();
+  return <span className="font-bold text-primary underline">{finished || done?.includes(slug) ? "Watch again" : "Watch"}</span>;
+}

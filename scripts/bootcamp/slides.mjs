@@ -54,7 +54,7 @@ const no = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" 
       }
     }
     const next = data.lessons[i + 1];
-    await shot("end", `<div class="body"><span class="n">${next ? `Next: Lesson ${i + 2}` : "Bootcamp complete"}</span><h1>${esc(next ? next.title : "Congratulations!")}</h1><p>First, do the small task below this video.</p><p style="font-size:22px;opacity:.85">General orientation for new partners. It is not legal, tax or loan advice. Rules were checked on ${data.checked} and can change.</p></div>`);
+    await shot("end", `<div class="body"><span class="n">${next ? `Next: Lesson ${i + 2}` : "Next: the Mapiles Realty videos"}</span><h1>${esc(next ? next.title : "Congratulations! You finished the starter lessons.")}</h1><p>First, answer the questions and do the small task below this video.</p><p style="font-size:22px;opacity:.85">General orientation for new partners. It is not legal, tax or loan advice. Rules were checked on ${data.checked} and can change.</p></div>`);
   }
   await b.close();
   if (bad.length) { console.error("Too long for the slide:\n" + bad.join("\n")); process.exit(1); }
