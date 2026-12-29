@@ -436,9 +436,9 @@ export const FORMS: Record<string, FormDef> = {
     success: "You're on the waitlist. We'll email you when the POS is ready.",
   },
   "academy-waitlist": {
-    type: "academy-waitlist", title: "Get notified when courses open",
+    type: "academy-waitlist", title: "Get notified when more courses open",
     fields: [name, email, { name: "stage", label: "Your business stage", type: "select", options: STAGES }, { name: "topics", label: "Topics you want to learn" }],
-    success: "Salamat! We'll email you when the first course is published.",
+    success: "Salamat! We'll email you when the next course is published.",
   },
   "tier-waitlist": {
     type: "tier-waitlist", title: "Join the paid-tier waitlist",

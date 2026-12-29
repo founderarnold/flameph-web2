@@ -37,8 +37,9 @@ test("course progress is saved as a private growth milestone, only for real cour
   assert.ok(`course:${ID1}`.length <= 60, "fits member_milestones.key");
   const courses = [{ id: ID1, title: "Pricing", stage: "start", summary: null, url: null }, { id: ID2, title: "Books", stage: "build", summary: null, url: null }];
   const p = A.academyProgress(courses, [`course:${ID1}`, "dti_registered"], "start");
-  assert.equal(p.total, 2);
+  assert.equal(p.total, 3, "two admin courses and the built-in Real Estate Bootcamp");
   assert.equal(p.finished, 1);
+  assert.deepEqual([[], A.BUILT_IN].map((k) => { const q = A.academyProgress([], k, null); return [q.finished, q.total]; }), [[0, 1], [1, 1]]);
   assert.deepEqual(p.tracks.map((t) => [t.key, t.items.length, t.done, t.here]), [["discover", 0, 0, false], ["start", 1, 1, true], ["build", 1, 0, false], ["grow", 0, 0, false], ["scale", 0, 0, false]]);
   assert.deepEqual(p.stage, { label: "Start", done: 1, of: 4 });
   assert.equal(A.academyProgress([], [], null).stage, null);

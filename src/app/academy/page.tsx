@@ -1,4 +1,4 @@
-import { PageHero, Section, EmptyState } from "@/components/ui";
+import { PageHero, Section } from "@/components/ui";
 import { SubmissionForm } from "@/components/SubmissionForm";
 import { FORMS } from "@/lib/forms";
 import { list } from "@/lib/content";
@@ -45,7 +45,6 @@ export default async function Page() {
         </div>
       </Section>
       <Section>
-        {courses.length === 0 && <div className="mb-6"><EmptyState title="Wala pang published na course." text="Be the first to know when the first course opens." /></div>}
         <div className="max-w-xl"><SubmissionForm def={FORMS["academy-waitlist"]} /></div>
       </Section>
     </>
