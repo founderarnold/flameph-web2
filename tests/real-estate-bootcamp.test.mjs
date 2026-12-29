@@ -96,3 +96,15 @@ test("finishing needs a sign-in and is saved once; both Academy pages show the s
     assert.match(src, /Real Estate for MSMEs/); assert.match(src, /<RealEstateTrack/);
   }
 });
+
+test("lessons, videos and course links are for signed-in members only", async () => {
+  const lesson = await read("src/app/academy/real-estate-bootcamp/[lesson]/page.tsx");
+  assert.match(lesson, /!user \? <div[^>]*data-lesson-locked><SignInFirst/);
+  assert.ok(lesson.indexOf("<SignInFirst id") < lesson.indexOf("<LessonPlayer slug") && lesson.indexOf(": <>") < lesson.indexOf("<LessonPlayer slug"));
+  assert.doesNotMatch(lesson, /generateStaticParams/, "a ready-made page would be the same for everyone");
+  const mw = await read("src/middleware.ts");
+  assert.match(mw, /"\/academy\/:path\*", "\/bootcamp\/:path\*"/);
+  assert.match(mw, /!data\.user && \/\^\\\/bootcamp\\\/\.\+\\\.\(mp4\|vtt\)\$\/i/);
+  const open = await read("src/app/academy/page.tsx");
+  assert.match(open, /select: "id,title,stage"/); assert.doesNotMatch(open, /c\.url/);
+});

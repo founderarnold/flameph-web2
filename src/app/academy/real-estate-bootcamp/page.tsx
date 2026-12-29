@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BootcampNextStep, LessonMark, WatchLabel } from "@/components/academy/BootcampProgress";
 import { RealEstateDisclaimer } from "@/components/real-estate/RealEstateDisclaimer";
+import { SignInFirst } from "@/components/SignInFirst";
 import { Section } from "@/components/ui";
 import { getSession } from "@/lib/auth";
 import { meta } from "@/lib/meta";
@@ -12,7 +13,7 @@ const TITLE = "Real Estate Bootcamp";
 export const metadata = meta(TITLE, "Short starter videos for new Marketing Associates, Sales Managers and affiliate marketers in Real Estate for MSMEs.", BOOTCAMP_PATH, "/real-estate/share/property-career.jpg");
 
 /** The lesson cards of one group, numbered on from the group before it. */
-function LessonCards({ lessons, from, finished }: { lessons: Lesson[]; from: number; finished: boolean }) {
+function LessonCards({ lessons, from, finished, member }: { lessons: Lesson[]; from: number; finished: boolean; member: boolean }) {
   return (
     <ol start={from + 1} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {lessons.map((l, i) => (
@@ -23,7 +24,7 @@ function LessonCards({ lessons, from, finished }: { lessons: Lesson[]; from: num
               <span className="flex min-h-7 items-center justify-between gap-2 text-sm font-semibold text-muted"><span>Lesson {from + i + 1} · {minutes(l)}</span><LessonMark slug={l.slug} finished={finished} /></span>
               <span className="mt-1 text-lg font-extrabold leading-snug text-primary">{l.title}</span>
               <span className="mt-1 text-[15px] text-muted">{l.about}</span>
-              <span className="mt-auto pt-3"><WatchLabel slug={l.slug} finished={finished} /></span>
+              <span className="mt-auto pt-3">{member ? <WatchLabel slug={l.slug} finished={finished} /> : <span className="font-bold text-primary underline">Sign in to watch</span>}</span>
             </span>
           </Link>
         </li>
@@ -47,15 +48,15 @@ export default async function BootcampPage({ searchParams }: { searchParams: Pro
           </div>
           <div>
             {error && <p role="alert" className="mb-3 rounded-xl bg-warn-soft p-3 font-semibold text-warn">That did not save. Please try again.</p>}
-            <BootcampNextStep finished={finished} />
+            {user ? <BootcampNextStep finished={finished} /> : <SignInFirst id="bootcamp" title="Sign in to start the bootcamp" back={BOOTCAMP_PATH} lesson />}
           </div>
         </div>
       </section>
       <Section title="Starter lessons" className="!py-8">
-        <LessonCards lessons={STARTER} from={0} finished={finished} />
+        <LessonCards lessons={STARTER} from={0} finished={finished} member={Boolean(user)} />
       </Section>
       <Section title="Mapiles Realty bootcamp videos" intro="Watch these after the starter lessons." className="!pt-0 !pb-8">
-        <LessonCards lessons={MAPILES} from={STARTER.length} finished={finished} />
+        <LessonCards lessons={MAPILES} from={STARTER.length} finished={finished} member={Boolean(user)} />
       </Section>
       <Section title="Which kind of partner are you?" className="!pt-0">
         <div className="grid gap-4 lg:grid-cols-2">
@@ -67,7 +68,7 @@ export default async function BootcampPage({ searchParams }: { searchParams: Pro
             </article>
           ))}
         </div>
-        <p className="mt-5">Not approved yet? <Link href="/real-estate-for-msmes/referral-partner" className="inline-flex min-h-11 items-center font-bold text-primary underline">Apply as a partner</Link> first. You can already watch the lessons.</p>
+        <p className="mt-5">Not approved yet? <Link href="/real-estate-for-msmes/referral-partner" className="inline-flex min-h-11 items-center font-bold text-primary underline">Apply as a partner</Link> first. You can already watch the lessons once you are signed in.</p>
       </Section>
       <Section className="!pt-0">
         <RealEstateDisclaimer />

@@ -2,11 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LessonPlayer } from "@/components/academy/LessonPlayer";
 import { LessonQuiz } from "@/components/academy/LessonQuiz";
+import { SignInFirst } from "@/components/SignInFirst";
+import { getSession } from "@/lib/auth";
 import { meta } from "@/lib/meta";
 import { BOOTCAMP_PATH, LESSONS, MAPILES_SOURCE, RULES_CHECKED, SLUGS, lessonPath, media, minutes, questions } from "@/lib/real-estate-bootcamp";
 
 type Props = { params: Promise<{ lesson: string }> };
-export const generateStaticParams = () => SLUGS.map((lesson) => ({ lesson }));
 
 export async function generateMetadata({ params }: Props) {
   const { lesson } = await params, l = LESSONS.find((x) => x.slug === lesson);
@@ -20,10 +21,11 @@ const NOTE_TIPS = [
   ["Look again tomorrow", "Read your notes the next day, then watch again the part that is not clear."],
 ];
 
-/** One lesson: the video, note-taking tips, the questions, the one small task, and the same words to read when there is no signal for a video. */
+/** One lesson, for signed-in members (visitors see what it covers and how to sign in): the video, note-taking tips, the questions, the one small task, and the same words to read when there is no signal for a video. */
 export default async function LessonPage({ params }: Props) {
   const { lesson } = await params, i = SLUGS.indexOf(lesson), l = LESSONS[i];
   if (!l) notFound();
+  const { user } = await getSession();
   const next = LESSONS[i + 1], then = next ? { href: lessonPath(next.slug), label: `Next: Lesson ${i + 2}` } : { href: BOOTCAMP_PATH, label: "Finish the bootcamp" };
   return (
     <div className="container-x max-w-4xl py-5 lg:py-10" data-lesson={l.slug}>
@@ -31,6 +33,7 @@ export default async function LessonPage({ params }: Props) {
       <p className="mt-1 text-sm font-semibold text-muted">Lesson {i + 1} of {LESSONS.length} · {minutes(l)}</p>
       <h1 className="text-2xl font-extrabold text-primary sm:text-4xl">{l.title}</h1>
       <p className="mt-1 text-muted">{l.about}</p>
+      {!user ? <div className="mt-5" data-lesson-locked><SignInFirst id="lesson" title="Sign in to watch this lesson" back={lessonPath(l.slug)} lesson /></div> : <>
       <div className="mt-4">
         <LessonPlayer slug={l.slug} src={media(l.slug)} title={l.title} youtube={l.youtube} next={then} />
       </div>
@@ -55,6 +58,7 @@ export default async function LessonPage({ params }: Props) {
         ))}
       </details>}
       <p className="mt-4 text-sm text-muted">{l.youtube && `${MAPILES_SOURCE} `}General start for new partners, not legal, tax or loan advice. Rules were checked on {RULES_CHECKED} and can change.</p>
+      </>}
     </div>
   );
 }
