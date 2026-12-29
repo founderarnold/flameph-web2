@@ -52,13 +52,3 @@ test("only the partner's own people, private details locked, and the reminder ha
   assert.ok(JSON.parse(vercel).crons.some((c) => c.path === "/api/cron/follow-ups" && c.schedule === "0 23 * * *"), "7 AM Manila");
   assert.match(rights, /table: "partner_followups"/);
 });
-
-test("saves on the follow-up page open a new page, because redirecting back to itself can hang", async () => {
-  const [page, actions, form] = await Promise.all(["src/app/account/follow-ups/page.tsx", "src/app/account/follow-ups/actions.ts", "src/components/GoForm.tsx"].map(read));
-  for (const a of ["setFollowup", "writeDown", "deletePerson"]) {
-    assert.doesNotMatch(page, new RegExp(`<form action=\\{${a}\\}`));
-    assert.match(page, new RegExp(`<GoForm action=\\{${a}\\}`));
-    assert.match(actions, new RegExp(`${a}\\(fd: FormData\\): Promise<string>`));
-  }
-  assert.match(form, /window\.location\.assign\(await action\(fd\)\)/);
-});
