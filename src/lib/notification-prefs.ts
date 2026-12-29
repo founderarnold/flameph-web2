@@ -5,12 +5,12 @@
 
 export const NOTIFY_TYPES = {
   messages: { label: "Messages from members", help: "When a member sends you a message." },
-  leads: { label: "Leads and inquiries", help: "When a buyer sends an inquiry from your listing or mini-website." },
+  leads: { label: "Leads and inquiries", help: "When a buyer sends an inquiry from your listing or mini-website, or asks to view a property you show." },
   quotes: { label: "Quote requests", help: "When a buyer asks your business for a quote." },
   requests: { label: "Friend requests", help: "When a member asks to be your Friend." },
   records: { label: "Requests, quotes and records", help: "When a member sends you a request or a quote, accepts your quote, confirms or disputes a record." },
   workshops: { label: "Workshops and events", help: "When a workshop you signed up for opens in your area, or a seat frees up for you." },
-  applications: { label: "My applications", help: "When the FLAME PH team approves, declines or asks for changes on something you applied for or sent for review." },
+  applications: { label: "My applications", help: "When the FLAME PH team approves, declines or asks for changes on something you applied for or sent for review, and news about a property viewing you asked for." },
   sites: { label: "Alerts from NegosyoDepot and FLAME POS", help: "When someone sends you an inquiry, RFQ, quote, offer or deal-room message on NegosyoDepot (only a short alert and a link come here; you read the message on NegosyoDepot), and the FLAME POS daily sales summary if you turned it on." },
   rewards: { label: "Rewards points", help: "When points you earned from Share and earn are approved, and when your Share and earn campaign is approved or declined." },
   staff: { label: "Admin alerts (team only)", help: "When someone sends a new application, form, offer, complaint or campaign that the team must review." },

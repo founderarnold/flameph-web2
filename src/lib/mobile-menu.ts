@@ -150,6 +150,7 @@ export const WORKSPACE_LINKS: MenuLink[] = [
   { label: "Leads & Inquiries", href: "/account/inquiries", keywords: "leads customers" },
   { label: "Requests & Quotes", href: "/requests", keywords: "quotation" },
   { label: "My Real Estate Applications", href: "/account/property-requests", keywords: "real estate property request requests application applicant status lupa bahay pwesto aplikasyon" },
+  { label: "My Property Viewings", href: "/account/viewings", keywords: "book a viewing viewings schedule visit tripping site visit real estate property bisita" },
   { label: "My Real Estate Follow-ups", href: "/account/follow-ups", keywords: "follow up follow-up clients buyers leads reminder tawagan real estate partner" },
   { label: "Transaction Records", href: "/records", keywords: "deals records" },
   { label: "My Rewards & Referrals", href: "/account/rewards", keywords: "referral invite points kita" },

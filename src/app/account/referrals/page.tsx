@@ -99,7 +99,7 @@ export default async function Referrals({ searchParams }: { searchParams: Promis
       <div>
         <h1 className="text-3xl font-extrabold text-primary">People I referred</h1>
         <p className="mt-2 text-muted">Buyers and property owners you introduced to Mapiles Realty Corporate H, and how far each one is.</p>
-        {allowed && <Link href="/account/follow-ups" className="btn btn-primary mt-3 min-h-12 w-full sm:w-auto">Who to contact today</Link>}
+        {allowed && <div className="mt-3 flex flex-col gap-2 sm:flex-row"><Link href="/account/follow-ups" className="btn btn-primary min-h-12">Who to contact today</Link><Link href="/account/viewings" className="btn btn-outline min-h-12">Property viewings</Link></div>}
       </div>
       {sp.done && DONE[sp.done] && <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">{DONE[sp.done]}</p>}
       {sp.err && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 font-semibold">{ERR[sp.err] ?? ERR.failed}</p>}

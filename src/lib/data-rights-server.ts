@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/paging";
 import { purgeMemberDocs } from "@/lib/vetting-server";
+import { KEEP_DAYS } from "@/lib/viewings";
 
 // Phase 12: the server side of members' data rights. Everything here uses the server key; callers check who asked.
 
@@ -41,6 +42,8 @@ const PARTS: Q[] = [
   { label: "property_referrals_made", table: "property_referrals", column: "referrer_id", select: "who, source, property_code, result, ask, answer, created_at" },
   { label: "property_questions_from_a_partner_link", table: "property_referrals", column: "client_id", select: "source, property_code, created_at" },
   { label: "buyer_details_forms_sent", table: "property_buyers", column: "buyer_id", select: "property_code, payment, consent_version, consent_at, delete_on, created_at" },
+  { label: "property_viewings_asked", table: "property_viewings", column: "buyer_id", select: "property_code, status, day, part, at_time, consent_at, created_at, updated_at" },
+  { label: "property_viewings_shown", table: "property_viewings", column: "host_id", select: "property_code, status, day, part, at_time, created_at, updated_at" },
   { label: "partner_followups", table: "partner_followups", column: "partner_id", select: "next_on, done_at, agreed_at, delete_on, created_at, updated_at" },
   { label: "milestones", table: "member_milestones", column: "user_id" },
   { label: "notifications", table: "member_notifications", column: "user_id" },
@@ -180,6 +183,8 @@ export async function runPrivacyJobs(admin: SupabaseClient) {
   // Phase 13: error reports 90 days, speed readings 30 days (0030). Missing before that update: ignored.
   // Buyer details past their 180 days (0085). Missing before that update: ignored.
   const { data: buyers } = await admin.from("property_buyers").delete().lte("delete_on", new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)).select("id");
+  // Property viewings 90 days after their day (0087). Missing before that update: ignored.
+  const { data: viewings } = await admin.from("property_viewings").delete().lt("day", new Date(Date.now() + 8 * 3600e3 - KEEP_DAYS * 864e5).toISOString().slice(0, 10)).select("id");
   const { data: monitor } = await admin.rpc("release_monitor_cleanup");
-  return { retention: rErr ? { error: rErr.message } : retention, monitor: monitor ?? null, buyer_details: buyers?.length ?? 0, closed: closed.length, erased: erased.length, failed: failed.length };
+  return { retention: rErr ? { error: rErr.message } : retention, monitor: monitor ?? null, buyer_details: buyers?.length ?? 0, viewings: viewings?.length ?? 0, closed: closed.length, erased: erased.length, failed: failed.length };
 }
