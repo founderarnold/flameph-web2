@@ -30,7 +30,7 @@ export default async function RealEstateAdminList({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ status?: string; saved?: string }>;
+  searchParams: Promise<{ status?: string; saved?: string; err?: string }>;
 }) {
   const [{ section }, sp] = await Promise.all([params, searchParams]);
   const config = getRealEstateAdminSection(section);
@@ -54,7 +54,8 @@ export default async function RealEstateAdminList({
           <a href={`/admin/export/${config.exportKind}${exportQuery}`} className="btn btn-outline">Download CSV</a>
         </div>
       </div>
-      {sp.saved && <p className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">Status updated.</p>}
+      {sp.saved && <p className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">Saved.</p>}
+      {sp.err === "code" && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 font-semibold">That isn&apos;t a Mapiles agent code, so nothing was saved. Paste the agent&apos;s mapiles.ai link, or type the number after ref=.</p>}
       <form className="flex flex-wrap gap-2">
         <select name="status" defaultValue={sp.status ?? ""} className="input w-auto" aria-label="Status filter">
           <option value="">All statuses</option>
@@ -113,6 +114,7 @@ export default async function RealEstateAdminList({
                   <label className="block text-sm font-bold">Position (accredited only)
                     <select name="partner_title" defaultValue={role.title ?? ""} className="input mt-1 w-full"><option value="">Not set</option>{PARTNER_TITLES.map((t) => <option key={t}>{t}</option>)}</select></label>
                   <label className="block text-sm font-bold">Mapiles team (accredited only)<input name="partner_team" defaultValue={role.team ?? ""} maxLength={120} className="input mt-1 w-full" /></label>
+                  <label className="block text-sm font-bold">Mapiles agent code<input name="partner_code" defaultValue={role.code ?? ""} maxLength={2000} placeholder="https://mapiles.ai/?ref=12345678" className="input mt-1 w-full" /><span className="mt-1 block text-sm font-normal text-muted">Accredited: their own. Affiliate marketer: the agent who invited them.</span></label>
                   <p className="text-sm text-muted">Check the signed accreditation agreement before choosing accredited.</p>
                   <button className="btn btn-outline w-full">Save kind</button>
                 </form>

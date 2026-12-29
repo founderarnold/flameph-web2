@@ -7,11 +7,13 @@ import { PageHero, Section } from "@/components/ui";
 import { memberForm } from "@/lib/form-prefill";
 import { FORMS } from "@/lib/forms";
 import { meta } from "@/lib/meta";
+import { sharedMeta } from "@/lib/real-estate-share-meta";
 import { propertyDefaults } from "@/lib/real-estate-links";
 import { PROPERTIES_PATH } from "@/lib/properties";
 import { liveProperties } from "@/lib/properties-server";
 
-export const metadata = meta("Find Business Property", "Submit an MSME property or business-location requirement for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/find-property", "/real-estate/share/need-property.jpg");
+const base = meta("Find Business Property", "Submit an MSME property or business-location requirement for review by the FLAME PH real-estate partner.", "/real-estate-for-msmes/find-property", "/real-estate/share/need-property.jpg");
+export const generateMetadata = async ({ searchParams }: { searchParams: Promise<{ ref?: string; by?: string }> }) => sharedMeta(base, "/real-estate-for-msmes/find-property", await searchParams);
 
 export default async function FindPropertyPage({ searchParams }: { searchParams: Promise<{ property?: string; listing?: string }> }) {
   const [sp, member, live] = await Promise.all([searchParams, memberForm("/real-estate-for-msmes/find-property"), liveProperties()]);

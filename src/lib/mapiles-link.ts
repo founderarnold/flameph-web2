@@ -11,6 +11,9 @@ export function mapilesLink(text: unknown): string | null {
   return slug && slug !== "brokerage" ? `https://mapiles.ai/properties/${slug}` : null;
 }
 
+/** The same page through one agent's affiliate link, the way mapiles.ai writes it. */
+export const mapilesFor = (url: string, code?: string | null) => (code && /^\d{6,12}$/.test(code) ? `${url}?ref=${code}` : url);
+
 /** A photo in Mapiles' own photo folders, else null. The server fetches nothing else. */
 export function mapilesPhoto(src: string): string | null {
   return /^https:\/\/(mapiles\.ai|mapilesai\.b-cdn\.net)\/uploads\/photos\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(jpe?g|jfif|png|webp|avif)$/i.test(src) ? src : null;

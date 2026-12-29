@@ -59,6 +59,7 @@ export function PropertyForm({ p }: { p?: (Property & { admin_note: string | nul
 
       <fieldset className={group}>
         <legend className="px-1 text-lg font-bold">For the office</legend>
+        <label className={label}>Mapiles agent this property comes from<input name="source_ref" maxLength={2000} defaultValue={p?.facts?.source_ref ?? ""} placeholder="https://mapiles.ai/?ref=12345678" className={input} /><span className="mt-1 block text-sm font-normal text-muted">Paste the agent&apos;s mapiles.ai affiliate link, or type its number. The property page and every freelancer&apos;s link show it.</span></label>
         <label className={label}>Date Mapiles last checked this property<input name="checked_on" type="date" max={today} defaultValue={p?.checked_on ?? ""} className={input} /></label>
         <label className={label}>Office note (never shown on the website)<textarea name="admin_note" rows={2} maxLength={1000} defaultValue={p?.admin_note ?? ""} className={input} /></label>
       </fieldset>

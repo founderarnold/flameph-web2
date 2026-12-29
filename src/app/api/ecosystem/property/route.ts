@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { mediaUrl } from "@/lib/content";
 import { log, readSiteCall, switchOn, userForSub } from "@/lib/ecosystem-sso";
 import { OFFERS, propertyPath, storefrontText } from "@/lib/properties";
+import { partnerTag, withReferrer } from "@/lib/property-referral";
+import { partnerRoleOf } from "@/lib/property-referral-server";
+import { agentCode, sharerText } from "@/lib/real-estate-roles";
 import { getPartner, isPropertyPartner, propertyByCode } from "@/lib/properties-server";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -32,12 +35,16 @@ export async function POST(req: Request) {
   }
   const [p, partner] = await Promise.all([propertyByCode(code), getPartner()]);
   if (!p || p.status !== "live") return answer({ result: "not_found" });
+  const [{ data: me }, role] = await Promise.all([admin.from("profiles").select("member_code").eq("id", userId).maybeSingle(), partnerRoleOf(admin, userId)]);
+  // The copy says who posts it and whose listing it is, and links back with that partner's own link.
+  const agent = agentCode(p.facts?.source_ref);
+  const by = { text: role ? sharerText({ kind: role.kind, title: role.title, agent: role.kind === "affiliate" ? agent ?? role.code : role.code }) : null, agent, path: withReferrer(propertyPath(p.code), partnerTag(role, me?.member_code, agent)) };
   await log(admin, call.client, userId, "business_share", ["property"], "shown", `property ${p.code}`);
   return answer({
     result: "ok",
     property: {
       code: p.code, title: p.title, propertyType: p.property_type, offer: p.offer, offerText: OFFERS[p.offer], price: p.price, province: p.province, city: p.city,
-      description: storefrontText(p, partner), photoUrls: p.photos.map((x) => mediaUrl(x)).filter(Boolean), url: `https://www.flameph.org${propertyPath(p.code)}`,
+      description: storefrontText(p, partner, by), photoUrls: p.photos.map((x) => mediaUrl(x)).filter(Boolean), url: `https://www.flameph.org${propertyPath(p.code)}`,
     },
   });
 }

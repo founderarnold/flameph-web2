@@ -10,9 +10,10 @@ export function MapilesLinkBox({ action, link, ask, after }: { action: (fd: Form
       <div>
         <h2 className="text-xl font-extrabold text-primary">Copy from mapiles.ai</h2>
         <p className="mt-1">Open the property on mapiles.ai, copy its link, and paste it here. The title, price, sizes, place, description and up to 8 photos are filled in for you. {after}</p>
+        <p className="mt-2 text-[15px] text-muted">Use the agent&apos;s own link, the one that ends in <b>?ref=</b> and a number, so the property keeps that Mapiles agent&apos;s code.</p>
       </div>
       <label className="label block">mapiles.ai property link
-        <input name="link" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={2000} defaultValue={link} placeholder="https://mapiles.ai/properties/..." className={input} />
+        <input name="link" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={2000} defaultValue={link} placeholder="https://mapiles.ai/properties/...?ref=12345678" className={input} />
       </label>
       {ask && (
         <fieldset className="space-y-3 rounded-xl bg-warn-soft p-4">

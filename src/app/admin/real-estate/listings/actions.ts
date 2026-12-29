@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
 import { PROPERTY_TYPES } from "@/lib/forms";
 import { copyMapilesProperty } from "@/lib/mapiles-copy-server";
-import { mapilesLink } from "@/lib/mapiles-link";
+import { mapilesFor, mapilesLink } from "@/lib/mapiles-link";
+import { agentCode } from "@/lib/real-estate-roles";
 import { PHOTOS_MAX, PROPERTIES_PATH, cleanProperty, copyAllowed, isDate, manilaToday, propertyProblem, readPartner, type PropertyStatus } from "@/lib/properties";
 import { PARTNER_KEY } from "@/lib/properties-server";
 import { savePropertyPhoto } from "@/lib/property-photo-server";
@@ -40,7 +41,7 @@ export async function copyFromMapiles(fd: FormData) {
     }
   }
   const r = await copyMapilesProperty(ctx.db, link, ctx.user.id);
-  if (!r.ok) return go(r.id ? `${BASE}/${r.id}` : here, new URLSearchParams({ err: r.problem, ...(mapilesLink(link) && !r.id ? { link: mapilesLink(link)! } : {}) }).toString());
+  if (!r.ok) return go(r.id ? `${BASE}/${r.id}` : here, new URLSearchParams({ err: r.problem, ...(mapilesLink(link) && !r.id ? { link: mapilesFor(mapilesLink(link)!, agentCode(link)) } : {}) }).toString());
   await ctx.audit("property_copy", "property_listings", r.id, { code: r.code, title: r.title, photos: r.photos, from: mapilesLink(link) });
   return go(`${BASE}/${r.id}`, "done=copied");
 }
@@ -51,6 +52,9 @@ export async function saveProperty(fd: FormData) {
   const here = id ? `${BASE}/${id}` : `${BASE}/new`;
   const input = cleanProperty(Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")), PROPERTY_TYPES);
   if (!input.ok) return go(here, `err=${input.problem}`);
+  const typed = s(fd.get("source_ref"), 2000), agent = agentCode(typed);
+  if (typed && !agent) return go(here, "err=agent_code");
+  if (agent) input.value.facts.source_ref = agent;
   let photos: string[] = [];
   if (id) {
     const { data, error } = await ctx.db.from("property_listings").select("photos, facts").eq("id", id).maybeSingle();

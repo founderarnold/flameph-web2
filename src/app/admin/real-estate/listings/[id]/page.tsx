@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminContext } from "@/lib/admin/guard";
-import { mapilesLink } from "@/lib/mapiles-link";
+import { mapilesFor, mapilesLink } from "@/lib/mapiles-link";
+import { agentCode } from "@/lib/real-estate-roles";
 import { PROPERTY_COLS, PROPERTY_STATUS, propertyPath, type Property } from "@/lib/properties";
 import { setPropertyStatus } from "../actions";
 import { Notice } from "../Notice";
@@ -29,7 +30,7 @@ export default async function EditProperty({ params, searchParams }: { params: P
         <section className={`card p-4 ${checks.length ? "bg-warn-soft" : ""}`} data-mapiles-source>
           <h2 className="font-bold">{checks.length ? "Please check before it goes on the website" : "Copied from mapiles.ai"}</h2>
           {checks.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
-          <a href={source} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-bold text-primary underline">Open the page on mapiles.ai</a>
+          <a href={mapilesFor(source, agentCode(p.facts?.source_ref))} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-bold text-primary underline">Open the page on mapiles.ai</a>
         </section>
       )}
       <section className="card p-4" data-property-status={p.status}>

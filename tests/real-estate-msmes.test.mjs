@@ -95,8 +95,9 @@ test("each of the six journey cards has its picture and opens a page that exists
   assert.equal(new Set(images).size, 6);
   for (const image of images) await access(new URL(`../public/real-estate/${image}.webp`, import.meta.url));
   for (const [, href] of block.matchAll(/href: "([^"]+)"/g)) await access(new URL(`../src/app${href}/page.tsx`, import.meta.url));
-  const links = await load("src/lib/real-estate-links.ts");
-  for (const [, as] of block.matchAll(/partnerHref\("([^"]+)"\)/g)) assert.ok(forms.includes(`"${links.partnerDefaults(as).participation}"`));
+  const links = await load("src/lib/real-estate-links.ts"), roles = await read("src/lib/real-estate-roles.ts");
+  for (const [, as] of block.matchAll(/partnerHref\("([^"]+)"\)/g)) assert.ok(roles.includes(`"${links.partnerDefaults(as).participation}"`));
+  assert.match(forms, /name: "participation"[^\n]*options: \[PART_TIME_ANSWER, SIGNED_ANSWER/);
 });
 
 test("owner and owner-referral forms join the property list, with permission required", async () => {

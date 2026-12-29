@@ -8,7 +8,9 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { checkRateLimit, retryAfterHeaders } from "@/lib/rate-limit";
 import { REAL_ESTATE_REFERENCE_TABLES } from "@/lib/real-estate-admin";
 import { PROPERTY_CODE } from "@/lib/properties";
-import { findReferrer, recordReferral } from "@/lib/property-referral-server";
+import { findReferrer, partnerRoleOf, recordReferral } from "@/lib/property-referral-server";
+import { propertyByCode } from "@/lib/properties-server";
+import { agentCode } from "@/lib/real-estate-roles";
 import { shortName } from "@/lib/property-referral";
 import { RE_PARTNER } from "@/lib/real-estate-partner";
 import { refreshMemberShell } from "@/lib/member-shell-cache";
@@ -44,6 +46,12 @@ export async function POST(req: Request) {
       continue;
     }
     if (v && f.options && !f.options.includes(v)) return NextResponse.json({ error: `Please choose a valid option for ${f.label}` }, { status: 400 });
+    if (v && f.agentCode) {
+      const code = agentCode(v);
+      if (!code) return NextResponse.json({ error: `${f.label}: paste the mapiles.ai link that ends in ?ref= and a number, or type that number.` }, { status: 400 });
+      clean[f.name] = code;
+      continue;
+    }
     if (v) clean[f.name] = v;
   }
   // A question about one posted property (0083) keeps the property's number.
@@ -72,18 +80,23 @@ export async function POST(req: Request) {
   const savedType = def.saveAs ?? def.type;
   // Real estate referral tracking (0084): a signed-in member who refers an owner, or the approved partner whose link was opened.
   let referredBy: { id: string; name: string; code: string } | null = null;
+  let agentFrom: string | null = null;
   if (savedType === "real-estate-property") {
     if (def.kind === "refer_seller" && userId) {
       const { data: me } = await admin.from("profiles").select("full_name, member_code").eq("id", userId).maybeSingle();
+      agentFrom = (await partnerRoleOf(admin, userId))?.code ?? null;
       referredBy = { id: userId, name: shortName(me?.full_name), code: me?.member_code ?? "" };
     } else if (def.kind !== "refer_seller") {
       const from = await findReferrer(admin, body.context?.by);
-      if (from && from.id !== userId) referredBy = from;
+      if (from && from.id !== userId) { referredBy = from; agentFrom = from.agent; }
     }
   }
+  // Whose Mapiles listing or affiliate link this came from: the property's own agent first, then the partner's.
+  const agent = savedType === "real-estate-property" ? agentCode((property ? await propertyByCode(property) : null)?.facts?.source_ref) ?? agentFrom : null;
+  const origin = { ...(referredBy ? { referred_by: `${referredBy.name} (${referredBy.code})` } : {}), ...(agent ? { mapiles_agent_code: agent } : {}) };
   const { data: saved, error } = await admin.from("submissions").insert({
     type: savedType, name: name ?? null, email: email ?? null, mobile: mobile ?? null,
-    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...(def.notificationAudience === "real-estate" ? { handled_by: RE_PARTNER } : {}), ...(property ? { property } : {}), ...(referredBy ? { referred_by: `${referredBy.name} (${referredBy.code})` } : {}), ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
+    data: { ...(def.kind ? { request_kind: def.kind } : {}), ...(def.notificationAudience === "real-estate" ? { handled_by: RE_PARTNER } : {}), ...(property ? { property } : {}), ...origin, ...rest, ...(eventId ? { event_id: eventId } : {}) }, user_id: userId, ip_hash: ipHash,
   }).select("id").single();
   if (error) return NextResponse.json({ error: "Could not save. Please try again." }, { status: 500 });
   refreshMemberShell(userId); // a role sign-up opens its dashboard in My Workspaces on the next page
@@ -99,7 +112,7 @@ export async function POST(req: Request) {
     await supabase.rpc("event_take_seat", { p_event: eventId });
   }
 
-  const lines = Object.entries({ ...clean, ...(property ? { property } : {}), ...(referredBy ? { referred_by: `${referredBy.name} (${referredBy.code})` } : {}) }).map(([k, v]) => `${k}: ${v}`).join("\n");
+  const lines = Object.entries({ ...clean, ...(property ? { property } : {}), ...origin }).map(([k, v]) => `${k}: ${v}`).join("\n");
   await sendEmail({
     to: def.notificationAudience === "real-estate" ? REAL_ESTATE_NOTIFY_TO : NOTIFY_TO,
     cc: def.partnership ? [PARTNER_CC] : undefined,

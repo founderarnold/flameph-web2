@@ -5,12 +5,12 @@ import { ShareAction } from "@/components/share/ShareAction";
 import { requireUser } from "@/lib/auth";
 import { PROPERTIES_PATH, dayText, manilaToday, partnerReady, propertyPath } from "@/lib/properties";
 import { getPartner, isPropertyPartner } from "@/lib/properties-server";
-import { ASK_MAX, COUNT_DAYS, LINK_DAYS, PROGRESS, RESULT_TEXT, SOURCE_TEXT, withReferrer } from "@/lib/property-referral";
+import { ASK_MAX, COUNT_DAYS, LINK_DAYS, PROGRESS, RESULT_TEXT, SOURCE_TEXT, partnerTag, withReferrer } from "@/lib/property-referral";
 import { getAgreement, myReferrals, partnerRoleOf, type MyReferral } from "@/lib/property-referral-server";
-import { captionNote } from "@/lib/real-estate-roles";
-import { ORG } from "@/lib/site";
+import { captionNote, type PartnerKind } from "@/lib/real-estate-roles";
+import { SHARE_ORIGIN } from "@/lib/real-estate-share-meta";
 import { createAdminClient } from "@/lib/supabase/server";
-import { askToCheck } from "./actions";
+import { addAgentCode, askToCheck } from "./actions";
 
 export const metadata = { title: "People I referred", robots: { index: false } };
 
@@ -19,9 +19,11 @@ const LINKS = [
   { path: "/real-estate-for-msmes/find-property", title: "Someone who needs a property", text: "They send what they are looking for.", tl: "Naghahanap ka ba ng pwesto o property? Sabihin mo lang dito ang kailangan mo at may specialist na tutulong.", en: "Need a place or a property? Say what you need here and a specialist will help." },
   { path: "/real-estate-for-msmes/sell-property", title: "Someone who wants to sell or lease out", text: "The owner sends the property details.", tl: "May property ka bang ibebenta o ipapaupa? Ipadala dito ang detalye at may specialist na tatawag sa iyo.", en: "Have a property to sell or lease out? Send the details here and a specialist will call you." },
 ];
+/** Accredited partners invite freelancers with the same agent code, so the form already knows who invited them. */
+const INVITE = { path: "/real-estate-for-msmes/referral-partner", title: "Invite a freelancer or part-timer", text: "They apply as a FLAME PH affiliate marketer, with you as the person who invited them.", tl: "Gusto mo bang mag-refer ng properties, part-time o freelance? Mag-apply dito bilang FLAME PH affiliate marketer.", en: "Want to refer properties part-time or as a freelancer? Apply here as a FLAME PH affiliate marketer." };
 const TONE = { counted: "bg-ok-soft text-ok", earlier: "bg-warn-soft text-warn", removed: "bg-bg-soft text-muted" } as const;
-const DONE: Record<string, string> = { asked: "Sent. Our team will check it and answer here." };
-const ERR: Record<string, string> = { empty: "Please write what we should check.", failed: "That didn't send. Please try again." };
+const DONE: Record<string, string> = { asked: "Sent. Our team will check it and answer here.", code: "Saved. Your links are ready below." };
+const ERR: Record<string, string> = { empty: "Please write what we should check.", code: "That isn't a Mapiles agent code. Paste the mapiles.ai link that ends in ?ref= and a number, or type that number.", taken: "Another partner already uses that agent code. Please check it, or message our team.", failed: "That didn't send. Please try again." };
 
 /** One person: first name, what they need, the progress in plain words, and a way to ask when the record looks wrong. */
 function Person({ r }: { r: MyReferral }) {
@@ -45,6 +47,20 @@ function Person({ r }: { r: MyReferral }) {
   );
 }
 
+/** The missing Mapiles code: their own (accredited), or the agent who invited them (affiliate marketer). */
+function CodeBox({ kind }: { kind: PartnerKind }) {
+  return (
+    <form action={addAgentCode} className="card mt-3 space-y-3 border-2 border-primary/30 p-4" data-code-box={kind}>
+      <h3 className="text-lg font-extrabold">{kind === "accredited" ? "Add your Mapiles agent code" : "Who invited you?"}</h3>
+      <p>{kind === "accredited" ? "Your links here will then end in the same code as your mapiles.ai link." : "Your links must show which Mapiles agent they come from. Ask the Mapiles associate, manager or director who invited you for their affiliate link."}</p>
+      <label className="label block">{kind === "accredited" ? "Your mapiles.ai affiliate link or agent code" : "Their mapiles.ai affiliate link or agent code"}
+        <input name="agent" required maxLength={2000} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://mapiles.ai/?ref=12345678" className="input mt-1 min-h-12 w-full text-base" /></label>
+      <button className="btn btn-primary min-h-12 w-full sm:w-auto">Save the code</button>
+      <p className="text-sm text-muted">Check it before you save. Only our team can change it later.</p>
+    </form>
+  );
+}
+
 /** For real estate partners: who they are here, their links, and the people they referred. Tracking only, no money. */
 export default async function Referrals({ searchParams }: { searchParams: Promise<{ done?: string; err?: string }> }) {
   const [{ supabase, user }, sp] = await Promise.all([requireUser("/account/referrals"), searchParams]);
@@ -53,7 +69,9 @@ export default async function Referrals({ searchParams }: { searchParams: Promis
     db ? isPropertyPartner(db, user.id) : false, db ? partnerRoleOf(db, user.id) : null, db ? myReferrals(db, user.id) : null, db ? getAgreement(db) : null,
     getPartner(), supabase.from("profiles").select("member_code").eq("id", user.id).maybeSingle(),
   ]);
-  const code = me?.member_code as string | undefined;
+  const tag = partnerTag(role, me?.member_code as string | undefined);
+  const sharer = role && { kind: role.kind, title: role.title, agent: role.code };
+  const links = role?.kind === "accredited" && role.code ? [...LINKS, INVITE] : LINKS;
   const ready = partnerReady(partner, manilaToday());
   const counted = (list ?? []).filter((r) => r.result === "counted");
   return (
@@ -70,20 +88,21 @@ export default async function Referrals({ searchParams }: { searchParams: Promis
 
       {allowed && (
         <section aria-labelledby="my-links"><h2 id="my-links" className="text-xl font-extrabold text-primary">Your partner links</h2>
-          {code ? (
+          {role && !role.code && <CodeBox kind={role.kind} />}
+          {tag ? (
             <>
-              <p className="mt-1 text-muted">Whoever sends a request or a question after opening your link is recorded to you. The Share button on each <Link href={PROPERTIES_PATH} className="font-semibold text-primary underline">property</Link> uses your link too.</p>
-              <ul className="mt-3 space-y-3">{LINKS.map((l) => (
+              <p className="mt-1 text-muted">Whoever sends a request or a question after opening your link is recorded to you. {role?.kind === "affiliate" ? "Your links have your FLAME PH code, then the last 4 digits of the Mapiles agent they come from." : role?.code ? "Your links end in the same agent code as your mapiles.ai link." : ""} The Share button on each <Link href={PROPERTIES_PATH} className="font-semibold text-primary underline">property</Link> uses your link too.</p>
+              <ul className="mt-3 space-y-3">{links.map((l) => (
                 <li key={l.path} className="card p-4" data-partner-link>
                   <h3 className="font-bold">{l.title}</h3><p className="text-sm text-muted">{l.text}</p>
-                  <p className="mt-2 select-all rounded-lg bg-bg-soft px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]">{ORG.url.replace(/^https:\/\//, "")}{withReferrer(l.path, code)}</p>
-                  <div className="mt-3"><ShareAction url={`${ORG.url}${withReferrer(l.path, code)}`} title={l.title} heading={l.title} className="btn btn-primary min-h-12 w-full sm:w-auto"
-                    captions={[{ lang: "tl", text: ready ? `${l.tl}\n\n${captionNote(partner, "tl")}` : l.tl }, { lang: "en", text: ready ? `${l.en}\n\n${captionNote(partner, "en")}` : l.en }]} /></div>
+                  <p className="mt-2 select-all rounded-lg bg-bg-soft px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]">{SHARE_ORIGIN.replace(/^https:\/\//, "")}{withReferrer(l.path, tag)}</p>
+                  <div className="mt-3"><ShareAction url={`${SHARE_ORIGIN}${withReferrer(l.path, tag)}`} title={l.title} heading={l.title} className="btn btn-primary min-h-12 w-full sm:w-auto"
+                    captions={[{ lang: "tl", text: ready ? `${l.tl}\n\n${captionNote(partner, "tl", sharer)}` : l.tl }, { lang: "en", text: ready ? `${l.en}\n\n${captionNote(partner, "en", sharer)}` : l.en }]} /></div>
                 </li>
               ))}</ul>
               <p className="mt-3">Does the owner prefer that you send it? <Link href="/real-estate-for-msmes/refer-seller" className="inline-flex min-h-11 items-center font-bold text-primary underline">Refer a property owner</Link></p>
             </>
-          ) : <p className="mt-2 text-muted">Your member code is not ready yet. Open <Link href="/account" className="font-semibold text-primary underline">My account</Link> once, then come back.</p>}
+          ) : role && !role.code ? null : <p className="mt-2 text-muted">Your member code is not ready yet. Open <Link href="/account" className="font-semibold text-primary underline">My account</Link> once, then come back.</p>}
         </section>
       )}
 

@@ -13,6 +13,7 @@ export const PROPERTY_STATUS: Record<PropertyStatus, string> = { draft: "Draft",
 export type Property = {
   id: string; code: string; title: string; property_type: string; offer: Offer; price: number | null; price_on: string | null;
   province: string; city: string; area: string | null; floor_sqm: number | null; lot_sqm: number | null; description: string;
+  /** Also holds `source` (its mapiles.ai page) and `source_ref` (the Mapiles agent it comes from). */
   facts: Record<string, string>; photos: string[]; status: PropertyStatus; checked_on: string | null; published_at: string | null;
 };
 /** The columns a visitor may read. The office note and who edited the row are not among them. */
@@ -121,7 +122,7 @@ export const copyAllowed = (p: Partner) => Boolean(p.copy_by && isDate(p.copy_on
 // ---- MarketplacePH ----------------------------------------------------------------------------------------------
 
 /** The description used when an approved partner copies a live property to a MarketplacePH storefront (at most 5,000 letters there). */
-export function storefrontText(p: Omit<Property, "id" | "photos" | "status" | "checked_on" | "published_at">, partner: Pick<Partner, "broker_name" | "prc_no" | "dhsud_no">): string {
+export function storefrontText(p: Omit<Property, "id" | "photos" | "status" | "checked_on" | "published_at">, partner: Pick<Partner, "broker_name" | "prc_no" | "dhsud_no">, by?: { text: string | null; agent: string | null; path: string }): string {
   const facts = [
     p.floor_sqm ? `Floor area: ${sqm(p.floor_sqm)}` : "", p.lot_sqm ? `Lot area: ${sqm(p.lot_sqm)}` : "",
     p.price && p.price_on ? `Price as of ${dayText(p.price_on)}. It may change.` : "",
@@ -129,9 +130,9 @@ export function storefrontText(p: Omit<Property, "id" | "photos" | "status" | "c
   ].filter(Boolean).join("\n");
   const end = [
     `Handled by Mapiles Realty Corporate H. Licensed broker: ${partner.broker_name}, PRC license no. ${partner.prc_no}${partner.dhsud_no ? `, DHSUD registration no. ${partner.dhsud_no}` : ""}.`,
-    "This post is for affiliate marketing of Mapiles Realty. The person who posted it is a referral partner, not a licensed real estate broker or a licensed real estate salesperson.",
+    `This post is for affiliate marketing of Mapiles Realty.${by?.text ? ` Posted by: ${by.text}.` : ""}${by?.agent ? ` Property from Mapiles agent code ${by.agent}.` : ""} Not all referral partners are licensed real estate brokers or licensed real estate salespersons.`,
     "Never pay a reservation or deposit before you visit and see the papers.",
-    `Full details: https://www.flameph.org${propertyPath(p.code)}`,
+    `Full details: https://www.flameph.org${by?.path ?? propertyPath(p.code)}`,
   ].join("\n");
   return [p.description.slice(0, Math.max(0, 5000 - facts.length - end.length - 4)).trim(), facts, end].filter(Boolean).join("\n\n");
 }
@@ -157,6 +158,7 @@ export const PROPERTY_PROBLEMS: Record<string, string> = {
   business: "That business isn't on the public directory of flameph.org yet, so it can't answer chats.",
   mapiles_permission: "Mapiles Realty must allow copying from mapiles.ai first. Tick the box and write who allowed it.",
   mapiles_link: "That isn't a mapiles.ai property link. Open the property on mapiles.ai, copy its address, and paste it here.",
+  agent_code: "That isn't a Mapiles agent code. Paste the agent's mapiles.ai affiliate link, or type the number after ref=.",
   mapiles_twice: "That mapiles.ai property was already copied. This is it.",
   mapiles_down: "mapiles.ai didn't answer. Please try again in a few minutes.",
   mapiles_missing: "mapiles.ai says that property is not there. Check the link.",

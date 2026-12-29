@@ -5,7 +5,7 @@ import { adminContext } from "@/lib/admin/guard";
 import { alertApplicant } from "@/lib/alerts-server";
 import { ASK_MAX, PROGRESS, RESULT_TEXT, type ReferralResult } from "@/lib/property-referral";
 import { AGREEMENT_KEY, getAgreement } from "@/lib/property-referral-server";
-import { PARTNER_TITLES } from "@/lib/real-estate-roles";
+import { CODE_KEY, PARTNER_TITLES, agentCode } from "@/lib/real-estate-roles";
 import { manilaToday } from "@/lib/properties";
 import { VETTING_BUCKET } from "@/lib/vetting-server";
 
@@ -37,15 +37,16 @@ export async function saveReferral(fd: FormData) {
 export async function setPartnerKind(fd: FormData) {
   const ctx = await adminContext(["super_admin", "admin"]);
   const id = uuid(text(fd.get("partner_id"), 40)), kind = text(fd.get("partner_kind"), 20), title = text(fd.get("partner_title"), 60), team = text(fd.get("partner_team"), 120);
-  const back = "/admin/real-estate/referrals";
+  const back = "/admin/real-estate/referrals", typed = text(fd.get("partner_code"), 2000), code = agentCode(typed);
+  if (typed && !code) return redirect(`${back}?err=code`);
   if (!id || (kind !== "accredited" && kind !== "affiliate")) return redirect(back);
   const { data } = await ctx.db.from("corporate_h_referral_partners").select("application").eq("id", id).maybeSingle();
   if (!data) return redirect(back);
-  const { partner_title: _t, partner_team: _m, ...rest } = (data.application ?? {}) as Record<string, unknown>;
-  void _t; void _m;
-  const application = { ...rest, partner_kind: kind, ...(kind === "accredited" && PARTNER_TITLES.includes(title) ? { partner_title: title } : {}), ...(kind === "accredited" && team ? { partner_team: team } : {}) };
+  const rest = { ...(data.application as Record<string, unknown> | null) };
+  delete rest.partner_title; delete rest.partner_team; delete rest[CODE_KEY[kind]];
+  const application: Record<string, unknown> = { ...rest, ...(code ? { [CODE_KEY[kind]]: code } : {}), partner_kind: kind, ...(kind === "accredited" && PARTNER_TITLES.includes(title) ? { partner_title: title } : {}), ...(kind === "accredited" && team ? { partner_team: team } : {}) };
   const { error } = await ctx.db.from("corporate_h_referral_partners").update({ application, updated_at: new Date().toISOString() }).eq("id", id);
-  if (!error) await ctx.audit("real_estate_partner_kind", "corporate_h_referral_partners", id, { kind, title: application.partner_title ?? null });
+  if (!error) await ctx.audit("real_estate_partner_kind", "corporate_h_referral_partners", id, { kind, title: application.partner_title ?? null, code });
   revalidatePath(back);
   return redirect(error ? back : `${back}?saved=1`);
 }

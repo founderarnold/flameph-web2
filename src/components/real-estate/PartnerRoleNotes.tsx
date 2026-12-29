@@ -28,6 +28,7 @@ export async function MyRoleNotes({ role, agreement }: { role: PartnerRole; agre
       <p className="text-sm font-bold text-muted">You are</p>
       <h2 id="my-role" className="text-xl font-extrabold text-primary">{role.title ?? KIND_LABEL[role.kind]}</h2>
       {role.kind === "accredited" && <p className="text-sm text-muted">{role.title ? KIND_LABEL.accredited : ""}{role.title && role.team ? " · " : ""}{role.team ?? ""}</p>}
+      {role.code && <p className="mt-2 rounded-xl bg-bg-soft px-3 py-2" data-my-code>{role.kind === "accredited" ? "Your Mapiles agent code" : "Invited by Mapiles agent code"}: <b>{role.code}</b></p>}
       <p className="mt-1">{ROLE_NOTES[role.kind].who}</p>
       <Notes kind={role.kind} agreement={agreement} rule={postRule(partnerReady(partner, manilaToday()) ? partner : null)} />
       {role.kind === "affiliate" && <p className="mt-3 text-sm text-muted">Signed an accreditation agreement with Mapiles since you applied? <Link href="/real-estate-for-msmes/referral-partner?as=accredited#apply" className="inline-flex min-h-11 items-center font-semibold text-primary underline">Tell us</Link></p>}
