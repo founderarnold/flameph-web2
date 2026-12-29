@@ -8,6 +8,8 @@ import { FOLLOW_PATH, listFollowups } from "@/lib/followups-server";
 import { dayText, isDate, manilaToday, propertyPath } from "@/lib/properties";
 import { isPropertyPartner } from "@/lib/properties-server";
 import { createAdminClient } from "@/lib/supabase/server";
+import { statusText, whenText } from "@/lib/viewings";
+import { VIEWINGS_PATH, hostedSoon } from "@/lib/viewings-server";
 import { deletePerson, setFollowup, writeDown } from "./actions";
 
 export const metadata = { title: "My follow-ups", robots: { index: false } };
@@ -64,7 +66,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
   const [{ user }, sp] = await Promise.all([requireUser(FOLLOW_PATH), searchParams]);
   const db = createAdminClient();
   if (!db || !(await isPropertyPartner(db, user.id))) return <EmptyState title="Your follow-up list opens after approval." text="Sign up as a real estate partner first. Once you are approved, everyone who comes through your links shows here, with a reminder for each." cta={{ href: "/real-estate-for-msmes/referral-partner", label: "Sign up as a partner" }} />;
-  const list = await listFollowups(db, user.id), today = manilaToday();
+  const [list, viewings] = await Promise.all([listFollowups(db, user.id), hostedSoon(db, user.id)]), today = manilaToday();
   if (!list) return <EmptyState title="We could not load your list." text="Nothing is lost. Please try again in a few minutes." />;
   const g = groupFollowups(list.items, today), { ready } = list;
   const said = sp.ok === "date" ? `Saved.${isDate(sp.on) ? ` We remind you on ${dayText(sp.on)}.` : ""}` : sp.ok ? OK[sp.ok] : null;
@@ -76,6 +78,10 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
       {sp.err && <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 font-semibold">{ERR[sp.err] ?? ERR.failed}</p>}
       {!ready && <p className="card p-4 font-bold" data-follow-soon>Dates, notes and reminders open soon. Your people already show below.</p>}
 
+      {viewings.length > 0 && (
+        <section aria-labelledby="viewings" className="card p-4" data-viewings><h2 id="viewings" className="text-xl font-extrabold text-primary">Property viewings ({viewings.length})</h2>
+          <ul className="mt-2 divide-y divide-line">{viewings.map((v) => <li key={v.id}><Link href={`${VIEWINGS_PATH}#v-${v.id}`} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2"><span><b>{whenText(v)}</b> · {v.code}, {v.name}</span><span className="text-sm font-semibold text-primary underline">{statusText(v.status, "host", null, v.day, today).text}</span></Link></li>)}</ul></section>
+      )}
       <Group id="today" title="Contact today" empty={list.items.length ? "No one is due today." : "No one yet. Share a property from your partner links, or add a person you know."} items={g.today} today={today} ready={ready} />
       {ready && (
         <details className="card p-4 sm:p-5" open={Boolean(sp.err && ["name", "mobile", "agree"].includes(sp.err))} data-add-person>

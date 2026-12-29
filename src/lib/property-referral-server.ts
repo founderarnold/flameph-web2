@@ -104,15 +104,15 @@ const URL_MINE = "/account/referrals";
 
 /**
  * Saves one introduction and tells the partner. The request or chat itself is already saved, so a problem here (or a
- * database without 0084) never stops the buyer or seller. Returns the result, or null when nothing was recorded.
+ * database without 0084) never stops the buyer or seller. `quiet`: another notice already tells the partner. Returns the result, or null when nothing was recorded.
  */
-export async function recordReferral(db: SupabaseClient, r: { referrer: string; source: ReferralSource; inquiry?: string; client?: string; property?: string | null; clientName?: string | null }): Promise<ReferralResult | null> {
+export async function recordReferral(db: SupabaseClient, r: { referrer: string; source: ReferralSource; inquiry?: string; client?: string; property?: string | null; clientName?: string | null; quiet?: boolean }): Promise<ReferralResult | null> {
   try {
     const { data, error } = await db.rpc("property_referral_add", { p_referrer: r.referrer, p_source: r.source, p_inquiry: r.inquiry ?? null, p_client: r.client ?? null, p_property: r.property ?? null });
     if (error) { console.error("[referral] not recorded:", error.message); return null; }
     const row = (Array.isArray(data) ? data[0] : data) as { id: string; result: ReferralResult } | undefined;
     if (!row?.id) return null;
-    if (r.source !== "form") {
+    if (r.source !== "form" && !r.quiet) {
       const text = row.result === "counted" ? `${firstName(r.clientName)} asked about a property from your link. It is recorded to you.` : `${firstName(r.clientName)} asked about a property from your link, but was introduced to us earlier.`;
       await alertApplicant(r.referrer, { title: "Someone used your property link", body: text, url: URL_MINE, tag: `property-referral-${row.id}` }, null);
     }

@@ -68,6 +68,7 @@ export default async function MyPropertyRequests() {
                     {BOOTCAMP.open && <Link href={BOOTCAMP.path} className="btn btn-primary min-h-12">Start the bootcamp videos</Link>}
                     <Link href="/account/referrals" className={`btn min-h-12 ${BOOTCAMP.open ? "btn-outline" : "btn-primary"}`}>Open my partner links</Link>
                     <Link href="/account/follow-ups" className="btn btn-outline min-h-12">Who to contact today</Link>
+                    <Link href="/account/viewings" className="btn btn-outline min-h-12">Property viewings</Link>
                     <Link href="/real-estate-for-msmes/properties" className="btn btn-outline min-h-12">Share a property</Link>
                     <Link href="/account/mapiles-properties" className="btn btn-outline min-h-12">Copy properties to my storefront</Link>
                   </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BookViewing } from "@/components/real-estate/BookViewing";
 import { BrokerNote } from "@/components/real-estate/BrokerNote";
 import { CopyToStorefront } from "@/components/real-estate/CopyToStorefront";
 import { InquireInChat } from "@/components/real-estate/InquireInChat";
@@ -13,7 +14,7 @@ import { RealEstateShare } from "@/components/real-estate/RealEstateShare";
 import { getSession } from "@/lib/auth";
 import { mediaUrl } from "@/lib/content";
 import { mapilesLink } from "@/lib/mapiles-link";
-import { OFFERS, PROPERTIES_PATH, dayText, needsCheck, placeText, priceText, propertyFacts, propertyPath, type Property } from "@/lib/properties";
+import { OFFERS, PROPERTIES_PATH, dayText, manilaToday, needsCheck, placeText, priceText, propertyFacts, propertyPath, type Property } from "@/lib/properties";
 import { getPartner, liveProperties, propertyByCode } from "@/lib/properties-server";
 import { whoAnswers } from "@/lib/property-chat-server";
 import { withReferrer } from "@/lib/property-referral";
@@ -23,6 +24,8 @@ import { sharedMeta } from "@/lib/real-estate-share-meta";
 import { brokerText } from "@/lib/real-estate-roles";
 import { PROPERTY_FORM_PATH } from "@/lib/real-estate-links";
 import { createAdminClient } from "@/lib/supabase/server";
+import { AHEAD_DAYS, addDays } from "@/lib/viewings";
+import { hostName, viewingsReady } from "@/lib/viewings-server";
 
 type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ ref?: string; by?: string }> };
 
@@ -45,7 +48,7 @@ const answerers = async (p: Property) => { const db = createAdminClient(); retur
 export default async function PropertyPage({ params }: Props) {
   const p = await propertyByCode((await params).code);
   if (!p) notFound();
-  const [{ user }, partner, live] = await Promise.all([getSession(), getPartner(), liveProperties()]);
+  const [{ user, supabase }, partner, live] = await Promise.all([getSession(), getPartner(), liveProperties()]);
   const gone = p.status !== "live";
   const old = needsCheck(p.checked_on);
   const db = user && !gone ? createAdminClient() : null;
@@ -57,6 +60,11 @@ export default async function PropertyPage({ params }: Props) {
   const formHref = `${PROPERTY_FORM_PATH}?listing=${p.code}#property-form`;
   const ask = people.length ? "#ask" : formHref;
   const share = !gone && !old;
+  // Whoever shows this property does not book it with themselves.
+  const admin = gone || (user && people.find((x) => x.kind !== "business")?.id === user.id) ? null : createAdminClient();
+  const viewing = admin ? await viewingsReady(admin) : false;
+  const mobile = viewing && user && supabase ? (await supabase.from("profiles").select("mobile").eq("id", user.id).maybeSingle()).data?.mobile ?? "" : "";
+  const today = manilaToday();
   return (
     <>
       <RealEstateNav />
@@ -98,8 +106,9 @@ export default async function PropertyPage({ params }: Props) {
             {p.description && <p className="mt-5 max-w-prose whitespace-pre-line [overflow-wrap:anywhere]">{p.description}</p>}
             {!gone && (
               <div className="sticky bottom-[var(--bottom-bar)] z-20 -mx-4 mt-5 flex gap-2 border-t border-line bg-bg/95 px-4 py-2 backdrop-blur sm:mx-0 lg:hidden" data-property-bar>
-                <Link href={ask} className="btn btn-primary min-h-12 flex-1">Ask a question</Link>
-                {share && <RealEstateShare path={propertyPath(p.code)} tag={tag} title={p.title} captions={captions} heading="Share this property" story={p.code} className="btn btn-outline min-h-12 flex-1" />}
+                <Link href={ask} className="btn btn-primary min-h-12 flex-1 px-2">{viewing ? "Ask" : "Ask a question"}</Link>
+                {viewing && <Link href="#viewing" className="btn btn-outline min-h-12 flex-1 whitespace-nowrap px-2">Book a viewing</Link>}
+                {share && <RealEstateShare path={propertyPath(p.code)} tag={tag} title={p.title} captions={captions} heading="Share this property" story={p.code} className="btn btn-outline min-h-12 flex-1 px-2" />}
               </div>
             )}
           </div>
@@ -110,6 +119,7 @@ export default async function PropertyPage({ params }: Props) {
               <div className="card p-5"><h2 className="text-xl font-extrabold text-primary">Ask about this property</h2><p className="mt-1 text-muted">Send your question and a Mapiles Realty specialist will contact you.</p>
                 <Link href={ask} className="btn btn-primary mt-3 min-h-12 w-full">Write my question</Link></div>
             ))}
+            {viewing && <div id="viewing" className="scroll-mt-20"><BookViewing code={p.code} signedIn={Boolean(user)} host={hostName(people)} first={addDays(today, 1)} last={addDays(today, AHEAD_DAYS)} mobile={mobile} /></div>}
             {share && <RealEstateShare path={propertyPath(p.code)} tag={tag} title={p.title} captions={captions} heading="Share this property" story={p.code} className="btn btn-outline min-h-12 w-full max-lg:hidden" />}
             {canCopy && <div className="text-[15px]" data-partner-share>{tag ? <><p className="text-muted">Share uses your own link:</p><p className="mt-1 select-all rounded-lg bg-bg-soft px-3 py-2 font-mono text-sm [overflow-wrap:anywhere]">www.flameph.org{withReferrer(propertyPath(p.code), tag)}</p></> : <p className="font-semibold">Add the Mapiles agent code of the person who invited you first, so your link shows where it comes from.</p>}
               <Link href="/account/referrals" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{tag ? "My links and people I referred" : "Add the agent code"}</Link>
