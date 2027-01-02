@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 /**
  * Phase 7 Step 10: a "Message" or "Call" link from MarketplacePH, NegosyoDepot or Manager's Pizza. Signed out: sign in
  * first and come back here. Then open the FLAME PH chat with the same person (start_linked_chat, 0079), or explain why
- * not. A Call link only gets the chat ready ("Tap Call"); it never starts the call.
+ * not. A Call link only gets the chat ready ("Tap Call"); it never starts the call. One exception (0089): when this same
+ * member tapped Call in WeCare in the last two minutes, which only WeCare's server can say, the chat page rings straight away (CareCallStart).
  */
 export default async function PartnerLinkPage({ params, searchParams }: { params: Promise<{ source: string; ref: string }>; searchParams: Promise<{ call?: string }> }) {
   const { source, ref: rawRef } = await params;
@@ -24,7 +25,7 @@ export default async function PartnerLinkPage({ params, searchParams }: { params
   const sw = await myChatSwitches(supabase, user.id);
   let problem: LinkProblem | null = null;
   let chat: string | null = null;
-  if (!sw.on.quick_inbox) problem = "off";
+  if (!sw.on.quick_inbox && source !== "wecare") problem = "off";
   else {
     const { data, error } = await supabase.rpc("start_linked_chat", { p_source: source, p_ref: ref });
     if (error || typeof data !== "string") problem = linkProblem(error?.message);
@@ -34,7 +35,7 @@ export default async function PartnerLinkPage({ params, searchParams }: { params
 
   // My own row for this chat (row level security: only mine) gives the "Back to the other site" link.
   const { data: mine } = await supabase.from("linked_threads").select("path").eq("user_id", user.id).eq("source", source).eq("ref", ref).maybeSingle();
-  const back = mine?.path ? openHref(source, mine.path as string) : null;
+  const back = source === "wecare" ? openHref(source, "/") : mine?.path ? openHref(source, mine.path as string) : null;
   const site = LINK_SITE_NAMES[source];
   return (
     <div className="mx-auto max-w-md space-y-4 py-6">

@@ -23,6 +23,7 @@ import { LINK_SITE_NAMES, isLinkSource } from "@/lib/partner-links";
 import { myChatSwitches } from "@/lib/chat-switches-server";
 import { CallNearSend } from "@/components/messages/VoiceCall";
 import { CallSlotButton } from "@/components/messages/CallDock";
+import { CareCallStart } from "@/components/messages/CareCallStart";
 import { showCallButton } from "@/lib/calls";
 import { CALL_LOG_COLS, type CallLog } from "@/lib/call-lines";
 
@@ -124,6 +125,9 @@ export default async function ConversationPage({ params, searchParams }: { param
     ? await supabase.from("calls").select(CALL_LOG_COLS).eq("conversation_id", id).order("started_at", { ascending: false }).limit(50)
     : { data: null };
 
+  // Opened from WeCare, often in a hurry: no business quick starts, one large way back, and a tapped Call rings by itself.
+  const care = sp.from === "wecare";
+
   return (
     <ChatWordsProvider lang={lang} words={words}>
     <div className="mx-auto max-w-2xl space-y-3">
@@ -161,10 +165,12 @@ export default async function ConversationPage({ params, searchParams }: { param
       {note && <div role="status"><Notice tone="ok">{note}</Notice></div>}
       {/* Step 10: opened from a partner site's "Message" or "Call" link. A Call link never starts the call by itself. */}
       {/* The Calls page's 📞 button lands here too (25 Dec 2026), with or without the Quick inbox switch. */}
-      {((sw.on.quick_inbox && isLinkSource(sp.from)) || (sp.from === "list" && sp.call === "ready" && showCall)) && (
+      {care && <a href="https://wecare.flameph.org" className="btn btn-outline min-h-12 w-full font-bold"><span aria-hidden>←</span> Back to WeCare</a>}
+      {care && sp.call === "ready" && callAnswer === "ok" && <CareCallStart conversationId={id} />}
+      {((!care && sw.on.quick_inbox && isLinkSource(sp.from)) || ((care || sp.from === "list") && sp.call === "ready" && showCall)) && (
         <div role="status" data-from-site={sp.from} data-call-ready={sp.call === "ready" && showCall ? "" : undefined}>
           <Notice tone="ok">
-            {isLinkSource(sp.from) ? `Opened from ${LINK_SITE_NAMES[sp.from]}. ` : ""}
+            {!care && isLinkSource(sp.from) ? `Opened from ${LINK_SITE_NAMES[sp.from]}. ` : ""}
             {sp.call === "ready" && showCall ? `Tap 📞 Call at the top when you're ready to call ${name}.` : "Your chat there stays as it is."}
           </Notice>
         </div>
@@ -183,7 +189,7 @@ export default async function ConversationPage({ params, searchParams }: { param
       )}
 
       {/* Quick starts (owner, 14 Dec 2026): fill the box for an inquiry or an order; the member edits it before sending. */}
-      {!blocked && (
+      {!blocked && !care && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label={t("chat.quick_start")}>
           {(Object.keys(TOPICS) as MessageTopic[]).map((k) => (
             <Link key={k} href={`${here}?topic=${k}#write`} replace scroll={false} aria-current={topic === k ? "true" : undefined}
