@@ -6,7 +6,7 @@
 // one-inbox list). No names, no message text, no passes. Opening it needs the person's own FLAME PH sign-in, and only
 // the two people in that chat get anywhere. A Call link only gets the chat ready: the person taps Call themselves.
 
-export const LINK_SOURCES = ["marketplaceph", "managerspizza", "negosyodepot"] as const;
+export const LINK_SOURCES = ["marketplaceph", "managerspizza", "negosyodepot", "wecare"] as const;
 export type LinkSource = (typeof LINK_SOURCES)[number];
 const REF = /^[A-Za-z0-9:_-]{8,100}$/;
 
@@ -43,4 +43,4 @@ export const LINK_PROBLEM_TEXT: Record<LinkProblem, string> = {
 };
 
 /** A partner site's chat page path for the "Back to …" button: only the site's own chat pages (see CHAT_PATHS). */
-export const LINK_SITE_NAMES: Record<LinkSource, string> = { marketplaceph: "MarketplacePH", managerspizza: "Manager's Pizza", negosyodepot: "NegosyoDepot" };
+export const LINK_SITE_NAMES: Record<LinkSource, string> = { marketplaceph: "MarketplacePH", managerspizza: "Manager's Pizza", negosyodepot: "NegosyoDepot", wecare: "FLAME PH WeCare" };

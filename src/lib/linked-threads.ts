@@ -1,19 +1,21 @@
 // Rules for chats on the other FLAME PH sites shown in flameph.org/messages (/api/ecosystem/chat-threads, database
 // update 0067). Pure functions, no imports, so tests can run them directly.
 
-export const CHAT_SOURCES = ["marketplaceph", "managerspizza", "negosyodepot"] as const;
+export const CHAT_SOURCES = ["marketplaceph", "managerspizza", "negosyodepot", "wecare"] as const;
 export type ChatSource = (typeof CHAT_SOURCES)[number];
 
 export const SOURCE_NAMES: Record<ChatSource, string> = {
   marketplaceph: "MarketplacePH",
   managerspizza: "Manager's Pizza",
   negosyodepot: "NegosyoDepot",
+  wecare: "FLAME PH WeCare",
 };
 
 export const SOURCE_URLS: Record<ChatSource, string> = {
   marketplaceph: "https://www.marketplaceph.com",
   managerspizza: "https://www.managerspizza.com",
   negosyodepot: "https://www.negosyodepot.com",
+  wecare: "https://wecare.flameph.org",
 };
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -25,16 +27,18 @@ export const CHAT_PATHS: Record<ChatSource, RegExp> = {
   marketplaceph: new RegExp(`^/(messages|jobs/messages)/${UUID}$`),
   managerspizza: new RegExp(`^/messages/${UUID}$`),
   negosyodepot: new RegExp(`^/#/inbox/(franchise_lead|deal_room|supplier_request|requirement_quote|service_consult)/${UUID}$`),
+  wecare: /^\/$/, // only its home page: an address here must never say anything about a person's care
 };
 export const CHAT_KINDS: Record<ChatSource, string[]> = {
   marketplaceph: ["shop", "job"],
   managerspizza: ["order", "branch"],
   negosyodepot: ["franchise_lead", "deal_room", "supplier_request", "requirement_quote", "service_consult"],
+  wecare: ["care"],
 };
 
 export const KIND_LABELS: Record<string, string> = {
   shop: "Shop chat", job: "Job chat", order: "Order chat", branch: "Branch chat", franchise_lead: "Franchise inquiry", deal_room: "Deal room",
-  supplier_request: "Supplier request", requirement_quote: "Quote", service_consult: "Consult",
+  supplier_request: "Supplier request", requirement_quote: "Quote", service_consult: "Consult", care: "Care chat",
 };
 
 export const isChatSource = (v: unknown): v is ChatSource => typeof v === "string" && (CHAT_SOURCES as readonly string[]).includes(v);
