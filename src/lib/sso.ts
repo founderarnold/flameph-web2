@@ -47,6 +47,12 @@ export const CLIENTS: Record<string, Client> = {
     origins: ["https://pages.flameph.org"],
     secretEnv: "SSO_SECRET_FLAMEPHPAGES",
   },
+  // FLAME PH WeCare (private test, 2 Jan 2027). Off until SSO_SECRET_WECARE is set. Who may enter is decided on WeCare.
+  wecare: {
+    callback: "https://wecare.flameph.org/auth/flame",
+    origins: ["https://wecare.flameph.org"],
+    secretEnv: "SSO_SECRET_WECARE", v2: true, badges: false,
+  },
 };
 
 export type SsoClaims = { iss: string; aud: string; email: string; name?: string; iat: number; exp: number };
