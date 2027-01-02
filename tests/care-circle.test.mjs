@@ -28,3 +28,12 @@ test("0089 deletes nothing and its undo keeps members' chats and friends", () =>
   assert.doesNotMatch(read("supabase/migrations/0089_wecare_care_circle.sql").replace(/--.*$/gm, "").replace(/on delete cascade/g, ""), /\bdrop\b|\bdelete\b|\btruncate\b/i);
   assert.doesNotMatch(read("supabase/rollback/0089_wecare_care_circle_undo.sql").replace(/--.*$/gm, ""), /delete from|friendships|drop table if exists public\.(?!care_links)/i);
 });
+test("WeCare learns that a care circle call rings, by its own code only, and works before 0090", () => {
+  const api = read("src/app/api/ecosystem/care-unread/route.ts");
+  assert.match(api, /rings\.error \? \[\]/); assert.match(api, /unread:\$\{call\.claims\.sub\}/);
+  const m = read("supabase/migrations/0090_wecare_incoming_call.sql");
+  assert.ok(m.includes("revoke all on function public.care_ringing(uuid) from public, anon, authenticated"));
+  assert.doesNotMatch(m.replace(/--.*$/gm, ""), /\b(drop|delete|truncate|alter|insert|update)\b/i);
+  const page = read("src/app/(member)/messages/link/[source]/[ref]/page.tsx");
+  assert.match(page, /eq\("callee_id", user\.id\)\.eq\("status", "ringing"\)/); assert.match(page, /source === "wecare" && !call && sp\.answer === "1"/);
+});
